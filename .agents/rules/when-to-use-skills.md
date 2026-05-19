@@ -21,6 +21,7 @@ For any operation, select and execute the corresponding skill process:
 | **Handoff & Persistence** | `handoff` | Use when preparing task handoff files for another agent to pick up. |
 | **Code Refactoring & Clean Code** | `improve-codebase-architecture` | Use when looking for architecture improvement opportunities, consolidating modules, or making the codebase AI-navigable. |
 | **UI Mockups & Logic Exploration** | `prototype` | Use when creating throwaway prototypes, trying UI variations, or testing state machines. |
+| **UI Design, Redesign, & Polish** | `impeccable` | Use when designing, redesigning, shaping, auditing, polishing, or optimizing a frontend interface (UX, animations, colors, fonts, layout). |
 | **Agent Skill Initialization** | `setup-matt-pocock-skills` | Use to set up AGENTS.md/CLAUDE.md and `docs/agents/` configurations for the repository. |
 | **Component Library Integration** | `shadcn` | Use when adding, styling, or debugging shadcn/ui components or managing `components.json`. |
 | **Feature / Bug TDD** | `tdd` | Use when building features or fixing bugs using Test-Driven Development (red-green-refactor). |
@@ -36,3 +37,9 @@ For any operation, select and execute the corresponding skill process:
 3. **Read Skill Instructions**: Execute `view_file` on the corresponding `SKILL.md` file before starting.
 4. **Apply Caveman**: Apply the `caveman` skill format for all user interaction and logs.
 5. **Execute**: Follow the selected skill's execution instructions step-by-step.
+
+## General Engineering Rules
+- **Git Branching**: ALWAYS create a new feature branch (`git checkout -b feature/name`) before implementing any new capability. Do not commit directly to `main`.
+- **Merge Conflict Prevention**: Regularly pull, merge, or rebase with the remote tracking branch to ensure clean integration.
+- **Strict Compliance**: Follow the limits, schedule paces, and architecture state machines defined in the `implementation_plan.md`. Never bypass safeguards for quick fixes.
+- **Incremental Progress**: Commit changes at every stable milestone to maintain a clean git history.
