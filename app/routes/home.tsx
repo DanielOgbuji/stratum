@@ -12,7 +12,6 @@ import { db } from "~/lib/db";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { ArrowLeft, Gear } from "@phosphor-icons/react";
-import { Badge } from "~/components/ui/badge";
 
 export default function Home() {
   const [pdfSource, setPdfSource] = React.useState<File | string | null>(null);
@@ -143,15 +142,15 @@ export default function Home() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {pdfSource && (
-              <Badge variant="secondary" className="font-mono text-[10px]">
-                {typeof pdfSource === "string"
-                  ? pdfSource
-                  : pdfSource.name}
-              </Badge>
-            )}
+          {pdfSource && (
+            <span className="text-xs text-muted-foreground truncate max-w-64">
+              {typeof pdfSource === "string"
+                ? pdfSource
+                : pdfSource.name}
+            </span>
+          )}
 
+          <div className="flex items-center gap-1">
             {pdfSource && (
               <Button
                 variant="ghost"
@@ -180,32 +179,30 @@ export default function Home() {
                   </div>
                 </div>
               )}
+
+              {/* Floating toolbar */}
+              <ViewerToolbar
+                currentPage={currentPage}
+                pageCount={pageCount}
+                onPageChange={gotoPage}
+                onPrevPage={prevPage}
+                onNextPage={nextPage}
+                onFirstPage={firstPage}
+                onLastPage={lastPage}
+                zoomRatio={options.zoomRatio}
+                onZoomChange={(zoom) =>
+                  handleOptionChange({ zoomRatio: zoom })
+                }
+                onTakeScreenshot={takeScreenshot}
+                onStartRecording={startRecording}
+                recordingStatus={recordingStatus}
+                isReady={isReady}
+              />
             </>
           ) : (
             <DropZone onFileSelect={handleFileSelect} />
           )}
         </div>
-
-        {/* Toolbar */}
-        {pdfSource && (
-          <ViewerToolbar
-            currentPage={currentPage}
-            pageCount={pageCount}
-            onPageChange={gotoPage}
-            onPrevPage={prevPage}
-            onNextPage={nextPage}
-            onFirstPage={firstPage}
-            onLastPage={lastPage}
-            zoomRatio={options.zoomRatio}
-            onZoomChange={(zoom) => handleOptionChange({ zoomRatio: zoom })}
-            onTakeScreenshot={takeScreenshot}
-            onStartRecording={startRecording}
-            isSidebarOpen={isSidebarOpen}
-            onToggleSidebar={handleToggleSidebar}
-            recordingStatus={recordingStatus}
-            isReady={isReady}
-          />
-        )}
       </div>
 
       {/* Full-screen drop overlay */}

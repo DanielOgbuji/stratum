@@ -18,7 +18,6 @@ import {
   MagnifyingGlassMinus,
   Camera,
   VideoCamera,
-  Sliders,
   Play,
   Pause,
   CornersOut,
@@ -36,8 +35,6 @@ interface ViewerToolbarProps {
   onZoomChange: (zoom: number) => void;
   onTakeScreenshot: () => void;
   onStartRecording: () => void;
-  isSidebarOpen: boolean;
-  onToggleSidebar: () => void;
   recordingStatus: "idle" | "preparing" | "recording" | "finished";
   isReady: boolean;
 }
@@ -54,8 +51,6 @@ export function ViewerToolbar({
   onZoomChange,
   onTakeScreenshot,
   onStartRecording,
-  isSidebarOpen,
-  onToggleSidebar,
   recordingStatus,
   isReady,
 }: ViewerToolbarProps) {
@@ -78,11 +73,13 @@ export function ViewerToolbar({
   };
 
   const handleZoomIn = () => {
-    onZoomChange(Math.min(3.0, zoomRatio + 0.2));
+    const next = Math.round((zoomRatio + 0.2) * 10) / 10;
+    onZoomChange(Math.min(3.0, next));
   };
 
   const handleZoomOut = () => {
-    onZoomChange(Math.max(1.1, zoomRatio - 0.2));
+    const next = Math.round((zoomRatio - 0.2) * 10) / 10;
+    onZoomChange(Math.max(1.1, next));
   };
 
   const toggleAutoPlay = () => {
@@ -120,176 +117,161 @@ export function ViewerToolbar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-11 items-center justify-between border-t border-border bg-card px-4 text-card-foreground select-none">
-        {/* Left: settings toggle */}
-        <div className="flex items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={isSidebarOpen ? "secondary" : "ghost"}
-                size="icon-sm"
-                onClick={onToggleSidebar}
-              >
-                <Sliders />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Toggle settings</TooltipContent>
-          </Tooltip>
-        </div>
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex h-10 items-center gap-1 border border-border bg-card px-2 text-card-foreground select-none shadow-md">
+        {/* Pagination */}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onFirstPage}
+          disabled={!isReady || currentPage <= 1}
+        >
+          <CaretDoubleLeft />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onPrevPage}
+          disabled={!isReady || currentPage <= 1}
+        >
+          <CaretLeft />
+        </Button>
 
-        {/* Center: pagination */}
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onFirstPage}
-            disabled={!isReady || currentPage <= 1}
-          >
-            <CaretDoubleLeft />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onPrevPage}
-            disabled={!isReady || currentPage <= 1}
-          >
-            <CaretLeft />
-          </Button>
-
-          <form
-            onSubmit={handlePageSubmit}
-            className="flex items-center gap-1.5 px-1"
-          >
-            <Input
-              type="text"
-              value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
-              disabled={!isReady || pageCount === 0}
-              className="w-10 text-center font-mono"
-            />
-            <span className="text-xs text-muted-foreground">
-              of {pageCount || "—"}
-            </span>
-          </form>
-
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onNextPage}
-            disabled={!isReady || currentPage >= pageCount}
-          >
-            <CaretRight />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onLastPage}
-            disabled={!isReady || currentPage >= pageCount}
-          >
-            <CaretDoubleRight />
-          </Button>
-        </div>
-
-        {/* Right: autoplay, zoom, capture, fullscreen */}
-        <div className="flex items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={isPlaying ? "secondary" : "ghost"}
-                size="icon-sm"
-                onClick={toggleAutoPlay}
-                disabled={!isReady || pageCount <= 1}
-              >
-                {isPlaying ? <Pause /> : <Play />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {isPlaying ? "Pause autoplay" : "Start autoplay"}
-            </TooltipContent>
-          </Tooltip>
-
-          <Separator orientation="vertical" className="mx-1 h-5" />
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleZoomOut}
-                disabled={!isReady}
-              >
-                <MagnifyingGlassMinus />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Zoom out</TooltipContent>
-          </Tooltip>
-
-          <span className="w-9 text-center text-xs font-mono text-muted-foreground">
-            {Math.round(zoomRatio * 100)}%
+        <form
+          onSubmit={handlePageSubmit}
+          className="flex items-center gap-1 px-0.5"
+        >
+          <Input
+            type="text"
+            value={inputVal}
+            onChange={(e) => setInputVal(e.target.value)}
+            disabled={!isReady || pageCount === 0}
+            className="w-8 h-6 text-center font-mono text-[11px] px-0"
+          />
+          <span className="text-[11px] text-muted-foreground">
+            / {pageCount || "—"}
           </span>
+        </form>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleZoomIn}
-                disabled={!isReady}
-              >
-                <MagnifyingGlassPlus />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Zoom in</TooltipContent>
-          </Tooltip>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onNextPage}
+          disabled={!isReady || currentPage >= pageCount}
+        >
+          <CaretRight />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onLastPage}
+          disabled={!isReady || currentPage >= pageCount}
+        >
+          <CaretDoubleRight />
+        </Button>
 
-          <Separator orientation="vertical" className="mx-1 h-5" />
+        <Separator orientation="vertical" />
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={onTakeScreenshot}
-                disabled={!isReady}
-              >
-                <Camera />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Screenshot (Alt+Q)</TooltipContent>
-          </Tooltip>
+        {/* Autoplay */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={isPlaying ? "secondary" : "ghost"}
+              size="icon-xs"
+              onClick={toggleAutoPlay}
+              disabled={!isReady || pageCount <= 1}
+            >
+              {isPlaying ? <Pause /> : <Play />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {isPlaying ? "Pause autoplay" : "Start autoplay"}
+          </TooltipContent>
+        </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={recordingStatus !== "idle" ? "destructive" : "ghost"}
-                size="icon-sm"
-                onClick={onStartRecording}
-                disabled={!isReady || recordingStatus !== "idle"}
-                className={cn(
-                  recordingStatus === "recording" && "animate-pulse"
-                )}
-              >
-                <VideoCamera />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Record loop (Alt+R)</TooltipContent>
-          </Tooltip>
+        <Separator orientation="vertical" />
 
-          <Separator orientation="vertical" className="mx-1 h-5" />
+        {/* Zoom */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={handleZoomOut}
+              disabled={!isReady}
+            >
+              <MagnifyingGlassMinus />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Zoom out</TooltipContent>
+        </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleFullscreen}
-              >
-                <CornersOut />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Fullscreen</TooltipContent>
-          </Tooltip>
-        </div>
+        <span className="w-8 text-center text-[11px] font-mono text-muted-foreground">
+          {Math.round(zoomRatio * 100)}%
+        </span>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={handleZoomIn}
+              disabled={!isReady}
+            >
+              <MagnifyingGlassPlus />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Zoom in</TooltipContent>
+        </Tooltip>
+
+        <Separator orientation="vertical" />
+
+        {/* Capture */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={onTakeScreenshot}
+              disabled={!isReady}
+            >
+              <Camera />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Screenshot (Alt+Q)</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={recordingStatus !== "idle" ? "destructive" : "ghost"}
+              size="icon-xs"
+              onClick={onStartRecording}
+              disabled={!isReady || recordingStatus !== "idle"}
+              className={cn(
+                recordingStatus === "recording" && "animate-pulse"
+              )}
+            >
+              <VideoCamera />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Record loop (Alt+R)</TooltipContent>
+        </Tooltip>
+
+        <Separator orientation="vertical" />
+
+        {/* Fullscreen */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={handleFullscreen}
+            >
+              <CornersOut />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Fullscreen</TooltipContent>
+        </Tooltip>
       </div>
     </TooltipProvider>
   );
