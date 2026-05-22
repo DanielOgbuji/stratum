@@ -179,30 +179,34 @@ export default function Home() {
                   </div>
                 </div>
               )}
-
-              {/* Floating toolbar */}
-              <ViewerToolbar
-                currentPage={currentPage}
-                pageCount={pageCount}
-                onPageChange={gotoPage}
-                onPrevPage={prevPage}
-                onNextPage={nextPage}
-                onFirstPage={firstPage}
-                onLastPage={lastPage}
-                zoomRatio={options.zoomRatio}
-                onZoomChange={(zoom) =>
-                  handleOptionChange({ zoomRatio: zoom })
-                }
-                onTakeScreenshot={takeScreenshot}
-                onStartRecording={startRecording}
-                recordingStatus={recordingStatus}
-                isReady={isReady}
-              />
             </>
           ) : (
             <DropZone onFileSelect={handleFileSelect} />
           )}
         </div>
+
+        {/* Toolbar */}
+        {pdfSource && (
+          <div className="flex justify-center py-2 bg-background">
+            <ViewerToolbar
+              currentPage={currentPage}
+              pageCount={pageCount}
+              onPageChange={gotoPage}
+              onPrevPage={prevPage}
+              onNextPage={nextPage}
+              onFirstPage={firstPage}
+              onLastPage={lastPage}
+              zoomRatio={options.zoomRatio}
+              onZoomChange={(zoom) =>
+                handleOptionChange({ zoomRatio: zoom })
+              }
+              onTakeScreenshot={takeScreenshot}
+              onStartRecording={startRecording}
+              recordingStatus={recordingStatus}
+              isReady={isReady}
+            />
+          </div>
+        )}
       </div>
 
       {/* Full-screen drop overlay */}
