@@ -9,9 +9,10 @@ import { ViewerToolbar } from "~/components/viewer/viewer-toolbar";
 import { RecordingModal } from "~/components/viewer/recording-modal";
 import { DropZone, FullScreenDropOverlay } from "~/components/viewer/drop-zone";
 import { db } from "~/lib/db";
+import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { ArrowLeft, Gear } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, GearIcon } from "@phosphor-icons/react";
 
 export default function Home() {
   const [pdfSource, setPdfSource] = React.useState<File | string | null>(null);
@@ -28,15 +29,21 @@ export default function Home() {
       .toArray()
       .then((configs) => {
         const restoredOptions: Partial<ViewerOptions> = {};
+        let restoredFile: File | null = null;
         configs.forEach((item) => {
           if (item.key === "settings_active") {
             setIsSidebarOpen(item.value === true || item.value === "true");
+          } else if (item.key === "last_file" && item.value instanceof Blob) {
+            restoredFile = item.value as File;
           } else {
             const key = item.key as keyof ViewerOptions;
             restoredOptions[key] = item.value as never;
           }
         });
         setOptions((prev) => ({ ...prev, ...restoredOptions }));
+        if (restoredFile) {
+          setPdfSource(restoredFile);
+        }
         setDbLoaded(true);
       })
       .catch((err: Error) => {
@@ -74,36 +81,48 @@ export default function Home() {
 
   const handleFileSelect = React.useCallback((file: File) => {
     setPdfSource(file);
+    db.config.put({ key: "last_file", value: file }).catch((err: Error) => {
+      console.error("Failed to save last file to DB:", err);
+    });
   }, []);
 
   const handleCloseDocument = React.useCallback(() => {
     setPdfSource(null);
+    db.config.delete("last_file").catch((err: Error) => {
+      console.error("Failed to delete last file from DB:", err);
+    });
   }, []);
 
   const {
-    app,
     isReady,
     currentPage,
     pageCount,
+    isRTL,
+    zoomValue,
+    canZoomIn,
+    canZoomOut,
     loading,
     recordingStatus,
     recordedVideoUrl,
     takeScreenshot,
     startRecording,
     resetRecording,
+    forceRedraw,
     gotoPage,
     nextPage,
     prevPage,
     firstPage,
     lastPage,
+    zoomIn,
+    zoomOut,
   } = useStratumViewer(containerRef, pdfSource, options);
 
   if (!dbLoaded) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <Spinner className="size-5" />
-          <span className="text-xs text-muted-foreground">
+        <div className="flex flex-col items-center gap-4">
+          <Spinner className="size-10 text-muted-foreground" />
+          <span className="font-heading text-xl text-muted-foreground">
             Loading engine…
           </span>
         </div>
@@ -118,7 +137,9 @@ export default function Home() {
         <SettingsSidebar
           options={options}
           onChange={handleOptionChange}
-          app={app}
+          isRTL={isRTL}
+          pageCount={pageCount}
+          onForceRedraw={forceRedraw}
           onClose={handleToggleSidebar}
         />
       )}
@@ -126,7 +147,14 @@ export default function Home() {
       {/* Main content */}
       <div className="flex flex-1 flex-col overflow-hidden relative">
         {/* Header */}
-        <header className="flex h-11 items-center justify-between border-b border-border bg-card px-4 text-card-foreground select-none">
+        <header
+          className={cn(
+            "flex h-12 items-center justify-between px-2.5 select-none transition-colors duration-200",
+            pdfSource
+              ? "border-b border-border bg-card text-card-foreground"
+              : "border-b border-transparent bg-background text-foreground px-8 h-16"
+          )}
+        >
           <div className="flex items-center gap-2">
             {pdfSource ? (
               <Button
@@ -134,11 +162,11 @@ export default function Home() {
                 size="sm"
                 onClick={handleCloseDocument}
               >
-                <ArrowLeft data-icon="inline-start" />
-                Close
+                <CaretLeftIcon data-icon="inline-start" />
+                Back
               </Button>
             ) : (
-              <span className="font-heading text-sm">Stratum</span>
+              <span className="font-heading text-lg">Stratum</span>
             )}
           </div>
 
@@ -157,7 +185,7 @@ export default function Home() {
                 size="icon-sm"
                 onClick={handleToggleSidebar}
               >
-                <Gear />
+                <GearIcon />
               </Button>
             )}
           </div>
@@ -169,11 +197,37 @@ export default function Home() {
             <>
               <div ref={containerRef} className="w-full h-full" />
 
+              {/* Custom navigation chevrons */}
+              {isReady && pageCount > 1 && zoomValue <= 1 && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 z-10 size-12 rounded-none text-foreground"
+                    onClick={prevPage}
+                    disabled={currentPage <= 1}
+                    aria-label="Previous Page"
+                  >
+                    <CaretLeftIcon className="size-6" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 z-10 size-12 rounded-none text-foreground"
+                    onClick={nextPage}
+                    disabled={currentPage >= pageCount}
+                    aria-label="Next Page"
+                  >
+                    <CaretRightIcon className="size-6" />
+                  </Button>
+                </>
+              )}
+
               {loading && (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-xs">
-                  <div className="flex flex-col items-center gap-2">
-                    <Spinner className="size-5" />
-                    <span className="text-xs text-muted-foreground">
+                  <div className="flex flex-col items-center gap-4">
+                    <Spinner className="size-10 text-muted-foreground" />
+                    <span className="font-heading text-xl text-muted-foreground">
                       Processing document…
                     </span>
                   </div>
@@ -188,10 +242,11 @@ export default function Home() {
                 onNextPage={nextPage}
                 onFirstPage={firstPage}
                 onLastPage={lastPage}
-                zoomRatio={options.zoomRatio}
-                onZoomChange={(zoom) =>
-                  handleOptionChange({ zoomRatio: zoom })
-                }
+                onZoomIn={zoomIn}
+                onZoomOut={zoomOut}
+                zoomValue={zoomValue}
+                canZoomIn={canZoomIn}
+                canZoomOut={canZoomOut}
                 onTakeScreenshot={takeScreenshot}
                 onStartRecording={startRecording}
                 recordingStatus={recordingStatus}
@@ -216,4 +271,3 @@ export default function Home() {
     </div>
   );
 }
-

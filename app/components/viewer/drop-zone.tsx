@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Button } from "~/components/ui/button";
-import { UploadSimple } from "@phosphor-icons/react";
+import { FileArrowDownIcon, FileDocIcon, UploadSimple } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -70,6 +70,7 @@ export function DropZone({ onFileSelect }: DropZoneProps) {
     >
       <input
         type="file"
+        title="dropzone"
         ref={fileInputRef}
         onChange={handleFileInput}
         accept="application/pdf"
@@ -92,18 +93,16 @@ export function DropZone({ onFileSelect }: DropZoneProps) {
             isDragActive && "border-primary bg-primary/5"
           )}
         >
-          <UploadSimple className="size-8 text-muted-foreground" />
+          <FileArrowDownIcon className="size-8 text-muted-foreground" />
         </div>
       </CardContent>
 
       <CardFooter>
         <Button
-          variant="outline"
           className="w-full"
           onClick={() => fileInputRef.current?.click()}
         >
-          <UploadSimple data-icon="inline-start" />
-          Select file
+          Select File
         </Button>
       </CardFooter>
     </Card>

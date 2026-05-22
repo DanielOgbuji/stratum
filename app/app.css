@@ -132,3 +132,38 @@
     @apply font-sans;
   }
 }
+
+/* Disable all built-in DearFlip engine visual components and loading indicators */
+.df-ui,
+.df-ui-nav,
+.df-ui-prev,
+.df-ui-next,
+.df-ui-btn,
+.df-sidemenu-wrapper,
+.df-share-wrapper,
+.df-lightbox-wrapper,
+.df-comment-popup,
+.df-outline-container,
+.df-more-container,
+.df-search-container,
+.df-thumb,
+.df-loading-icon,
+.df-loading-info,
+.df-loading::after,
+.df-loading::before,
+.df-page.df-loading::after,
+.df-page.df-loading::before,
+.df-flipbook-3d.df-loading::after,
+.df-flipbook-3d.df-loading::before,
+.df-hybrid-viewer:not(.df-zoom-active) .df-loading+.df-zoomview::after,
+.df-thumb.df-thumb-requested::before,
+.df-container.df-loading::after,
+.df-container.df-loading::before,
+.df-container.df-init::after,
+.df-container.df-init::before {
+  display: none !important;
+  background-image: none !important;
+  content: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}

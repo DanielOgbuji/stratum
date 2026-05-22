@@ -1,5 +1,4 @@
 import type { SettingsTabProps } from "./settings-general";
-import type { StratumAppInstance } from "~/hooks/use-stratum-viewer";
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Switch } from "~/components/ui/switch";
 import { Separator } from "~/components/ui/separator";
@@ -13,19 +12,21 @@ import {
 } from "~/components/ui/select";
 
 interface SettingsTestingProps extends SettingsTabProps {
-  app: StratumAppInstance | null;
+  isRTL: boolean;
+  pageCount: number;
 }
 
 export function SettingsTesting({
   options,
   onChange,
-  app,
+  isRTL,
+  pageCount,
 }: SettingsTestingProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Engine context */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Engine context</p>
+        <p className="font-heading text-sm text-muted-foreground">Engine context</p>
 
         <Field orientation="horizontal">
           <FieldLabel htmlFor="enableDebugLog">Debug console logs</FieldLabel>
@@ -105,7 +106,7 @@ export function SettingsTesting({
 
       {/* Device and controls */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Device and controls</p>
+        <p className="font-heading text-sm text-muted-foreground">Device and controls</p>
 
         <Field orientation="horizontal">
           <FieldLabel htmlFor="restrictOrbitControl">
@@ -134,14 +135,14 @@ export function SettingsTesting({
         </Field>
       </FieldGroup>
 
-      {app && (
+      {pageCount > 0 && (
         <>
           <Separator />
           <div className="flex flex-col gap-1.5">
-            <p className="text-xs text-muted-foreground">Stats</p>
+            <p className="font-heading text-sm text-muted-foreground">Stats</p>
             <div className="bg-muted p-2.5 text-[11px] font-mono text-muted-foreground flex flex-col gap-0.5 border border-border">
-              <span>Pages: {app.pageCount}</span>
-              <span>RTL: {app.isRTL ? "Yes" : "No"}</span>
+              <span>Pages: {pageCount}</span>
+              <span>RTL: {isRTL ? "Yes" : "No"}</span>
               <span>Viewport: 3D canvas active</span>
             </div>
           </div>

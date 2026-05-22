@@ -10,9 +10,15 @@ import {
 import type { Route } from "./+types/root"
 import "./app.css"
 
+export function links() {
+  return [
+    { rel: "stylesheet", href: "/stratum-engine/css/stratum-engine.min.css" },
+  ]
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark" style={{ colorScheme: "dark" }}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -20,6 +26,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.stratumLocation = "/stratum-engine/";`,
+          }}
+        />
+        <script src="/stratum-engine/js/libs/jquery.min.js" defer />
+        <script src="/stratum-engine/js/stratum-engine.js" defer />
         {children}
         <ScrollRestoration />
         <Scripts />
@@ -27,6 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     </html>
   )
 }
+
 
 export default function App() {
   return <Outlet />

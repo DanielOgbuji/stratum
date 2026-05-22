@@ -49,12 +49,15 @@ export interface StratumViewer {
   leftSheets: { setMatColor: (color: string) => void };
   sheets: { matColor: unknown }[];
   flexibility: number;
+  minZoom?: number;
+  maxZoom?: number;
   updateCSSLayer: () => void;
 }
 
 export interface StratumAppInstance {
   currentPageNumber: number;
   pageCount: number;
+  zoomValue: number;
   isReady: boolean;
   isRTL: boolean;
   viewer: StratumViewer;
@@ -64,6 +67,7 @@ export interface StratumAppInstance {
   prev: () => void;
   start: () => void;
   end: () => void;
+  zoom: (delta?: number) => void;
   resize: () => void;
   renderRequestStart: () => void;
   backGround: { css: (styles: Record<string, string | number>) => void };
@@ -195,12 +199,30 @@ export function useStratumViewer(
   const [isReady, setIsReady] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  const [isRTL, setIsRTL] = useState(false);
   const [recordingStatus, setRecordingStatus] = useState<RecordingStatus>("idle");
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [zoomValue, setZoomValue] = useState(1);
+  const [zoomBounds, setZoomBounds] = useState({ min: 1, max: 1 });
 
   const appRef = useRef<StratumAppInstance | null>(null);
   const sourceUrlRef = useRef<string | null>(null);
+
+  const syncZoomState = useCallback((instance?: StratumAppInstance | null) => {
+    const activeApp = instance ?? appRef.current;
+    if (!activeApp) {
+      setZoomValue(1);
+      setZoomBounds({ min: 1, max: 1 });
+      return;
+    }
+
+    setZoomValue(activeApp.zoomValue ?? 1);
+    setZoomBounds({
+      min: activeApp.viewer?.minZoom ?? 1,
+      max: activeApp.viewer?.maxZoom ?? 1,
+    });
+  }, []);
 
   // Helper to extract fingerprint from PDF document
   const getFingerprint = useCallback((pdfDoc: { fingerprints?: string[]; fingerprint?: string }): string | undefined => {
@@ -263,6 +285,7 @@ export function useStratumViewer(
       setIsReady(false);
       setApp(null);
       appRef.current = null;
+      syncZoomState(null);
       return;
     }
 
@@ -297,6 +320,7 @@ export function useStratumViewer(
     STRATUM.defaults.pageRotation = options.pageRotation;
     STRATUM.defaults.zoomRatio = options.zoomRatio;
     STRATUM.defaults.duration = options.duration;
+    STRATUM.defaults.controlsPosition = "hidden";
 
     // Create container element
     const viewerElement = document.createElement("div");
@@ -310,6 +334,7 @@ export function useStratumViewer(
     const appInstance = new STRATUM.Application({
       source: resolvedSource,
       element: jqueryElement,
+      height: "100%",
       viewerType: options.viewerType.includes("flipbook") ? "flipbook" : options.viewerType,
       is3D: options.is3D,
       zoomRatio: options.zoomRatio,
@@ -334,28 +359,28 @@ export function useStratumViewer(
       hasSpiral: options.hasSpiral,
       calendarMode: options.calendarMode,
       allControls: "",
-      onDocumentLoad: () => {
-        handleDocumentLoad(appInstance);
+      controlsPosition: "hidden",
+      onDocumentLoad: (instance: StratumAppInstance) => {
+        handleDocumentLoad(instance || appInstance);
       },
-      onReady: () => {
+      onReady: (instance: StratumAppInstance) => {
+        const active = instance || appInstance;
+        appRef.current = active;
+        setApp(active);
         setIsReady(true);
-        setPageCount(appInstance.pageCount);
-        setCurrentPage(appInstance.currentPageNumber);
         setLoading(false);
+        setPageCount(active.pageCount);
+        setIsRTL(active.isRTL);
+        syncZoomState(active);
       },
-      onPageChanged: () => {
-        handlePageChanged(appInstance);
+      onPageChanged: (instance: StratumAppInstance) => {
+        handlePageChanged(instance || appInstance);
       },
     });
 
-    appRef.current = appInstance;
-    setApp(appInstance);
-
     return () => {
-      // Clean up instance
       if (appRef.current) {
         try {
-          // Dispose resources if supported, or remove elements
           const jq = (window as unknown as { jQuery: (el: unknown) => { remove: () => void } }).jQuery;
           if (jq && viewerElement) {
             jq(viewerElement).remove();
@@ -367,9 +392,37 @@ export function useStratumViewer(
       cleanupSourceUrl();
       setIsReady(false);
       setApp(null);
+      setIsRTL(false);
       appRef.current = null;
     };
-  }, [source, options.viewerType, options.is3D, options.backgroundColor, options.bookletMode, options.readDirection, handleDocumentLoad, handlePageChanged, cleanupSourceUrl, containerRef]);
+  }, [
+    source,
+    options.enableDebugLog,
+    options.mockupMode,
+    options.texturePowerOfTwo,
+    options.pageSize,
+    options.pageScale,
+    options.viewerType,
+    options.is3D,
+    options.maxDPI,
+    options.fakeZoom,
+    options.progressiveZoom,
+    options.maxTextureSize,
+    options.pageMode,
+    options.bookletMode,
+    options.readDirection,
+    options.cover3DType,
+    options.flipbookHardPages,
+    options.stackCount,
+    options.hasSpiral,
+    options.calendarMode,
+    options.restrictOrbitControl,
+    handleDocumentLoad,
+    handlePageChanged,
+    cleanupSourceUrl,
+    containerRef,
+    syncZoomState,
+  ]);
 
   // Synchronize dynamic parameters without full restart when possible
   useEffect(() => {
@@ -688,20 +741,37 @@ export function useStratumViewer(
   }, [recordedVideoUrl]);
 
   return {
-    app,
     isReady,
     currentPage,
     pageCount,
+    isRTL,
+    zoomValue,
+    canZoomIn: zoomValue < zoomBounds.max,
+    canZoomOut: zoomValue > zoomBounds.min,
     loading,
     recordingStatus,
     recordedVideoUrl,
     takeScreenshot,
     startRecording,
     resetRecording,
+    forceRedraw: () => {
+      if (appRef.current?.viewer) {
+        appRef.current.resize();
+        appRef.current.viewer.refresh();
+      }
+    },
     gotoPage: (page: number) => appRef.current?.gotoPage(page),
     nextPage: () => appRef.current?.next(),
     prevPage: () => appRef.current?.prev(),
     firstPage: () => appRef.current?.start(),
     lastPage: () => appRef.current?.end(),
+    zoomIn: () => {
+      appRef.current?.zoom(1);
+      syncZoomState();
+    },
+    zoomOut: () => {
+      appRef.current?.zoom(-1);
+      syncZoomState();
+    },
   };
 }

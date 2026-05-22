@@ -1,5 +1,4 @@
 import type { SettingsTabProps } from "./settings-general";
-import type { StratumAppInstance } from "~/hooks/use-stratum-viewer";
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Slider } from "~/components/ui/slider";
 import { Switch } from "~/components/ui/switch";
@@ -8,7 +7,7 @@ import { Separator } from "~/components/ui/separator";
 import { ArrowsClockwise } from "@phosphor-icons/react";
 
 interface SettingsMockupProps extends SettingsTabProps {
-  app: StratumAppInstance | null;
+  onForceRedraw: () => void;
 }
 
 function SliderField({
@@ -61,7 +60,7 @@ function PageCurvatureGroup({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[11px] text-foreground">{label}</p>
+      <p className="font-heading text-xs text-foreground">{label}</p>
       <SliderField
         label="Sheet angle"
         value={pageValue.x}
@@ -84,7 +83,7 @@ function PageCurvatureGroup({
   );
 }
 
-export function SettingsMockup({ options, onChange, app }: SettingsMockupProps) {
+export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMockupProps) {
   return (
     <div className="flex flex-col gap-6">
       <FieldGroup>
@@ -104,7 +103,7 @@ export function SettingsMockup({ options, onChange, app }: SettingsMockupProps) 
 
           {/* 3D scene orientation */}
           <FieldGroup>
-            <p className="text-xs text-muted-foreground">
+            <p className="font-heading text-sm text-muted-foreground">
               3D scene orientation
             </p>
 
@@ -149,7 +148,7 @@ export function SettingsMockup({ options, onChange, app }: SettingsMockupProps) 
 
           {/* Sheet curvature */}
           <FieldGroup>
-            <p className="text-xs text-muted-foreground">Sheet curvature</p>
+            <p className="font-heading text-sm text-muted-foreground">Sheet curvature</p>
 
             <PageCurvatureGroup
               label="Page 1 (previous left)"
@@ -190,12 +189,7 @@ export function SettingsMockup({ options, onChange, app }: SettingsMockupProps) 
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => {
-              if (app?.viewer) {
-                app.resize();
-                app.viewer.refresh();
-              }
-            }}
+            onClick={onForceRedraw}
           >
             <ArrowsClockwise data-icon="inline-start" />
             Force redraw

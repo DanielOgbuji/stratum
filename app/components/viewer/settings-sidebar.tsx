@@ -8,8 +8,8 @@ import {
 } from "~/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import type { ViewerOptions, StratumAppInstance } from "~/hooks/use-stratum-viewer";
-import { Gear, BookOpen, Camera, Bug } from "@phosphor-icons/react";
+import type { ViewerOptions } from "~/hooks/use-stratum-viewer";
+import { GearIcon, BookOpenIcon, CameraIcon, BugIcon } from "@phosphor-icons/react";
 import { SettingsGeneral } from "./settings-general";
 import { SettingsFlipbook } from "./settings-flipbook";
 import { SettingsMockup } from "./settings-mockup";
@@ -18,21 +18,25 @@ import { SettingsTesting } from "./settings-testing";
 interface SettingsSidebarProps {
   options: ViewerOptions;
   onChange: (options: Partial<ViewerOptions>) => void;
-  app: StratumAppInstance | null;
+  isRTL: boolean;
+  pageCount: number;
+  onForceRedraw: () => void;
   onClose: () => void;
 }
 
 export function SettingsSidebar({
   options,
   onChange,
-  app,
+  isRTL,
+  pageCount,
+  onForceRedraw,
   onClose,
 }: SettingsSidebarProps) {
   const [activeTab, setActiveTab] = React.useState<string>("general");
 
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent side="left" className="flex flex-col gap-0 p-0">
+      <SheetContent side="right" className="flex flex-col gap-0 p-0">
         <SheetHeader className="px-4 pt-4 pb-0">
           <SheetTitle>Settings</SheetTitle>
           <SheetDescription className="sr-only">
@@ -43,28 +47,28 @@ export function SettingsSidebar({
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}
-          className="flex flex-1 flex-col overflow-hidden"
+          className="flex flex-1 flex-col min-h-0 gap-0"
         >
-          <TabsList className="mx-4 mt-3">
+          <TabsList variant="line" className="mt-4 w-full shadow-md">
             <TabsTrigger value="general">
-              <Gear />
+              <GearIcon />
               General
             </TabsTrigger>
             <TabsTrigger value="flipbook">
-              <BookOpen />
+              <BookOpenIcon />
               Book
             </TabsTrigger>
             <TabsTrigger value="mockup">
-              <Camera />
+              <CameraIcon />
               Mockup
             </TabsTrigger>
             <TabsTrigger value="testing">
-              <Bug />
+              <BugIcon />
               Test
             </TabsTrigger>
           </TabsList>
 
-          <ScrollArea className="flex-1">
+          <ScrollArea className="flex-1 min-h-0">
             <div className="p-4">
               <TabsContent value="general" className="mt-0">
                 <SettingsGeneral options={options} onChange={onChange} />
@@ -76,14 +80,15 @@ export function SettingsSidebar({
                 <SettingsMockup
                   options={options}
                   onChange={onChange}
-                  app={app}
+                  onForceRedraw={onForceRedraw}
                 />
               </TabsContent>
               <TabsContent value="testing" className="mt-0">
                 <SettingsTesting
                   options={options}
                   onChange={onChange}
-                  app={app}
+                  isRTL={isRTL}
+                  pageCount={pageCount}
                 />
               </TabsContent>
             </div>

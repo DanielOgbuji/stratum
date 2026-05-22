@@ -10,17 +10,17 @@ import {
 import { Separator } from "~/components/ui/separator";
 import { cn } from "~/lib/utils";
 import {
-  CaretLeft,
-  CaretRight,
-  CaretDoubleLeft,
-  CaretDoubleRight,
-  MagnifyingGlassPlus,
-  MagnifyingGlassMinus,
-  Camera,
-  VideoCamera,
-  Play,
-  Pause,
-  CornersOut,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CaretDoubleLeftIcon,
+  CaretDoubleRightIcon,
+  MagnifyingGlassPlusIcon,
+  MagnifyingGlassMinusIcon,
+  CameraIcon,
+  VideoCameraIcon,
+  PlayIcon,
+  PauseIcon,
+  CornersOutIcon,
 } from "@phosphor-icons/react";
 
 interface ViewerToolbarProps {
@@ -31,8 +31,11 @@ interface ViewerToolbarProps {
   onNextPage: () => void;
   onFirstPage: () => void;
   onLastPage: () => void;
-  zoomRatio: number;
-  onZoomChange: (zoom: number) => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  zoomValue: number;
+  canZoomIn: boolean;
+  canZoomOut: boolean;
   onTakeScreenshot: () => void;
   onStartRecording: () => void;
   recordingStatus: "idle" | "preparing" | "recording" | "finished";
@@ -47,8 +50,11 @@ export function ViewerToolbar({
   onNextPage,
   onFirstPage,
   onLastPage,
-  zoomRatio,
-  onZoomChange,
+  onZoomIn,
+  onZoomOut,
+  zoomValue,
+  canZoomIn,
+  canZoomOut,
   onTakeScreenshot,
   onStartRecording,
   recordingStatus,
@@ -62,6 +68,14 @@ export function ViewerToolbar({
     setInputVal(currentPage.toString());
   }, [currentPage]);
 
+  // Adjust input width dynamically based on the number of digits in pageCount
+  const inputWidth = React.useMemo(() => {
+    const digits = (pageCount || 0).toString().length;
+    if (digits >= 4) return "w-12";
+    if (digits >= 3) return "w-10";
+    return "w-8";
+  }, [pageCount]);
+
   const handlePageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const pageNum = parseInt(inputVal);
@@ -70,16 +84,6 @@ export function ViewerToolbar({
     } else {
       setInputVal(currentPage.toString());
     }
-  };
-
-  const handleZoomIn = () => {
-    const next = Math.round((zoomRatio + 0.2) * 10) / 10;
-    onZoomChange(Math.min(3.0, next));
-  };
-
-  const handleZoomOut = () => {
-    const next = Math.round((zoomRatio - 0.2) * 10) / 10;
-    onZoomChange(Math.max(1.1, next));
   };
 
   const toggleAutoPlay = () => {
@@ -117,56 +121,62 @@ export function ViewerToolbar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 flex h-10 items-center gap-1 border border-border bg-card px-2 text-card-foreground select-none shadow-sm">
+      <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 flex h-11 items-center gap-2 rounded-none bg-popover/70 px-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot=separator]:bg-foreground/5">
         {/* Pagination */}
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon"
           onClick={onFirstPage}
           disabled={!isReady || currentPage <= 1}
         >
-          <CaretDoubleLeft />
+          <CaretDoubleLeftIcon />
         </Button>
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon"
           onClick={onPrevPage}
           disabled={!isReady || currentPage <= 1}
         >
-          <CaretLeft />
+          <CaretLeftIcon />
         </Button>
 
         <form
           onSubmit={handlePageSubmit}
-          className="flex items-center gap-1 px-0.5"
+          className="flex items-center gap-1 px-0.5 shrink-0"
         >
           <Input
             type="text"
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             disabled={!isReady || pageCount === 0}
-            className="w-8 h-6 text-center font-mono text-[11px] px-0"
+            className={cn(
+              "h-6 text-center font-mono text-[11px] px-0 transition-[width]",
+              inputWidth
+            )}
           />
-          <span className="text-[11px] text-muted-foreground">
-            / {pageCount || "—"}
+          <span className="text-[11px] mt-px text-muted-foreground shrink-0 select-none whitespace-nowrap">
+            /
+          </span>
+          <span className="text-[11px] mt-px text-muted-foreground shrink-0 select-none whitespace-nowrap">
+            {pageCount || "—"}
           </span>
         </form>
 
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon"
           onClick={onNextPage}
           disabled={!isReady || currentPage >= pageCount}
         >
-          <CaretRight />
+          <CaretRightIcon />
         </Button>
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon"
           onClick={onLastPage}
           disabled={!isReady || currentPage >= pageCount}
         >
-          <CaretDoubleRight />
+          <CaretDoubleRightIcon />
         </Button>
 
         <Separator orientation="vertical" />
@@ -176,11 +186,11 @@ export function ViewerToolbar({
           <TooltipTrigger asChild>
             <Button
               variant={isPlaying ? "secondary" : "ghost"}
-              size="icon-xs"
+              size="icon"
               onClick={toggleAutoPlay}
               disabled={!isReady || pageCount <= 1}
             >
-              {isPlaying ? <Pause /> : <Play />}
+              {isPlaying ? <PauseIcon /> : <PlayIcon />}
             </Button>
           </TooltipTrigger>
           <TooltipContent>
@@ -195,29 +205,27 @@ export function ViewerToolbar({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-xs"
-              onClick={handleZoomOut}
-              disabled={!isReady}
+              size="icon"
+              onClick={onZoomOut}
+              disabled={!isReady || !canZoomOut}
             >
-              <MagnifyingGlassMinus />
+              <MagnifyingGlassMinusIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Zoom out</TooltipContent>
         </Tooltip>
 
-        <span className="w-8 text-center text-[11px] font-mono text-muted-foreground">
-          {Math.round(zoomRatio * 100)}%
-        </span>
+
 
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-xs"
-              onClick={handleZoomIn}
-              disabled={!isReady}
+              size="icon"
+              onClick={onZoomIn}
+              disabled={!isReady || !canZoomIn}
             >
-              <MagnifyingGlassPlus />
+              <MagnifyingGlassPlusIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Zoom in</TooltipContent>
@@ -230,11 +238,11 @@ export function ViewerToolbar({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-xs"
+              size="icon"
               onClick={onTakeScreenshot}
               disabled={!isReady}
             >
-              <Camera />
+              <CameraIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Screenshot (Alt+Q)</TooltipContent>
@@ -244,14 +252,14 @@ export function ViewerToolbar({
           <TooltipTrigger asChild>
             <Button
               variant={recordingStatus !== "idle" ? "destructive" : "ghost"}
-              size="icon-xs"
+              size="icon"
               onClick={onStartRecording}
               disabled={!isReady || recordingStatus !== "idle"}
               className={cn(
                 recordingStatus === "recording" && "animate-pulse"
               )}
             >
-              <VideoCamera />
+              <VideoCameraIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Record loop (Alt+R)</TooltipContent>
@@ -264,10 +272,10 @@ export function ViewerToolbar({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-xs"
+              size="icon"
               onClick={handleFullscreen}
             >
-              <CornersOut />
+              <CornersOutIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Fullscreen</TooltipContent>

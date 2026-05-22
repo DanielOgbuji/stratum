@@ -40,7 +40,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
     <div className="flex flex-col gap-6">
       {/* Viewer style */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Viewer style</p>
+        <p className="font-heading text-sm text-muted-foreground">Viewer style</p>
         <Field>
           <FieldLabel htmlFor="viewerType">Viewer type</FieldLabel>
           <Select
@@ -65,7 +65,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
 
       {/* Canvas backdrop */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Canvas backdrop</p>
+        <p className="font-heading text-sm text-muted-foreground">Canvas backdrop</p>
         <Field>
           <FieldLabel htmlFor="bgColor">Background color</FieldLabel>
           <div className="flex gap-2">
@@ -174,7 +174,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
 
       {/* Interface */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Interface</p>
+        <p className="font-heading text-sm text-muted-foreground">Interface</p>
         <Field>
           <div className="flex items-center justify-between">
             <FieldLabel htmlFor="zoomRatio">Zoom ratio</FieldLabel>

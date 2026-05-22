@@ -29,7 +29,7 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
     <div className="flex flex-col gap-6">
       {/* Physics and 3D */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Physics and 3D</p>
+        <p className="font-heading text-sm text-muted-foreground">Physics and 3D</p>
 
         <Field>
           <FieldLabel htmlFor="is3D">Rendering mode</FieldLabel>
@@ -149,7 +149,7 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
 
       {/* Anatomy and spine */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Anatomy and spine</p>
+        <p className="font-heading text-sm text-muted-foreground">Anatomy and spine</p>
 
         <Field orientation="horizontal">
           <FieldLabel htmlFor="hasSpiral">Spiral ring spine</FieldLabel>
@@ -197,7 +197,7 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
 
       {/* Layout and duration */}
       <FieldGroup>
-        <p className="text-xs text-muted-foreground">Layout and duration</p>
+        <p className="font-heading text-sm text-muted-foreground">Layout and duration</p>
 
         <Field>
           <FieldLabel htmlFor="pageMode">Page mode</FieldLabel>

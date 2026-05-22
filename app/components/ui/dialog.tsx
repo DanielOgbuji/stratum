@@ -1,11 +1,9 @@
-"use client"
-
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "~/lib/utils"
 import { Button } from "~/components/ui/button"
-import { RiCloseLine } from "@remixicon/react"
+import { XIcon } from "@phosphor-icons/react"
 
 function Dialog({
   ...props
@@ -74,7 +72,7 @@ function DialogContent({
               className="absolute top-2 right-2"
               size="icon-sm"
             >
-              <RiCloseLine
+              <XIcon
               />
               <span className="sr-only">Close</span>
             </Button>
@@ -129,7 +127,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-sm font-medium", className)}
+      className={cn("font-heading text-sm font-medium", className)}
       {...props}
     />
   )
