@@ -117,7 +117,7 @@ export function ViewerToolbar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex h-10 items-center gap-1 border border-border bg-card px-2 text-card-foreground select-none shadow-md">
+      <div className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 flex h-10 items-center gap-1 border border-border bg-card px-2 text-card-foreground select-none shadow-md">
         {/* Pagination */}
         <Button
           variant="ghost"
