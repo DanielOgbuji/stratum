@@ -349,7 +349,7 @@ export default function Home() {
               <div ref={containerRef} className="w-full h-full" />
 
               {isReady && outline && outline.length > 0 && (
-                <div className="absolute left-4 top-4 z-20">
+                <div className="absolute left-4 bottom-3 z-20">
                   <Sheet open={isTOCPanelOpen} onOpenChange={setIsTOCPanelOpen}>
                     <SheetTrigger asChild>
                       <Button
