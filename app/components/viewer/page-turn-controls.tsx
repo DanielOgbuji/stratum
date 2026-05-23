@@ -27,27 +27,18 @@ function PageTurnButton({
   children,
 }: PageTurnButtonProps) {
   return (
-    <div
-      role="button"
-      tabIndex={disabled ? -1 : 0}
+    <button
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        "absolute top-1/2 z-10 -translate-y-1/2 cursor-pointer text-white/50 transition-colors duration-200 select-none hover:text-white focus-visible:outline-hidden",
+        "absolute top-1/2 z-10 -translate-y-1/2 cursor-pointer text-white/50 transition-colors duration-200 select-none hover:text-white focus-visible:outline-hidden bg-transparent border-0 p-0",
         side === "left" ? "left-6" : "right-6",
         disabled && "pointer-events-none opacity-20"
       )}
       aria-label={label}
-      aria-disabled={disabled ? "true" : "false"}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault()
-          if (disabled) return
-          onClick()
-        }
-      }}
     >
       {children}
-    </div>
+    </button>
   )
 }
 
