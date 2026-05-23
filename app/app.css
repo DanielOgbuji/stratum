@@ -31,6 +31,9 @@
   --chart-4: oklch(0.508 0.118 165.612);
   --chart-5: oklch(0.432 0.095 166.913);
   --radius: 0;
+  --viewer-toolbar-hover: rgb(15 23 42 / 8%);
+  --scrollbar-thumb: rgb(100 116 139 / 22%);
+  --scrollbar-thumb-hover: rgb(100 116 139 / 38%);
   --sidebar: oklch(0.987 0.002 197.1);
   --sidebar-foreground: oklch(0.148 0.004 228.8);
   --sidebar-primary: oklch(0.609 0.126 221.723);
@@ -65,6 +68,9 @@
   --chart-3: oklch(0.596 0.145 163.225);
   --chart-4: oklch(0.508 0.118 165.612);
   --chart-5: oklch(0.432 0.095 166.913);
+  --viewer-toolbar-hover: rgb(248 250 252 / 10%);
+  --scrollbar-thumb: rgb(148 163 184 / 28%);
+  --scrollbar-thumb-hover: rgb(148 163 184 / 46%);
   --sidebar: oklch(0.218 0.008 223.9);
   --sidebar-foreground: oklch(0.987 0.002 197.1);
   --sidebar-primary: oklch(0.715 0.143 215.221);
@@ -185,12 +191,7 @@
 /* Custom hover background color-mix style for viewer toolbar buttons */
 .viewer-toolbar button:not(:disabled):hover,
 .viewer-toolbar [role="button"]:not([aria-disabled="true"]):hover {
-  background-color: var(--border);
-  background-color: color-mix(
-    in oklab,
-    var(--foreground) 10%,
-    transparent
-  ) !important;
+  background-color: var(--viewer-toolbar-hover) !important;
 }
 
 ::-webkit-scrollbar {
@@ -204,21 +205,13 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: color-mix(
-    in srgb,
-    var(--muted-foreground),
-    transparent 80%
-  );
+  background-color: var(--scrollbar-thumb);
   border: 1px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(
-    in srgb,
-    var(--muted-foreground),
-    transparent 60%
-  );
+  background-color: var(--scrollbar-thumb-hover);
 }
 
 /* Prevent global scrollbar styles from overriding Radix scroll areas */
