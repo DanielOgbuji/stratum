@@ -62,11 +62,12 @@ function getPageInputWidth(pageCount: number) {
   return "w-8"
 }
 
+const AUTOPLAY_INTERVAL_MS = 3500
+
 function useAutoPlay(onNextPage: () => void) {
   const [isPlaying, setIsPlaying] = React.useState(false)
   const playTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
   const onNextPageRef = React.useRef(onNextPage)
-  const AUTOPLAY_INTERVAL_MS = 3500
 
   React.useEffect(() => {
     onNextPageRef.current = onNextPage

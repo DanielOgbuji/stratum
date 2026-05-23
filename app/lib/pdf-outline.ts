@@ -42,7 +42,8 @@ export function isPdfOutlineItemArray(arr: unknown): arr is PDFOutlineItem[] {
       "dest" in record &&
       isPdfOutlineDestination(record.dest) &&
       "items" in record &&
-      Array.isArray(record.items)
+      Array.isArray(record.items) &&
+      isPdfOutlineItemArray(record.items)
     )
   })
 }

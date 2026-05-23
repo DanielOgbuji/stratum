@@ -68,9 +68,9 @@
   --chart-3: oklch(0.596 0.145 163.225);
   --chart-4: oklch(0.508 0.118 165.612);
   --chart-5: oklch(0.432 0.095 166.913);
-  --viewer-toolbar-hover: rgb(248 250 252 / 10%);
-  --scrollbar-thumb: rgb(148 163 184 / 28%);
-  --scrollbar-thumb-hover: rgb(148 163 184 / 46%);
+  --viewer-toolbar-hover: oklch(0.977 0.004 256.49 / 10%);
+  --scrollbar-thumb: oklch(0.681 0.024 264.36 / 28%);
+  --scrollbar-thumb-hover: oklch(0.681 0.024 264.36 / 46%);
   --sidebar: oklch(0.218 0.008 223.9);
   --sidebar-foreground: oklch(0.987 0.002 197.1);
   --sidebar-primary: oklch(0.715 0.143 215.221);

@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
-import { FolderOpen } from "@phosphor-icons/react"
+import { FolderOpenIcon } from "@phosphor-icons/react"
 import { ColorPicker } from "~/components/ui/color-picker"
 import {
   SettingsSection,
@@ -92,7 +92,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
             className="w-full"
             onClick={() => fileInputRef.current?.click()}
           >
-            <FolderOpen data-icon="inline-start" />
+            <FolderOpenIcon data-icon="inline-start" />
             Upload image
           </Button>
         </Field>
