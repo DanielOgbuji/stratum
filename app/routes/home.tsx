@@ -268,6 +268,19 @@ export default function Home() {
     );
   }
 
+  const closeButton = (
+    <SheetClose asChild>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-8.5 w-8.5 shrink-0 rounded-none bg-muted hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-transparent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2"
+        aria-label="Close panel"
+      >
+        <XIcon className="size-4" />
+      </Button>
+    </SheetClose>
+  );
+
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans antialiased">
@@ -382,6 +395,7 @@ export default function Home() {
                         <SheetHeader className="border-b border-border bg-card p-3 flex flex-row items-center gap-3">
                           {outline && outline.length > 0 ? (
                             <>
+                              <SheetTitle className="sr-only">Document Navigation</SheetTitle>
                               <TabsList className="flex-1 h-9 rounded-none grid grid-cols-2 bg-muted p-1">
                                 <TabsTrigger value="contents" className="text-xs font-semibold rounded-none">
                                   Contents
@@ -390,49 +404,27 @@ export default function Home() {
                                   Thumbnails
                                 </TabsTrigger>
                               </TabsList>
-                              <SheetClose asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-9 w-9 shrink-0 rounded-none bg-muted hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-transparent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2"
-                                  aria-label="Close panel"
-                                >
-                                  <XIcon className="size-4" />
-                                </Button>
-                              </SheetClose>
+                              {closeButton}
                             </>
                           ) : (
-                            <div className="flex w-full items-center justify-between gap-2 h-9">
+                            <div className="flex w-full items-center justify-between gap-2 h-9 pl-3">
                               <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground select-none">
                                 Thumbnails
                               </SheetTitle>
-                              <SheetClose asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-9 w-9 shrink-0 rounded-none bg-muted hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-transparent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2"
-                                  aria-label="Close panel"
-                                >
-                                  <XIcon className="size-4" />
-                                </Button>
-                              </SheetClose>
+                              {closeButton}
                             </div>
                           )}
                         </SheetHeader>
 
-                        <TabsContent value="contents" className="flex-1 min-h-0 flex flex-col">
-                          <ScrollArea className="flex-1 min-h-0">
-                            <div className="p-3 flex flex-col gap-1">
-                              {outline && outline.length > 0 ? (
-                                renderOutlineItems(outline)
-                              ) : (
-                                <div className="text-xs text-muted-foreground p-4 text-center">
-                                  No table of contents available
-                                </div>
-                              )}
-                            </div>
-                          </ScrollArea>
-                        </TabsContent>
+                        {outline && outline.length > 0 && (
+                          <TabsContent value="contents" className="flex-1 min-h-0 flex flex-col">
+                            <ScrollArea className="flex-1 min-h-0">
+                              <div className="p-3 flex flex-col gap-1">
+                                {renderOutlineItems(outline)}
+                              </div>
+                            </ScrollArea>
+                          </TabsContent>
+                        )}
 
                         <TabsContent value="thumbnails" className="flex-1 min-h-0 flex flex-col">
                           <ScrollArea className="flex-1 min-h-0">
