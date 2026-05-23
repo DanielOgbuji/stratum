@@ -28,6 +28,13 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "~/components/ui/tabs";
+import { PDFPageThumbnail } from "~/components/viewer/pdf-page-thumbnail";
 
 export default function Home() {
   const [pdfSource, setPdfSource] = React.useState<File | string | null>(null);
@@ -135,6 +142,7 @@ export default function Home() {
     startRecording,
     resetRecording,
     outline,
+    pdfDocument,
     forceRedraw,
     gotoPage,
     nextPage,
@@ -348,7 +356,7 @@ export default function Home() {
             <>
               <div ref={containerRef} className="w-full h-full" />
 
-              {isReady && outline && outline.length > 0 && (
+              {isReady && pageCount > 0 && (
                 <div className="absolute left-4 bottom-3 z-20">
                   <Sheet open={isTOCPanelOpen} onOpenChange={setIsTOCPanelOpen}>
                     <SheetTrigger asChild>
@@ -356,7 +364,7 @@ export default function Home() {
                         variant="ghost"
                         size="icon"
                         className="w-12 h-12 relative bg-popover/70 hover:bg-foreground/10 text-popover-foreground rounded-none shadow-md ring-1 ring-foreground/10 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 transition-all duration-200"
-                        aria-label="Table of Contents"
+                        aria-label="Outline and Previews"
                       >
                         <ListIcon className="size-5" />
                       </Button>
@@ -365,16 +373,65 @@ export default function Home() {
                       side="left"
                       className="w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
                     >
-                      <SheetHeader className="p-4.5 border-b border-border bg-card">
-                        <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
-                          Table of Contents
-                        </SheetTitle>
-                      </SheetHeader>
-                      <ScrollArea className="flex-1 min-h-0">
-                        <div className="p-3 flex flex-col gap-1">
-                          {renderOutlineItems(outline)}
-                        </div>
-                      </ScrollArea>
+                      <Tabs
+                        defaultValue={outline && outline.length > 0 ? "contents" : "thumbnails"}
+                        className="flex-1 flex flex-col h-full gap-0"
+                      >
+                        <SheetHeader
+                          className={cn(
+                            "border-b border-border bg-card",
+                            outline && outline.length > 0 ? "p-3" : "p-4.5"
+                          )}
+                        >
+                          {outline && outline.length > 0 ? (
+                            <TabsList className="w-full h-9 rounded-none grid grid-cols-2 bg-muted p-1">
+                              <TabsTrigger value="contents" className="text-xs font-semibold rounded-none">
+                                Contents
+                              </TabsTrigger>
+                              <TabsTrigger value="thumbnails" className="text-xs font-semibold rounded-none">
+                                Thumbnails
+                              </TabsTrigger>
+                            </TabsList>
+                          ) : (
+                            <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
+                              Thumbnails
+                            </SheetTitle>
+                          )}
+                        </SheetHeader>
+
+                        <TabsContent value="contents" className="flex-1 min-h-0 flex flex-col">
+                          <ScrollArea className="flex-1">
+                            <div className="p-3 flex flex-col gap-1">
+                              {outline && outline.length > 0 ? (
+                                renderOutlineItems(outline)
+                              ) : (
+                                <div className="text-xs text-muted-foreground p-4 text-center">
+                                  No table of contents available
+                                </div>
+                              )}
+                            </div>
+                          </ScrollArea>
+                        </TabsContent>
+
+                        <TabsContent value="thumbnails" className="flex-1 min-h-0 flex flex-col">
+                          <ScrollArea className="flex-1">
+                            <div className="p-3 grid grid-cols-2 gap-3">
+                              {Array.from({ length: pageCount }, (_, i) => i + 1).map((pageNum) => (
+                                <PDFPageThumbnail
+                                  key={pageNum}
+                                  pdfDocument={pdfDocument}
+                                  pageNumber={pageNum}
+                                  isActive={currentPage === pageNum}
+                                  onClick={() => {
+                                    gotoPage(pageNum);
+                                    setIsTOCPanelOpen(false);
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          </ScrollArea>
+                        </TabsContent>
+                      </Tabs>
                     </SheetContent>
                   </Sheet>
                 </div>

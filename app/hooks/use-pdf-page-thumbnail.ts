@@ -1,0 +1,97 @@
+import * as React from "react";
+import type { PDFDocumentProxy, PDFPageProxy, PDFPageRenderTask } from "./use-stratum-viewer";
+
+export function usePDFPageThumbnail(
+  pdfDocument: PDFDocumentProxy | null,
+  pageNumber: number
+) {
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(false);
+  const renderTaskRef = React.useRef<PDFPageRenderTask | null>(null);
+
+  React.useEffect(() => {
+    if (!pdfDocument) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(false);
+
+    pdfDocument.getPage(pageNumber).then(
+      (page: PDFPageProxy) => {
+        if (!active) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+          setError(true);
+          setLoading(false);
+          return;
+        }
+
+        // We want a thumbnail width of around 120px to 140px.
+        // Let's determine the scale to fit target width of 120px.
+        const unscaledViewport = page.getViewport({ scale: 1 });
+        const scale = 120 / unscaledViewport.width;
+        const viewport = page.getViewport({ scale });
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        // Cancel previous render task if any
+        if (renderTaskRef.current) {
+          try {
+            renderTaskRef.current.cancel();
+          } catch (e) {
+            // Ignore
+          }
+        }
+
+        const renderTask = page.render({
+          canvasContext: context,
+          viewport: viewport,
+        });
+        renderTaskRef.current = renderTask;
+
+        renderTask.promise.then(
+          () => {
+            if (active) {
+              setLoading(false);
+            }
+          },
+          (err: Error) => {
+            if (active && err.name !== "RenderingCancelledException") {
+              console.error("Error rendering thumbnail page:", pageNumber, err);
+              setError(true);
+              setLoading(false);
+            }
+          }
+        );
+      },
+      (err: Error) => {
+        if (active) {
+          console.error("Error getting page:", pageNumber, err);
+          setError(true);
+          setLoading(false);
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      if (renderTaskRef.current) {
+        try {
+          renderTaskRef.current.cancel();
+        } catch (e) {
+          // Ignore
+        }
+      }
+    };
+  }, [pdfDocument, pageNumber]);
+
+  return { canvasRef, loading, error };
+}

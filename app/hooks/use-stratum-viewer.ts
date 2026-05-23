@@ -194,10 +194,42 @@ export interface PDFOutlineItem {
   items: PDFOutlineItem[];
 }
 
+export interface PDFPageViewportOptions {
+  scale: number;
+  rotation?: number;
+  offsetX?: number;
+  offsetY?: number;
+  dontFlip?: boolean;
+}
+
+export interface PDFPageViewport {
+  width: number;
+  height: number;
+  scale: number;
+  rotation: number;
+}
+
+export interface PDFPageRenderParameters {
+  canvasContext: CanvasRenderingContext2D;
+  viewport: PDFPageViewport;
+}
+
+export interface PDFPageRenderTask {
+  promise: Promise<void>;
+  cancel: () => void;
+}
+
+export interface PDFPageProxy {
+  getViewport: (options: PDFPageViewportOptions) => PDFPageViewport;
+  render: (params: PDFPageRenderParameters) => PDFPageRenderTask;
+}
+
 export interface PDFDocumentProxy {
   getOutline: () => Promise<PDFOutlineItem[] | null>;
   getDestination: (destName: string) => Promise<unknown[] | null>;
   getPageIndex: (ref: unknown) => Promise<number>;
+  getPage: (pageNumber: number) => Promise<PDFPageProxy>;
+  numPages: number;
 }
 
 export interface ResolvedOutlineItem {
@@ -215,7 +247,9 @@ function isPDFDocumentProxy(obj: unknown): obj is PDFDocumentProxy {
     "getDestination" in obj &&
     typeof (obj as Record<string, unknown>).getDestination === "function" &&
     "getPageIndex" in obj &&
-    typeof (obj as Record<string, unknown>).getPageIndex === "function"
+    typeof (obj as Record<string, unknown>).getPageIndex === "function" &&
+    "getPage" in obj &&
+    typeof (obj as Record<string, unknown>).getPage === "function"
   );
 }
 
@@ -300,6 +334,7 @@ export function useStratumViewer(
   const [app, setApp] = useState<StratumAppInstance | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [outline, setOutline] = useState<ResolvedOutlineItem[] | null>(null);
+  const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [isRTL, setIsRTL] = useState(false);
@@ -480,6 +515,7 @@ export function useStratumViewer(
         // Fetch PDF outline if available
         const pdfDoc = active.provider?.pdfDocument;
         if (pdfDoc && isPDFDocumentProxy(pdfDoc)) {
+          setPdfDocument(pdfDoc);
           pdfDoc.getOutline().then((rawOutline) => {
             if (isPDFOutlineItemArray(rawOutline)) {
               resolveOutline(pdfDoc, rawOutline).then((resolved) => {
@@ -512,6 +548,7 @@ export function useStratumViewer(
       cleanupSourceUrl();
       setIsReady(false);
       setOutline(null);
+      setPdfDocument(null);
       setApp(null);
       setIsRTL(false);
       appRef.current = null;
@@ -876,6 +913,7 @@ export function useStratumViewer(
     startRecording,
     resetRecording,
     outline,
+    pdfDocument,
     forceRedraw: () => {
       if (appRef.current?.viewer) {
         appRef.current.resize();

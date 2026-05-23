@@ -121,7 +121,7 @@ export function ViewerToolbar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="viewer-toolbar absolute bottom-3 left-1/2 z-10 -translate-x-1/2 flex h-11 items-center gap-2 rounded-none bg-popover/70 px-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot=separator]:bg-foreground/5">
+      <div className="viewer-toolbar absolute bottom-3 left-1/2 z-10 -translate-x-1/2 flex h-12 items-center gap-2 rounded-none bg-popover/70 px-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot=separator]:bg-foreground/5">
         {/* Pagination */}
         <Button
           variant="ghost"
