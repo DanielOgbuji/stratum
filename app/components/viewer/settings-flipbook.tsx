@@ -1,9 +1,7 @@
-import type { SettingsTabProps } from "./settings-general";
-import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
-import { Input } from "~/components/ui/input";
-import { Slider } from "~/components/ui/slider";
-import { Switch } from "~/components/ui/switch";
-import { Separator } from "~/components/ui/separator";
+import type { SettingsTabProps } from "./settings-general"
+import { Field, FieldLabel } from "~/components/ui/field"
+import { Switch } from "~/components/ui/switch"
+import { Separator } from "~/components/ui/separator"
 import {
   Select,
   SelectContent,
@@ -11,35 +9,35 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "~/components/ui/select";
-import { ColorPicker } from "~/components/ui/color-picker";
+} from "~/components/ui/select"
+import { ColorPicker } from "~/components/ui/color-picker"
+import {
+  SettingsSection,
+  SettingsSliderField,
+} from "~/components/viewer/settings-controls"
 
 export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
   if (options.viewerType !== "flipbook") {
     return (
-      <p className="text-xs text-muted-foreground py-4">
+      <p className="py-4 text-xs text-muted-foreground">
         Switch to the flipbook viewer type to configure these settings.
       </p>
-    );
+    )
   }
 
-  const is3DActive =
-    options.is3D !== false && options.is3D !== "false";
+  const is3DActive = options.is3D !== false && options.is3D !== "false"
 
   return (
     <div className="flex flex-col gap-6">
       {/* Physics and 3D */}
-      <FieldGroup>
-        <p className="font-heading text-sm text-muted-foreground">Physics and 3D</p>
-
+      <SettingsSection title="Physics and 3D">
         <Field>
           <FieldLabel htmlFor="is3D">Rendering mode</FieldLabel>
           <Select
             value={options.is3D.toString()}
             onValueChange={(val) =>
               onChange({
-                is3D:
-                  val === "true" ? true : val === "false" ? false : val,
+                is3D: val === "true" ? true : val === "false" ? false : val,
               })
             }
           >
@@ -98,32 +96,23 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
               </Field>
             </div>
 
-            <Field>
-              <div className="flex items-center justify-between">
-                <FieldLabel htmlFor="flexibility">Paper flexibility</FieldLabel>
-                <span className="text-xs text-muted-foreground font-mono">
-                  {options.flexibility}
-                </span>
-              </div>
-              <Slider
-                id="flexibility"
-                value={[options.flexibility]}
-                min={0}
-                max={5}
-                step={0.1}
-                onValueChange={([val]) => onChange({ flexibility: val })}
-              />
-            </Field>
+            <SettingsSliderField
+              id="flexibility"
+              label="Paper flexibility"
+              value={options.flexibility}
+              min={0}
+              max={5}
+              step={0.1}
+              onValueChange={(flexibility) => onChange({ flexibility })}
+            />
           </>
         )}
-      </FieldGroup>
+      </SettingsSection>
 
       <Separator />
 
       {/* Anatomy and spine */}
-      <FieldGroup>
-        <p className="font-heading text-sm text-muted-foreground">Anatomy and spine</p>
-
+      <SettingsSection title="Anatomy and spine">
         <Field orientation="horizontal">
           <FieldLabel htmlFor="hasSpiral">Spiral ring spine</FieldLabel>
           <Switch
@@ -154,14 +143,12 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
             onCheckedChange={(val) => onChange({ calendarMode: val })}
           />
         </Field>
-      </FieldGroup>
+      </SettingsSection>
 
       <Separator />
 
       {/* Layout and duration */}
-      <FieldGroup>
-        <p className="font-heading text-sm text-muted-foreground">Layout and duration</p>
-
+      <SettingsSection title="Layout and duration">
         <Field>
           <FieldLabel htmlFor="pageMode">Page mode</FieldLabel>
           <Select
@@ -210,22 +197,16 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
           </Select>
         </Field>
 
-        <Field>
-          <div className="flex items-center justify-between">
-            <FieldLabel htmlFor="duration">Flip duration</FieldLabel>
-            <span className="text-xs text-muted-foreground font-mono">
-              {options.duration}ms
-            </span>
-          </div>
-          <Slider
-            id="duration"
-            value={[options.duration]}
-            min={100}
-            max={3000}
-            step={50}
-            onValueChange={([val]) => onChange({ duration: val })}
-          />
-        </Field>
+        <SettingsSliderField
+          id="duration"
+          label="Flip duration"
+          value={options.duration}
+          unit="ms"
+          min={100}
+          max={3000}
+          step={50}
+          onValueChange={(duration) => onChange({ duration })}
+        />
 
         <Field>
           <FieldLabel htmlFor="flipbookHardPages">Hard pages</FieldLabel>
@@ -245,7 +226,7 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
             </SelectContent>
           </Select>
         </Field>
-      </FieldGroup>
+      </SettingsSection>
     </div>
-  );
+  )
 }

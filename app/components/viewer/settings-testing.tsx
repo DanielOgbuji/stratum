@@ -1,7 +1,7 @@
-import type { SettingsTabProps } from "./settings-general";
-import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
-import { Switch } from "~/components/ui/switch";
-import { Separator } from "~/components/ui/separator";
+import type { SettingsTabProps } from "./settings-general"
+import { Field, FieldLabel } from "~/components/ui/field"
+import { Switch } from "~/components/ui/switch"
+import { Separator } from "~/components/ui/separator"
 import {
   Select,
   SelectContent,
@@ -9,11 +9,12 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "~/components/ui/select";
+} from "~/components/ui/select"
+import { SettingsSection } from "~/components/viewer/settings-controls"
 
 interface SettingsTestingProps extends SettingsTabProps {
-  isRTL: boolean;
-  pageCount: number;
+  isRTL: boolean
+  pageCount: number
 }
 
 export function SettingsTesting({
@@ -24,10 +25,7 @@ export function SettingsTesting({
 }: SettingsTestingProps) {
   return (
     <div className="flex flex-col gap-6">
-      {/* Engine context */}
-      <FieldGroup>
-        <p className="font-heading text-sm text-muted-foreground">Engine context</p>
-
+      <SettingsSection title="Engine context">
         <Field orientation="horizontal">
           <FieldLabel htmlFor="enableDebugLog">Debug console logs</FieldLabel>
           <Switch
@@ -41,9 +39,7 @@ export function SettingsTesting({
           <FieldLabel htmlFor="maxTextureSize">Max texture limit</FieldLabel>
           <Select
             value={options.maxTextureSize.toString()}
-            onValueChange={(val) =>
-              onChange({ maxTextureSize: parseInt(val) })
-            }
+            onValueChange={(val) => onChange({ maxTextureSize: parseInt(val) })}
           >
             <SelectTrigger id="maxTextureSize">
               <SelectValue />
@@ -83,31 +79,26 @@ export function SettingsTesting({
           <FieldLabel htmlFor="pageRotation">Page rotation</FieldLabel>
           <Select
             value={options.pageRotation.toString()}
-            onValueChange={(val) =>
-              onChange({ pageRotation: parseInt(val) })
-            }
+            onValueChange={(val) => onChange({ pageRotation: parseInt(val) })}
           >
             <SelectTrigger id="pageRotation">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="0">0°</SelectItem>
-                <SelectItem value="90">90° CW</SelectItem>
-                <SelectItem value="180">180°</SelectItem>
-                <SelectItem value="270">270° CCW</SelectItem>
+                <SelectItem value="0">0 deg</SelectItem>
+                <SelectItem value="90">90 deg CW</SelectItem>
+                <SelectItem value="180">180 deg</SelectItem>
+                <SelectItem value="270">270 deg CCW</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
-      </FieldGroup>
+      </SettingsSection>
 
       <Separator />
 
-      {/* Device and controls */}
-      <FieldGroup>
-        <p className="font-heading text-sm text-muted-foreground">Device and controls</p>
-
+      <SettingsSection title="Device and controls">
         <Field orientation="horizontal">
           <FieldLabel htmlFor="restrictOrbitControl">
             Restrict 3D orbit control
@@ -115,9 +106,7 @@ export function SettingsTesting({
           <Switch
             id="restrictOrbitControl"
             checked={options.restrictOrbitControl}
-            onCheckedChange={(val) =>
-              onChange({ restrictOrbitControl: val })
-            }
+            onCheckedChange={(val) => onChange({ restrictOrbitControl: val })}
           />
         </Field>
 
@@ -128,19 +117,17 @@ export function SettingsTesting({
           <Switch
             id="texturePowerOfTwo"
             checked={options.texturePowerOfTwo}
-            onCheckedChange={(val) =>
-              onChange({ texturePowerOfTwo: val })
-            }
+            onCheckedChange={(val) => onChange({ texturePowerOfTwo: val })}
           />
         </Field>
-      </FieldGroup>
+      </SettingsSection>
 
       {pageCount > 0 && (
         <>
           <Separator />
           <div className="flex flex-col gap-1.5">
             <p className="font-heading text-sm text-muted-foreground">Stats</p>
-            <div className="bg-muted p-2.5 text-[11px] font-mono text-muted-foreground flex flex-col gap-0.5 border border-border">
+            <div className="flex flex-col gap-0.5 border border-border bg-muted p-2.5 font-mono text-[11px] text-muted-foreground">
               <span>Pages: {pageCount}</span>
               <span>RTL: {isRTL ? "Yes" : "No"}</span>
               <span>Viewport: 3D canvas active</span>
@@ -149,5 +136,5 @@ export function SettingsTesting({
         </>
       )}
     </div>
-  );
+  )
 }

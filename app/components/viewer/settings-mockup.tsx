@@ -1,50 +1,23 @@
-import type { SettingsTabProps } from "./settings-general";
-import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
-import { Slider } from "~/components/ui/slider";
-import { Switch } from "~/components/ui/switch";
-import { Button } from "~/components/ui/button";
-import { Separator } from "~/components/ui/separator";
-import { ArrowsClockwise } from "@phosphor-icons/react";
+import type { SettingsTabProps } from "./settings-general"
+import { Field, FieldLabel } from "~/components/ui/field"
+import { Switch } from "~/components/ui/switch"
+import { Button } from "~/components/ui/button"
+import { Separator } from "~/components/ui/separator"
+import { ArrowsClockwise } from "@phosphor-icons/react"
+import {
+  SettingsSection,
+  SettingsSliderField,
+} from "~/components/viewer/settings-controls"
 
 interface SettingsMockupProps extends SettingsTabProps {
-  onForceRedraw: () => void;
+  onForceRedraw: () => void
 }
 
-function SliderField({
-  label,
-  value,
-  unit,
-  min,
-  max,
-  step,
-  onValueChange,
-}: {
-  label: string;
-  value: number;
-  unit: string;
-  min: number;
-  max: number;
-  step: number;
-  onValueChange: (val: number) => void;
-}) {
-  return (
-    <Field>
-      <div className="flex items-center justify-between">
-        <FieldLabel>{label}</FieldLabel>
-        <span className="text-xs text-muted-foreground font-mono">
-          {value}
-          {unit}
-        </span>
-      </div>
-      <Slider
-        value={[value]}
-        min={min}
-        max={max}
-        step={step}
-        onValueChange={([v]) => onValueChange(v)}
-      />
-    </Field>
-  );
+interface PageCurvatureGroupProps {
+  label: string
+  pageValue: { x: number; y: number }
+  onAngleChange: (x: number) => void
+  onCurveChange: (y: number) => void
 }
 
 function PageCurvatureGroup({
@@ -52,41 +25,40 @@ function PageCurvatureGroup({
   pageValue,
   onAngleChange,
   onCurveChange,
-}: {
-  label: string;
-  pageValue: { x: number; y: number };
-  onAngleChange: (x: number) => void;
-  onCurveChange: (y: number) => void;
-}) {
+}: PageCurvatureGroupProps) {
   return (
     <div className="flex flex-col gap-3">
       <p className="font-heading text-xs text-foreground">{label}</p>
-      <SliderField
+      <SettingsSliderField
         label="Sheet angle"
         value={pageValue.x}
-        unit="°"
+        unit="deg"
         min={0}
         max={180}
         step={1}
         onValueChange={onAngleChange}
       />
-      <SliderField
+      <SettingsSliderField
         label="Curve angle"
         value={pageValue.y}
-        unit="°"
+        unit="deg"
         min={0}
         max={180}
         step={1}
         onValueChange={onCurveChange}
       />
     </div>
-  );
+  )
 }
 
-export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMockupProps) {
+export function SettingsMockup({
+  options,
+  onChange,
+  onForceRedraw,
+}: SettingsMockupProps) {
   return (
     <div className="flex flex-col gap-6">
-      <FieldGroup>
+      <SettingsSection title="Mockup">
         <Field orientation="horizontal">
           <FieldLabel htmlFor="mockupMode">Mockup mode</FieldLabel>
           <Switch
@@ -95,22 +67,17 @@ export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMoc
             onCheckedChange={(val) => onChange({ mockupMode: val })}
           />
         </Field>
-      </FieldGroup>
+      </SettingsSection>
 
       {options.mockupMode && (
         <>
           <Separator />
 
-          {/* 3D scene orientation */}
-          <FieldGroup>
-            <p className="font-heading text-sm text-muted-foreground">
-              3D scene orientation
-            </p>
-
-            <SliderField
+          <SettingsSection title="3D scene orientation">
+            <SettingsSliderField
               label="Tilt up (X)"
               value={options.sceneR.y}
-              unit="°"
+              unit="deg"
               min={-90}
               max={90}
               step={1}
@@ -119,10 +86,10 @@ export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMoc
               }
             />
 
-            <SliderField
+            <SettingsSliderField
               label="Tilt left (Z)"
               value={options.sceneR.x}
-              unit="°"
+              unit="deg"
               min={-90}
               max={90}
               step={1}
@@ -131,7 +98,7 @@ export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMoc
               }
             />
 
-            <SliderField
+            <SettingsSliderField
               label="Camera zoom"
               value={options.cameraZ.y}
               unit="px"
@@ -142,14 +109,11 @@ export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMoc
                 onChange({ cameraZ: { ...options.cameraZ, y: zY } })
               }
             />
-          </FieldGroup>
+          </SettingsSection>
 
           <Separator />
 
-          {/* Sheet curvature */}
-          <FieldGroup>
-            <p className="font-heading text-sm text-muted-foreground">Sheet curvature</p>
-
+          <SettingsSection title="Sheet curvature">
             <PageCurvatureGroup
               label="Page 1 (previous left)"
               pageValue={options.page1}
@@ -182,20 +146,16 @@ export function SettingsMockup({ options, onChange, onForceRedraw }: SettingsMoc
                 onChange({ page3: { ...options.page3, y } })
               }
             />
-          </FieldGroup>
+          </SettingsSection>
 
           <Separator />
 
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={onForceRedraw}
-          >
+          <Button variant="outline" className="w-full" onClick={onForceRedraw}>
             <ArrowsClockwise data-icon="inline-start" />
             Force redraw
           </Button>
         </>
       )}
     </div>
-  );
+  )
 }
