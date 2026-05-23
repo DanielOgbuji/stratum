@@ -9,10 +9,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import type { ViewerOptions } from "~/hooks/use-stratum-viewer";
-import { GearIcon, BookOpenIcon, CameraIcon, BugIcon } from "@phosphor-icons/react";
+import { GearIcon, BookOpenIcon, BugIcon } from "@phosphor-icons/react";
 import { SettingsGeneral } from "./settings-general";
 import { SettingsFlipbook } from "./settings-flipbook";
-import { SettingsMockup } from "./settings-mockup";
 import { SettingsTesting } from "./settings-testing";
 
 interface SettingsSidebarProps {
@@ -40,7 +39,7 @@ export function SettingsSidebar({
         <SheetHeader className="px-4 pt-4 pb-0">
           <SheetTitle>Settings</SheetTitle>
           <SheetDescription className="sr-only">
-            Configure viewer, flipbook, mockup, and engine settings.
+            Configure viewer, flipbook, and engine settings.
           </SheetDescription>
         </SheetHeader>
 
@@ -58,10 +57,6 @@ export function SettingsSidebar({
               <BookOpenIcon />
               Book
             </TabsTrigger>
-            <TabsTrigger value="mockup">
-              <CameraIcon />
-              Mockup
-            </TabsTrigger>
             <TabsTrigger value="testing">
               <BugIcon />
               Test
@@ -75,13 +70,6 @@ export function SettingsSidebar({
               </TabsContent>
               <TabsContent value="flipbook" className="mt-0">
                 <SettingsFlipbook options={options} onChange={onChange} />
-              </TabsContent>
-              <TabsContent value="mockup" className="mt-0">
-                <SettingsMockup
-                  options={options}
-                  onChange={onChange}
-                  onForceRedraw={onForceRedraw}
-                />
               </TabsContent>
               <TabsContent value="testing" className="mt-0">
                 <SettingsTesting
