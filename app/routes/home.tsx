@@ -357,7 +357,7 @@ export default function Home() {
                     </SheetTrigger>
                     <SheetContent
                       side="left"
-                      className="top-12! h-[calc(100vh-3rem)]! w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
+                      className="w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
                     >
                       <SheetHeader className="p-4.5 border-b border-border bg-card">
                         <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
