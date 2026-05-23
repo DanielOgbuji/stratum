@@ -6,6 +6,7 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -79,7 +80,7 @@ export function DocumentNavigationSheet({
           <Button
             variant="ghost"
             size="icon"
-            className="relative h-12 w-12 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-foreground/10"
+            className="relative h-12 w-12 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
             aria-label="Outline and Previews"
           >
             <ListIcon className="size-5" />
@@ -90,6 +91,9 @@ export function DocumentNavigationSheet({
           showCloseButton={false}
           className="flex w-80 flex-col rounded-none border-r border-border bg-popover/95 p-0 shadow-2xl backdrop-blur-md sm:max-w-sm"
         >
+          <SheetDescription className="sr-only">
+            Document outline sections and page thumbnail previews.
+          </SheetDescription>
           <Tabs
             value={activeTab}
             onValueChange={(value) => setActiveTab(value as NavigationTab)}

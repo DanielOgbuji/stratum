@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   isPdfOutlineItemArray,
   resolvePdfOutline,
+  sanitizeTitle,
   type PDFDocumentOutlineSource,
   type PDFOutlineItem,
 } from "./pdf-outline"
@@ -63,5 +64,17 @@ describe("PDF outline resolution", () => {
     expect(
       isPdfOutlineItemArray([{ title: "Broken", dest: 4, items: [] }])
     ).toBe(false)
+  })
+
+  describe("sanitizeTitle", () => {
+    it("removes null bytes, newlines, control characters, and trims whitespace", () => {
+      expect(sanitizeTitle("Chapter 1\u0000")).toBe("Chapter 1")
+      expect(sanitizeTitle("Section\r\nName")).toBe("Section Name")
+      expect(sanitizeTitle("  Trim me  ")).toBe("Trim me")
+      expect(sanitizeTitle("Clean Title")).toBe("Clean Title")
+      expect(sanitizeTitle(null)).toBe("Untitled")
+      expect(sanitizeTitle(undefined)).toBe("Untitled")
+      expect(sanitizeTitle("")).toBe("Untitled")
+    })
   })
 })

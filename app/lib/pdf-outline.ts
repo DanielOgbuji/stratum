@@ -52,6 +52,14 @@ function isPdfOutlineDestination(dest: unknown) {
   return dest === null || typeof dest === "string" || Array.isArray(dest)
 }
 
+export function sanitizeTitle(title: string | undefined | null): string {
+  if (!title) return "Untitled"
+  return title
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+    .trim()
+}
+
 export async function resolvePdfOutline(
   pdfDoc: PDFDocumentOutlineSource,
   items: PDFOutlineItem[]
@@ -64,7 +72,7 @@ export async function resolvePdfOutline(
       item.items.length > 0 ? await resolvePdfOutline(pdfDoc, item.items) : []
 
     resolved.push({
-      title: item.title || "Untitled",
+      title: sanitizeTitle(item.title),
       pageNumber,
       items: resolvedChildren,
     })
