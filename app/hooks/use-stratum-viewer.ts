@@ -188,6 +188,108 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
   pageRotation: 0,
 };
 
+export interface PDFOutlineItem {
+  title: string;
+  dest: string | unknown[] | null;
+  items: PDFOutlineItem[];
+}
+
+export interface PDFDocumentProxy {
+  getOutline: () => Promise<PDFOutlineItem[] | null>;
+  getDestination: (destName: string) => Promise<unknown[] | null>;
+  getPageIndex: (ref: unknown) => Promise<number>;
+}
+
+export interface ResolvedOutlineItem {
+  title: string;
+  pageNumber: number | null;
+  items: ResolvedOutlineItem[];
+}
+
+function isPDFDocumentProxy(obj: unknown): obj is PDFDocumentProxy {
+  return (
+    typeof obj === "object" &&
+    obj !== null &&
+    "getOutline" in obj &&
+    typeof (obj as Record<string, unknown>).getOutline === "function" &&
+    "getDestination" in obj &&
+    typeof (obj as Record<string, unknown>).getDestination === "function" &&
+    "getPageIndex" in obj &&
+    typeof (obj as Record<string, unknown>).getPageIndex === "function"
+  );
+}
+
+function isPDFOutlineItemArray(arr: unknown): arr is PDFOutlineItem[] {
+  if (!Array.isArray(arr)) return false;
+  return arr.every((item) => {
+    if (typeof item !== "object" || item === null) return false;
+    const record = item as Record<string, unknown>;
+    return (
+      "title" in record &&
+      typeof record.title === "string" &&
+      "items" in record &&
+      Array.isArray(record.items)
+    );
+  });
+}
+
+async function resolveOutline(
+  pdfDoc: PDFDocumentProxy,
+  items: PDFOutlineItem[]
+): Promise<ResolvedOutlineItem[]> {
+  const resolved: ResolvedOutlineItem[] = [];
+
+  for (const item of items) {
+    let pageNumber: number | null = null;
+    const dest = item.dest;
+
+    if (dest) {
+      let destArray: unknown[] | null = null;
+      if (typeof dest === "string") {
+        try {
+          const res = await pdfDoc.getDestination(dest);
+          if (Array.isArray(res)) {
+            destArray = res;
+          }
+        } catch (e) {
+          console.warn("Error getting destination for named dest:", dest, e);
+        }
+      } else if (Array.isArray(dest)) {
+        destArray = dest;
+      }
+
+      if (destArray && destArray.length > 0) {
+        const pageRef = destArray[0];
+        if (typeof pageRef === "object" && pageRef !== null) {
+          try {
+            const pageIndex = await pdfDoc.getPageIndex(pageRef);
+            if (typeof pageIndex === "number" && pageIndex >= 0) {
+              pageNumber = pageIndex + 1;
+            }
+          } catch (e) {
+            console.warn("Error getting page index for ref:", pageRef, e);
+          }
+        } else if (typeof pageRef === "number") {
+          pageNumber = pageRef + 1;
+        }
+      }
+    }
+
+    const resolvedChildren =
+      item.items && item.items.length > 0
+        ? await resolveOutline(pdfDoc, item.items)
+        : [];
+
+    resolved.push({
+      title: item.title || "Untitled",
+      pageNumber,
+      items: resolvedChildren,
+    });
+  }
+
+  return resolved;
+}
+
 export type RecordingStatus = "idle" | "preparing" | "recording" | "finished";
 
 export function useStratumViewer(
@@ -197,6 +299,7 @@ export function useStratumViewer(
 ) {
   const [app, setApp] = useState<StratumAppInstance | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [outline, setOutline] = useState<ResolvedOutlineItem[] | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [isRTL, setIsRTL] = useState(false);
@@ -281,6 +384,7 @@ export function useStratumViewer(
 
   // Main initialization effect
   useEffect(() => {
+    setOutline(null);
     if (!containerRef.current || !source) {
       setIsReady(false);
       setApp(null);
@@ -372,6 +476,22 @@ export function useStratumViewer(
         setPageCount(active.pageCount);
         setIsRTL(active.isRTL);
         syncZoomState(active);
+
+        // Fetch PDF outline if available
+        const pdfDoc = active.provider?.pdfDocument;
+        if (pdfDoc && isPDFDocumentProxy(pdfDoc)) {
+          pdfDoc.getOutline().then((rawOutline) => {
+            if (isPDFOutlineItemArray(rawOutline)) {
+              resolveOutline(pdfDoc, rawOutline).then((resolved) => {
+                setOutline(resolved);
+              }).catch((err: Error) => {
+                console.error("Failed to resolve PDF outline:", err);
+              });
+            }
+          }).catch((err: Error) => {
+            console.error("Failed to get PDF outline:", err);
+          });
+        }
       },
       onPageChanged: (instance: StratumAppInstance) => {
         handlePageChanged(instance || appInstance);
@@ -391,6 +511,7 @@ export function useStratumViewer(
       }
       cleanupSourceUrl();
       setIsReady(false);
+      setOutline(null);
       setApp(null);
       setIsRTL(false);
       appRef.current = null;
@@ -754,6 +875,7 @@ export function useStratumViewer(
     takeScreenshot,
     startRecording,
     resetRecording,
+    outline,
     forceRedraw: () => {
       if (appRef.current?.viewer) {
         appRef.current.resize();

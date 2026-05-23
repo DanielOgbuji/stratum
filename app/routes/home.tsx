@@ -3,7 +3,7 @@ import {
   useStratumViewer,
   DEFAULT_VIEWER_OPTIONS,
 } from "~/hooks/use-stratum-viewer";
-import type { ViewerOptions } from "~/hooks/use-stratum-viewer";
+import type { ViewerOptions, ResolvedOutlineItem } from "~/hooks/use-stratum-viewer";
 import { SettingsSidebar } from "~/components/viewer/settings-sidebar";
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar";
 import { RecordingModal } from "~/components/viewer/recording-modal";
@@ -12,7 +12,7 @@ import { db } from "~/lib/db";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { CaretLeftIcon, CaretRightIcon, GearIcon, SunIcon, MoonIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, GearIcon, SunIcon, MoonIcon, List } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import {
   Tooltip,
@@ -20,6 +20,8 @@ import {
   TooltipTrigger,
   TooltipProvider,
 } from "~/components/ui/tooltip";
+import { Popover, PopoverTrigger, PopoverContent } from "~/components/ui/popover";
+import { ScrollArea } from "~/components/ui/scroll-area";
 
 export default function Home() {
   const [pdfSource, setPdfSource] = React.useState<File | string | null>(null);
@@ -37,6 +39,7 @@ export default function Home() {
     React.useState<ViewerOptions>(DEFAULT_VIEWER_OPTIONS);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [dbLoaded, setDbLoaded] = React.useState(false);
+  const [isTOCPanelOpen, setIsTOCPanelOpen] = React.useState(false);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -124,6 +127,7 @@ export default function Home() {
     takeScreenshot,
     startRecording,
     resetRecording,
+    outline,
     forceRedraw,
     gotoPage,
     nextPage,
@@ -133,6 +137,44 @@ export default function Home() {
     zoomIn,
     zoomOut,
   } = useStratumViewer(containerRef, pdfSource, options);
+
+  const renderOutlineItems = (
+    items: ResolvedOutlineItem[],
+    depth = 0
+  ): React.ReactNode => {
+    return items.map((item, index) => {
+      const hasChildren = item.items && item.items.length > 0;
+      return (
+        <React.Fragment key={`${item.title}-${index}`}>
+          <button
+            onClick={() => {
+              if (typeof item.pageNumber === "number") {
+                gotoPage(item.pageNumber);
+                setIsTOCPanelOpen(false);
+              }
+            }}
+            disabled={typeof item.pageNumber !== "number"}
+            className={cn(
+              "w-full text-left py-1.5 px-3 hover:bg-foreground/5 transition-colors duration-150 flex items-center justify-between text-xs font-sans rounded-none border border-transparent focus:border-border outline-hidden",
+              typeof item.pageNumber !== "number"
+                ? "cursor-default text-muted-foreground"
+                : "cursor-pointer text-foreground",
+              currentPage === item.pageNumber && "bg-foreground/10 font-semibold"
+            )}
+            style={{ paddingLeft: `${depth * 16 + 12}px` }}
+          >
+            <span className="truncate pr-2">{item.title}</span>
+            {typeof item.pageNumber === "number" && (
+              <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                P. {item.pageNumber}
+              </span>
+            )}
+          </button>
+          {hasChildren && renderOutlineItems(item.items, depth + 1)}
+        </React.Fragment>
+      );
+    });
+  };
 
   if (!dbLoaded) {
     return (
@@ -235,6 +277,40 @@ export default function Home() {
           {pdfSource ? (
             <>
               <div ref={containerRef} className="w-full h-full" />
+
+              {isReady && outline && outline.length > 0 && (
+                <div className="absolute left-4 top-4 z-20">
+                  <Popover open={isTOCPanelOpen} onOpenChange={setIsTOCPanelOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="w-10 h-10 bg-background/80 hover:bg-foreground/10 text-foreground border border-border backdrop-blur-md rounded-none shadow-lg transition-all duration-200"
+                        aria-label="Table of Contents"
+                      >
+                        <List className="size-5" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      side="bottom"
+                      align="start"
+                      sideOffset={8}
+                      className="w-80 p-0 border border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl"
+                    >
+                      <div className="p-3 border-b border-border bg-card">
+                        <span className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
+                          Table of Contents
+                        </span>
+                      </div>
+                      <ScrollArea className="max-h-[60vh] overflow-y-auto">
+                        <div className="p-2 flex flex-col">
+                          {renderOutlineItems(outline)}
+                        </div>
+                      </ScrollArea>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
 
               {/* Custom navigation chevrons */}
               {isReady && pageCount > 1 && zoomValue <= 1 && (
