@@ -430,9 +430,6 @@ export function useStratumViewer(
         setLoading(false);
         setPageCount(active.pageCount);
         setIsRTL(active.isRTL);
-        if (active.viewer) {
-          active.viewer.minZoom = 0.85;
-        }
         syncZoomState(active);
 
         // Fetch PDF outline if available
