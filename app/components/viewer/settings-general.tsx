@@ -122,7 +122,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
         {options.backGroundSize === "tile" && (
           <>
             <SettingsSliderField
-              id="titleXRepeat"
+              id="tileXRepeat"
               label="Tile X repeat"
               value={options.backGroundRepeat.x}
               min={1}
@@ -135,7 +135,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
               }
             />
             <SettingsSliderField
-              id="titleYRepeat"
+              id="tileYRepeat"
               label="Tile Y repeat"
               value={options.backGroundRepeat.y}
               min={1}

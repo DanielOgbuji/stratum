@@ -42,7 +42,20 @@ export function useViewerRecorder(backgroundColor: string) {
       return
     }
 
+    if (appInstance.pageCount < 3) {
+      console.warn("Recording requires at least 3 pages")
+      setRecordingStatus("idle")
+      return
+    }
+
     const stage = appInstance.viewer.stage
+    const canvas = stage.canvas[0]
+    if (!canvas) {
+      console.error("Canvas element not found")
+      setRecordingStatus("idle")
+      return
+    }
+
     const ground = stage.ground
     const oldMaterial = ground.material
     const oldShadowMaterial = ground.shadowMaterial
@@ -69,7 +82,6 @@ export function useViewerRecorder(backgroundColor: string) {
     // Prepare pages cache by cycling
     appInstance.gotoPage(2)
 
-    const canvas = stage.canvas[0]
     const stream = canvas.captureStream(25)
 
     let recorder: MediaRecorder

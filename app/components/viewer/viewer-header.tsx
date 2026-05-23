@@ -85,7 +85,7 @@ export function ViewerHeader({
           onClick={toggleTheme}
           aria-label="Toggle theme"
         >
-          {mounted && theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          {!mounted ? null : theme === "dark" ? <SunIcon /> : <MoonIcon />}
         </Button>
 
         {hasDocument && (

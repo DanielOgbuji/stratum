@@ -8,11 +8,40 @@ export function usePDFPageThumbnail(
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(false);
+  const [isVisible, setIsVisible] = React.useState(false);
   const renderTaskRef = React.useRef<PDFPageRenderTask | null>(null);
 
   React.useEffect(() => {
-    if (!pdfDocument) {
-      setLoading(false);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry && entry.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "100px" }
+    );
+
+    observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!pdfDocument || !isVisible) {
+      if (!pdfDocument) {
+        setLoading(false);
+      }
       return;
     }
 
@@ -91,7 +120,7 @@ export function usePDFPageThumbnail(
         }
       }
     };
-  }, [pdfDocument, pageNumber]);
+  }, [pdfDocument, pageNumber, isVisible]);
 
   return { canvasRef, loading, error };
 }

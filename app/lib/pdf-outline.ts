@@ -54,10 +54,11 @@ function isPdfOutlineDestination(dest: unknown) {
 
 export function sanitizeTitle(title: string | undefined | null): string {
   if (!title) return "Untitled"
-  return title
+  const sanitized = title
     .replace(/[\r\n\t]+/g, " ")
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
     .trim()
+  return sanitized || "Untitled"
 }
 
 export async function resolvePdfOutline(

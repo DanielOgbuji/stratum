@@ -75,6 +75,7 @@ describe("PDF outline resolution", () => {
       expect(sanitizeTitle(null)).toBe("Untitled")
       expect(sanitizeTitle(undefined)).toBe("Untitled")
       expect(sanitizeTitle("")).toBe("Untitled")
+      expect(sanitizeTitle("   ")).toBe("Untitled")
     })
   })
 })

@@ -37,4 +37,56 @@ describe("useViewerRecorder", () => {
     
     expect(result.current.recordingStatus).toBe("idle")
   })
+
+  it("aborts recording if pageCount is less than 3", () => {
+    const { result } = renderHook(() => useViewerRecorder("#000000"))
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    
+    const mockAppInstance = {
+      pageCount: 2,
+      viewer: {
+        stage: {
+          ground: {},
+          canvas: [document.createElement("canvas")],
+        },
+      },
+      options: { duration: 500 },
+      gotoPage: vi.fn(),
+      resize: vi.fn(),
+    } as unknown as import("./use-stratum-viewer").StratumAppInstance
+
+    act(() => {
+      result.current.startRecording(mockAppInstance)
+    })
+
+    expect(result.current.recordingStatus).toBe("idle")
+    expect(warnSpy).toHaveBeenCalledWith("Recording requires at least 3 pages")
+    warnSpy.mockRestore()
+  })
+
+  it("aborts recording if canvas element is missing", () => {
+    const { result } = renderHook(() => useViewerRecorder("#000000"))
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    
+    const mockAppInstance = {
+      pageCount: 5,
+      viewer: {
+        stage: {
+          ground: {},
+          canvas: [],
+        },
+      },
+      options: { duration: 500 },
+      gotoPage: vi.fn(),
+      resize: vi.fn(),
+    } as unknown as import("./use-stratum-viewer").StratumAppInstance
+
+    act(() => {
+      result.current.startRecording(mockAppInstance)
+    })
+
+    expect(result.current.recordingStatus).toBe("idle")
+    expect(errorSpy).toHaveBeenCalledWith("Canvas element not found")
+    errorSpy.mockRestore()
+  })
 })
