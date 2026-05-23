@@ -380,7 +380,7 @@ export default function Home() {
                         <SheetHeader
                           className={cn(
                             "border-b border-border bg-card",
-                            outline && outline.length > 0 ? "p-3" : "p-4.5"
+                            outline && outline.length > 0 ? "p-3 pr-12" : "p-4.5 pr-12"
                           )}
                         >
                           {outline && outline.length > 0 ? (
@@ -400,7 +400,7 @@ export default function Home() {
                         </SheetHeader>
 
                         <TabsContent value="contents" className="flex-1 min-h-0 flex flex-col">
-                          <ScrollArea className="flex-1">
+                          <ScrollArea className="flex-1 min-h-0">
                             <div className="p-3 flex flex-col gap-1">
                               {outline && outline.length > 0 ? (
                                 renderOutlineItems(outline)
@@ -414,7 +414,7 @@ export default function Home() {
                         </TabsContent>
 
                         <TabsContent value="thumbnails" className="flex-1 min-h-0 flex flex-col">
-                          <ScrollArea className="flex-1">
+                          <ScrollArea className="flex-1 min-h-0">
                             <div className="p-3 grid grid-cols-2 gap-3">
                               {Array.from({ length: pageCount }, (_, i) => i + 1).map((pageNum) => (
                                 <PDFPageThumbnail
