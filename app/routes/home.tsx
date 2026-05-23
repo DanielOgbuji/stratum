@@ -179,9 +179,17 @@ export default function Home() {
           >
             {/* Chevron toggle button for items with children */}
             {hasChildren && (
-              <button
+              <span
+                role="button"
+                tabIndex={0}
                 onClick={(e) => toggleItemExpanded(itemKey, e)}
-                className="p-1 mr-1.5 hover:bg-foreground/10 rounded-none text-muted-foreground transition-colors duration-150 shrink-0 cursor-pointer"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggleItemExpanded(itemKey, e as unknown as React.MouseEvent);
+                  }
+                }}
+                className="p-1 mr-1.5 text-muted-foreground hover:text-foreground transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-hidden"
                 aria-label={isExpanded ? "Collapse" : "Expand"}
               >
                 {isExpanded ? (
@@ -189,7 +197,7 @@ export default function Home() {
                 ) : (
                   <CaretRightIcon className="size-3.5" />
                 )}
-              </button>
+              </span>
             )}
 
             {/* Clickable title link */}
