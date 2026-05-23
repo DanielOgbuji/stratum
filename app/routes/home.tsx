@@ -12,7 +12,7 @@ import { db } from "~/lib/db";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { CaretLeftIcon, CaretRightIcon, GearIcon, SunIcon, MoonIcon, ListIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, CaretDownIcon, GearIcon, SunIcon, MoonIcon, ListIcon } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import {
   Tooltip,
@@ -46,6 +46,7 @@ export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [dbLoaded, setDbLoaded] = React.useState(false);
   const [isTOCPanelOpen, setIsTOCPanelOpen] = React.useState(false);
+  const [expandedItems, setExpandedItems] = React.useState<Set<string>>(new Set());
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -144,39 +145,96 @@ export default function Home() {
     zoomOut,
   } = useStratumViewer(containerRef, pdfSource, options);
 
+  const toggleItemExpanded = (itemKey: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setExpandedItems((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemKey)) {
+        next.delete(itemKey);
+      } else {
+        next.add(itemKey);
+      }
+      return next;
+    });
+  };
+
   const renderOutlineItems = (
     items: ResolvedOutlineItem[],
-    depth = 0
+    depth = 0,
+    parentKey = ""
   ): React.ReactNode => {
     return items.map((item, index) => {
+      const itemKey = parentKey ? `${parentKey}-${index}` : `${index}`;
       const hasChildren = item.items && item.items.length > 0;
+      const isExpanded = expandedItems.has(itemKey);
+
       return (
-        <React.Fragment key={`${item.title}-${index}`}>
-          <button
-            onClick={() => {
-              if (typeof item.pageNumber === "number") {
-                gotoPage(item.pageNumber);
-                setIsTOCPanelOpen(false);
-              }
-            }}
-            disabled={typeof item.pageNumber !== "number"}
+        <React.Fragment key={itemKey}>
+          <div
             className={cn(
-              "w-full text-left py-1.5 px-3 hover:bg-foreground/5 transition-colors duration-150 flex items-center justify-between text-xs rounded-none border border-transparent focus:border-border outline-hidden font-heading",
-              typeof item.pageNumber !== "number"
-                ? "cursor-default text-muted-foreground"
-                : "cursor-pointer text-foreground",
+              "w-full flex items-center hover:bg-foreground/5 transition-colors duration-150 rounded-none border border-transparent focus-within:border-border text-xs font-sans font-heading",
               currentPage === item.pageNumber && "bg-foreground/10 font-semibold",
               `toc-depth-${Math.min(depth, 5)}`
             )}
           >
-            <span className="truncate pr-2">{item.title}</span>
-            {typeof item.pageNumber === "number" && (
-              <span className="text-[10px] font-mono text-muted-foreground shrink-0">
-                P. {item.pageNumber}
-              </span>
+            {/* Chevron toggle button for items with children */}
+            {hasChildren ? (
+              <button
+                onClick={(e) => toggleItemExpanded(itemKey, e)}
+                className="p-1 hover:bg-foreground/10 rounded-none text-muted-foreground transition-colors duration-150 shrink-0 cursor-pointer"
+                aria-label={isExpanded ? "Collapse" : "Expand"}
+              >
+                {isExpanded ? (
+                  <CaretDownIcon className="size-3.5" />
+                ) : (
+                  <CaretRightIcon className="size-3.5" />
+                )}
+              </button>
+            ) : (
+              <div className="w-5.5 h-5.5 shrink-0" />
             )}
-          </button>
-          {hasChildren && renderOutlineItems(item.items, depth + 1)}
+
+            {/* Clickable title link */}
+            <button
+              onClick={() => {
+                if (typeof item.pageNumber === "number") {
+                  gotoPage(item.pageNumber);
+                  setIsTOCPanelOpen(false);
+                } else if (hasChildren) {
+                  setExpandedItems((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(itemKey)) {
+                      next.delete(itemKey);
+                    } else {
+                      next.add(itemKey);
+                    }
+                    return next;
+                  });
+                }
+              }}
+              disabled={typeof item.pageNumber !== "number" && !hasChildren}
+              className={cn(
+                "flex-1 text-left py-1.5 pr-3 outline-hidden flex items-center justify-between min-w-0",
+                typeof item.pageNumber !== "number" && !hasChildren
+                  ? "cursor-default text-muted-foreground"
+                  : "cursor-pointer text-foreground"
+              )}
+            >
+              <span className="truncate pr-2">{item.title}</span>
+              {typeof item.pageNumber === "number" && (
+                <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                  P. {item.pageNumber}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Sub-items list */}
+          {hasChildren && isExpanded && (
+            <div className="flex flex-col">
+              {renderOutlineItems(item.items, depth + 1, itemKey)}
+            </div>
+          )}
         </React.Fragment>
       );
     });
@@ -299,15 +357,15 @@ export default function Home() {
                     </SheetTrigger>
                     <SheetContent
                       side="left"
-                      className="w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
+                      className="top-12! h-[calc(100vh-3rem)]! w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
                     >
-                      <SheetHeader className="p-4 border-b border-border bg-card">
+                      <SheetHeader className="p-4.5 border-b border-border bg-card">
                         <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
                           Table of Contents
                         </SheetTitle>
                       </SheetHeader>
                       <ScrollArea className="flex-1 min-h-0">
-                        <div className="p-3 pr-6 flex flex-col gap-1">
+                        <div className="p-3 flex flex-col gap-1">
                           {renderOutlineItems(outline)}
                         </div>
                       </ScrollArea>
