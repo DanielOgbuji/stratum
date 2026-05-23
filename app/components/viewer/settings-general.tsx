@@ -31,7 +31,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
     if (file) {
       const url = URL.createObjectURL(file)
       if (typeof window !== "undefined") {
-        ;(
+        ; (
           window as unknown as { parent: { lastBackground?: string } }
         ).parent.lastBackground = url
       }
@@ -79,6 +79,8 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
         <Field>
           <FieldLabel>Background image</FieldLabel>
           <input
+            id="bgImage"
+            title="bgImage"
             type="file"
             ref={fileInputRef}
             onChange={handleBGImageChange}
@@ -120,6 +122,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
         {options.backGroundSize === "tile" && (
           <>
             <SettingsSliderField
+              id="titleXRepeat"
               label="Tile X repeat"
               value={options.backGroundRepeat.x}
               min={1}
@@ -132,6 +135,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
               }
             />
             <SettingsSliderField
+              id="titleYRepeat"
               label="Tile Y repeat"
               value={options.backGroundRepeat.y}
               min={1}

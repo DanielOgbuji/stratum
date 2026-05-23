@@ -31,9 +31,9 @@
   --chart-4: oklch(0.508 0.118 165.612);
   --chart-5: oklch(0.432 0.095 166.913);
   --radius: 0;
-  --viewer-toolbar-hover: rgb(15 23 42 / 8%);
-  --scrollbar-thumb: rgb(100 116 139 / 22%);
-  --scrollbar-thumb-hover: rgb(100 116 139 / 38%);
+  --viewer-toolbar-hover: oklch(0.208 0.042 265.97 / 8%);
+  --scrollbar-thumb: oklch(0.551 0.027 264.36 / 22%);
+  --scrollbar-thumb-hover: oklch(0.551 0.027 264.36 / 38%);
   --sidebar: oklch(0.987 0.002 197.1);
   --sidebar-foreground: oklch(0.148 0.004 228.8);
   --sidebar-primary: oklch(0.609 0.126 221.723);
@@ -188,7 +188,7 @@
   border-radius: 0px !important;
 }
 
-/* Custom hover background color-mix style for viewer toolbar buttons */
+/* Custom hover background using theme variable for viewer toolbar buttons */
 .viewer-toolbar button:not(:disabled):hover,
 .viewer-toolbar [role="button"]:not([aria-disabled="true"]):hover {
   background-color: var(--viewer-toolbar-hover) !important;
@@ -223,9 +223,21 @@
 }
 
 /* TOC depth paddings to avoid inline styles */
-.toc-depth-0 { padding-left: 12px; }
-.toc-depth-1 { padding-left: 28px; }
-.toc-depth-2 { padding-left: 44px; }
-.toc-depth-3 { padding-left: 60px; }
-.toc-depth-4 { padding-left: 76px; }
-.toc-depth-5 { padding-left: 92px; }
+.toc-depth-0 {
+  padding-left: 12px;
+}
+.toc-depth-1 {
+  padding-left: 28px;
+}
+.toc-depth-2 {
+  padding-left: 44px;
+}
+.toc-depth-3 {
+  padding-left: 60px;
+}
+.toc-depth-4 {
+  padding-left: 76px;
+}
+.toc-depth-5 {
+  padding-left: 92px;
+}
