@@ -59,6 +59,9 @@ describe("PDF outline resolution", () => {
         },
       ])
     ).toBe(true)
-    expect(isPdfOutlineItemArray([{ title: "Broken" }])).toBe(false)
+    expect(isPdfOutlineItemArray([{ title: "Broken", items: [] }])).toBe(false)
+    expect(
+      isPdfOutlineItemArray([{ title: "Broken", dest: 4, items: [] }])
+    ).toBe(false)
   })
 })

@@ -39,10 +39,16 @@ export function isPdfOutlineItemArray(arr: unknown): arr is PDFOutlineItem[] {
     return (
       "title" in record &&
       typeof record.title === "string" &&
+      "dest" in record &&
+      isPdfOutlineDestination(record.dest) &&
       "items" in record &&
       Array.isArray(record.items)
     )
   })
+}
+
+function isPdfOutlineDestination(dest: unknown) {
+  return dest === null || typeof dest === "string" || Array.isArray(dest)
 }
 
 export async function resolvePdfOutline(
