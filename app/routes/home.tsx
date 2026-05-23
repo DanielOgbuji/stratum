@@ -159,7 +159,7 @@ export default function Home() {
             }}
             disabled={typeof item.pageNumber !== "number"}
             className={cn(
-              "w-full text-left py-1.5 px-3 hover:bg-foreground/5 transition-colors duration-150 flex items-center justify-between text-xs rounded-none border border-transparent focus:border-border outline-hidden font-heading",
+              "w-full text-left py-1.5 pl-3 pr-6 hover:bg-foreground/5 transition-colors duration-150 flex items-center justify-between text-xs rounded-none border border-transparent focus:border-border outline-hidden font-heading",
               typeof item.pageNumber !== "number"
                 ? "cursor-default text-muted-foreground"
                 : "cursor-pointer text-foreground",
