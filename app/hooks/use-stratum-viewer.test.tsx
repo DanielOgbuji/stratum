@@ -20,9 +20,10 @@ describe("useStratumViewer", () => {
     const container = document.createElement("div")
     document.body.appendChild(container)
 
+    const ref = { current: container }
     const { result, unmount } = renderHook(() =>
       useStratumViewer(
-        { current: container },
+        ref,
         "/documents/example.pdf",
         DEFAULT_VIEWER_OPTIONS
       )
