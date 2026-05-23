@@ -23,14 +23,14 @@ export function PDFPageThumbnail({
     <button
       onClick={onClick}
       className={cn(
-        "group flex flex-col items-center gap-1.5 p-2 rounded-none border text-left cursor-pointer transition-all duration-150 w-full focus-visible:outline-hidden",
+        "group flex flex-col items-center gap-1.5 p-2 rounded-none border text-left cursor-pointer transition-all duration-150 w-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/50 focus-visible:ring-offset-2",
         isActive
           ? "border-foreground/30 bg-foreground/10"
           : "border-transparent hover:border-foreground/10 hover:bg-foreground/5"
       )}
       aria-label={`Go to page ${pageNumber}`}
     >
-      <div className="relative aspect-[3/4] w-full bg-card shadow-xs border border-border flex items-center justify-center overflow-hidden rounded-none">
+      <div className="relative aspect-3/4 w-full bg-card shadow-xs border border-border flex items-center justify-center overflow-hidden rounded-none">
         <canvas
           ref={canvasRef}
           className={cn(

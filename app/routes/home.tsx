@@ -12,7 +12,7 @@ import { db } from "~/lib/db";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { CaretLeftIcon, CaretRightIcon, CaretDownIcon, GearIcon, SunIcon, MoonIcon, ListIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, CaretDownIcon, GearIcon, SunIcon, MoonIcon, ListIcon, XIcon } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import {
   Tooltip,
@@ -26,6 +26,7 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  SheetClose,
 } from "~/components/ui/sheet";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import {
@@ -378,25 +379,44 @@ export default function Home() {
                         defaultValue={outline && outline.length > 0 ? "contents" : "thumbnails"}
                         className="flex-1 flex flex-col h-full gap-0"
                       >
-                        <SheetHeader
-                          className={cn(
-                            "border-b border-border bg-card",
-                            outline && outline.length > 0 ? "p-3" : "p-4.5"
-                          )}
-                        >
+                        <SheetHeader className="border-b border-border bg-card p-3 flex flex-row items-center gap-3">
                           {outline && outline.length > 0 ? (
-                            <TabsList className="w-full h-9 rounded-none grid grid-cols-2 bg-muted p-1">
-                              <TabsTrigger value="contents" className="text-xs font-semibold rounded-none">
-                                Contents
-                              </TabsTrigger>
-                              <TabsTrigger value="thumbnails" className="text-xs font-semibold rounded-none">
-                                Thumbnails
-                              </TabsTrigger>
-                            </TabsList>
+                            <>
+                              <TabsList className="flex-1 h-9 rounded-none grid grid-cols-2 bg-muted p-1">
+                                <TabsTrigger value="contents" className="text-xs font-semibold rounded-none">
+                                  Contents
+                                </TabsTrigger>
+                                <TabsTrigger value="thumbnails" className="text-xs font-semibold rounded-none">
+                                  Thumbnails
+                                </TabsTrigger>
+                              </TabsList>
+                              <SheetClose asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-9 w-9 shrink-0 rounded-none bg-muted hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-transparent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2"
+                                  aria-label="Close panel"
+                                >
+                                  <XIcon className="size-4" />
+                                </Button>
+                              </SheetClose>
+                            </>
                           ) : (
-                            <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
-                              Thumbnails
-                            </SheetTitle>
+                            <div className="flex w-full items-center justify-between gap-2 h-9">
+                              <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground select-none">
+                                Thumbnails
+                              </SheetTitle>
+                              <SheetClose asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-9 w-9 shrink-0 rounded-none bg-muted hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-transparent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2"
+                                  aria-label="Close panel"
+                                >
+                                  <XIcon className="size-4" />
+                                </Button>
+                              </SheetClose>
+                            </div>
                           )}
                         </SheetHeader>
 

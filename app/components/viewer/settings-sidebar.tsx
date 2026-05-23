@@ -49,7 +49,7 @@ export function SettingsSidebar({
           onValueChange={setActiveTab}
           className="flex flex-1 flex-col min-h-0 gap-0"
         >
-          <TabsList variant="line" className="mt-4 w-full shadow-md">
+          <TabsList variant="line" className="mt-4 w-full shadow-lg">
             <TabsTrigger value="general">
               <GearIcon />
               General
