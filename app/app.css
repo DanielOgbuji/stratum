@@ -228,3 +228,11 @@
   width: 0 !important;
   height: 0 !important;
 }
+
+/* TOC depth paddings to avoid inline styles */
+.toc-depth-0 { padding-left: 12px; }
+.toc-depth-1 { padding-left: 28px; }
+.toc-depth-2 { padding-left: 44px; }
+.toc-depth-3 { padding-left: 60px; }
+.toc-depth-4 { padding-left: 76px; }
+.toc-depth-5 { padding-left: 92px; }

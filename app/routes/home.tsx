@@ -165,9 +165,9 @@ export default function Home() {
               typeof item.pageNumber !== "number"
                 ? "cursor-default text-muted-foreground"
                 : "cursor-pointer text-foreground",
-              currentPage === item.pageNumber && "bg-foreground/10 font-semibold"
+              currentPage === item.pageNumber && "bg-foreground/10 font-semibold",
+              `toc-depth-${Math.min(depth, 5)}`
             )}
-            style={{ paddingLeft: `${depth * 16 + 12}px` }}
           >
             <span className="truncate pr-2">{item.title}</span>
             {typeof item.pageNumber === "number" && (
