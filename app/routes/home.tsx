@@ -20,7 +20,13 @@ import {
   TooltipTrigger,
   TooltipProvider,
 } from "~/components/ui/tooltip";
-import { Popover, PopoverTrigger, PopoverContent } from "~/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+} from "~/components/ui/dropdown-menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 
 export default function Home() {
@@ -39,7 +45,6 @@ export default function Home() {
     React.useState<ViewerOptions>(DEFAULT_VIEWER_OPTIONS);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [dbLoaded, setDbLoaded] = React.useState(false);
-  const [isTOCPanelOpen, setIsTOCPanelOpen] = React.useState(false);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -146,11 +151,10 @@ export default function Home() {
       const hasChildren = item.items && item.items.length > 0;
       return (
         <React.Fragment key={`${item.title}-${index}`}>
-          <button
+          <DropdownMenuItem
             onClick={() => {
               if (typeof item.pageNumber === "number") {
                 gotoPage(item.pageNumber);
-                setIsTOCPanelOpen(false);
               }
             }}
             disabled={typeof item.pageNumber !== "number"}
@@ -169,7 +173,7 @@ export default function Home() {
                 P. {item.pageNumber}
               </span>
             )}
-          </button>
+          </DropdownMenuItem>
           {hasChildren && renderOutlineItems(item.items, depth + 1)}
         </React.Fragment>
       );
@@ -280,8 +284,8 @@ export default function Home() {
 
               {isReady && outline && outline.length > 0 && (
                 <div className="absolute left-4 top-4 z-20">
-                  <Popover open={isTOCPanelOpen} onOpenChange={setIsTOCPanelOpen}>
-                    <PopoverTrigger asChild>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
                         size="icon"
@@ -290,25 +294,23 @@ export default function Home() {
                       >
                         <List className="size-5" />
                       </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
                       side="bottom"
                       align="start"
                       sideOffset={8}
-                      className="w-80 p-0 border border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl"
+                      className="w-80! p-0 border border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl"
                     >
-                      <div className="p-3 border-b border-border bg-card">
-                        <span className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
-                          Table of Contents
-                        </span>
-                      </div>
+                      <DropdownMenuLabel className="p-3 border-b border-border bg-card font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
+                        Table of Contents
+                      </DropdownMenuLabel>
                       <ScrollArea className="max-h-[60vh] overflow-y-auto">
                         <div className="p-2 flex flex-col">
                           {renderOutlineItems(outline)}
                         </div>
                       </ScrollArea>
-                    </PopoverContent>
-                  </Popover>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               )}
 
