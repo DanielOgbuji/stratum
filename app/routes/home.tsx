@@ -371,6 +371,7 @@ export default function Home() {
                     </SheetTrigger>
                     <SheetContent
                       side="left"
+                      showCloseButton={false}
                       className="w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
                     >
                       <Tabs
@@ -380,7 +381,7 @@ export default function Home() {
                         <SheetHeader
                           className={cn(
                             "border-b border-border bg-card",
-                            outline && outline.length > 0 ? "p-3 pr-12" : "p-4.5 pr-12"
+                            outline && outline.length > 0 ? "p-3" : "p-4.5"
                           )}
                         >
                           {outline && outline.length > 0 ? (
