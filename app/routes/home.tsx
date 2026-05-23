@@ -172,16 +172,16 @@ export default function Home() {
         <React.Fragment key={itemKey}>
           <div
             className={cn(
-              "w-full flex items-center hover:bg-foreground/5 transition-colors duration-150 rounded-none border border-transparent focus-within:border-border text-xs font-sans font-heading",
+              "w-full flex items-center hover:bg-foreground/5 transition-colors duration-150 rounded-none border border-transparent focus-within:border-border text-xs font-heading",
               currentPage === item.pageNumber && "bg-foreground/10 font-semibold",
               `toc-depth-${Math.min(depth, 5)}`
             )}
           >
             {/* Chevron toggle button for items with children */}
-            {hasChildren ? (
+            {hasChildren && (
               <button
                 onClick={(e) => toggleItemExpanded(itemKey, e)}
-                className="p-1 hover:bg-foreground/10 rounded-none text-muted-foreground transition-colors duration-150 shrink-0 cursor-pointer"
+                className="p-1 mr-1.5 hover:bg-foreground/10 rounded-none text-muted-foreground transition-colors duration-150 shrink-0 cursor-pointer"
                 aria-label={isExpanded ? "Collapse" : "Expand"}
               >
                 {isExpanded ? (
@@ -190,8 +190,6 @@ export default function Home() {
                   <CaretRightIcon className="size-3.5" />
                 )}
               </button>
-            ) : (
-              <div className="w-5.5 h-5.5 shrink-0" />
             )}
 
             {/* Clickable title link */}
