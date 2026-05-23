@@ -21,12 +21,12 @@ import {
   TooltipProvider,
 } from "~/components/ui/tooltip";
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-} from "~/components/ui/dropdown-menu";
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "~/components/ui/sheet";
 import { ScrollArea } from "~/components/ui/scroll-area";
 
 export default function Home() {
@@ -45,6 +45,7 @@ export default function Home() {
     React.useState<ViewerOptions>(DEFAULT_VIEWER_OPTIONS);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [dbLoaded, setDbLoaded] = React.useState(false);
+  const [isTOCPanelOpen, setIsTOCPanelOpen] = React.useState(false);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -151,10 +152,11 @@ export default function Home() {
       const hasChildren = item.items && item.items.length > 0;
       return (
         <React.Fragment key={`${item.title}-${index}`}>
-          <DropdownMenuItem
+          <button
             onClick={() => {
               if (typeof item.pageNumber === "number") {
                 gotoPage(item.pageNumber);
+                setIsTOCPanelOpen(false);
               }
             }}
             disabled={typeof item.pageNumber !== "number"}
@@ -173,7 +175,7 @@ export default function Home() {
                 P. {item.pageNumber}
               </span>
             )}
-          </DropdownMenuItem>
+          </button>
           {hasChildren && renderOutlineItems(item.items, depth + 1)}
         </React.Fragment>
       );
@@ -284,8 +286,8 @@ export default function Home() {
 
               {isReady && outline && outline.length > 0 && (
                 <div className="absolute left-4 top-4 z-20">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
+                  <Sheet open={isTOCPanelOpen} onOpenChange={setIsTOCPanelOpen}>
+                    <SheetTrigger asChild>
                       <Button
                         variant="outline"
                         size="icon"
@@ -294,21 +296,23 @@ export default function Home() {
                       >
                         <ListIcon className="size-5" />
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      side="bottom"
-                      align="start"
-                      sideOffset={8}
-                      className="w-80! p-0 border border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl"
+                    </SheetTrigger>
+                    <SheetContent
+                      side="left"
+                      className="w-80 sm:max-w-sm p-0 border-r border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl flex flex-col"
                     >
-
-                      <ScrollArea className="max-h-[60vh]">
-                        <div className="p-2 pr-6 flex flex-col">
+                      <SheetHeader className="p-4 border-b border-border bg-card">
+                        <SheetTitle className="font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
+                          Table of Contents
+                        </SheetTitle>
+                      </SheetHeader>
+                      <ScrollArea className="flex-1 min-h-0">
+                        <div className="p-3 pr-6 flex flex-col gap-1">
                           {renderOutlineItems(outline)}
                         </div>
                       </ScrollArea>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                    </SheetContent>
+                  </Sheet>
                 </div>
               )}
 
