@@ -353,9 +353,9 @@ export default function Home() {
                   <Sheet open={isTOCPanelOpen} onOpenChange={setIsTOCPanelOpen}>
                     <SheetTrigger asChild>
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="icon"
-                        className="w-10 h-10 bg-background/80 hover:bg-foreground/10 text-foreground border border-border backdrop-blur-md rounded-none shadow-lg transition-all duration-200"
+                        className="w-10 h-10 relative bg-popover/70 hover:bg-foreground/10 text-popover-foreground rounded-none shadow-md ring-1 ring-foreground/10 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 transition-all duration-200"
                         aria-label="Table of Contents"
                       >
                         <ListIcon className="size-5" />
