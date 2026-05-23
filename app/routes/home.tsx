@@ -12,7 +12,7 @@ import { db } from "~/lib/db";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { CaretLeftIcon, CaretRightIcon, GearIcon, SunIcon, MoonIcon, List } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, GearIcon, SunIcon, MoonIcon, ListIcon } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import {
   Tooltip,
@@ -159,7 +159,7 @@ export default function Home() {
             }}
             disabled={typeof item.pageNumber !== "number"}
             className={cn(
-              "w-full text-left py-1.5 px-3 hover:bg-foreground/5 transition-colors duration-150 flex items-center justify-between text-xs font-sans rounded-none border border-transparent focus:border-border outline-hidden",
+              "w-full text-left py-1.5 px-3 hover:bg-foreground/5 transition-colors duration-150 flex items-center justify-between text-xs rounded-none border border-transparent focus:border-border outline-hidden font-heading",
               typeof item.pageNumber !== "number"
                 ? "cursor-default text-muted-foreground"
                 : "cursor-pointer text-foreground",
@@ -292,7 +292,7 @@ export default function Home() {
                         className="w-10 h-10 bg-background/80 hover:bg-foreground/10 text-foreground border border-border backdrop-blur-md rounded-none shadow-lg transition-all duration-200"
                         aria-label="Table of Contents"
                       >
-                        <List className="size-5" />
+                        <ListIcon className="size-5" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
@@ -301,10 +301,8 @@ export default function Home() {
                       sideOffset={8}
                       className="w-80! p-0 border border-border bg-popover/95 backdrop-blur-md rounded-none shadow-2xl"
                     >
-                      <DropdownMenuLabel className="p-3 border-b border-border bg-card font-heading font-semibold text-xs tracking-wider uppercase text-foreground">
-                        Table of Contents
-                      </DropdownMenuLabel>
-                      <ScrollArea className="max-h-[60vh] overflow-y-auto">
+
+                      <ScrollArea className="max-h-[60vh]">
                         <div className="p-2 flex flex-col">
                           {renderOutlineItems(outline)}
                         </div>
