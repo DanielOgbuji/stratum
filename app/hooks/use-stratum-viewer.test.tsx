@@ -49,6 +49,31 @@ describe("useStratumViewer", () => {
     unmount()
     container.remove()
   })
+
+  it("overwrites viewer minZoom to 0.85 and enables zoom out on load", async () => {
+    const engine = installStratumEngine("doc-fingerprint")
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+
+    const ref = { current: container }
+    const { result, unmount } = renderHook(() =>
+      useStratumViewer(
+        ref,
+        "/documents/example.pdf",
+        DEFAULT_VIEWER_OPTIONS
+      )
+    )
+
+    await waitFor(() => expect(result.current.isReady).toBe(true))
+
+    const app = engine.instances[0]
+    expect(app.viewer.minZoom).toBe(0.85)
+    expect(result.current.zoomValue).toBe(1)
+    expect(result.current.canZoomOut).toBe(true)
+
+    unmount()
+    container.remove()
+  })
 })
 
 async function resetDatabase() {
