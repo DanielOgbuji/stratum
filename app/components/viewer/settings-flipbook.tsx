@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { ColorPicker } from "~/components/ui/color-picker";
 
 export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
   if (options.viewerType !== "flipbook") {
@@ -80,48 +81,20 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
             <div className="grid grid-cols-2 gap-3">
               <Field>
                 <FieldLabel htmlFor="color3DCover">Cover color</FieldLabel>
-                <div className="flex gap-1">
-                  <Input
-                    id="color3DCover"
-                    type="color"
-                    value={options.color3DCover}
-                    onChange={(e) =>
-                      onChange({ color3DCover: e.target.value })
-                    }
-                    className="w-8 p-0.5 cursor-pointer"
-                  />
-                  <Input
-                    type="text"
-                    value={options.color3DCover}
-                    onChange={(e) =>
-                      onChange({ color3DCover: e.target.value })
-                    }
-                    className="flex-1 min-w-0 font-mono text-[10px]"
-                  />
-                </div>
+                <ColorPicker
+                  id="color3DCover"
+                  value={options.color3DCover}
+                  onChange={(val) => onChange({ color3DCover: val })}
+                />
               </Field>
 
               <Field>
                 <FieldLabel htmlFor="color3DSheets">Sheet color</FieldLabel>
-                <div className="flex gap-1">
-                  <Input
-                    id="color3DSheets"
-                    type="color"
-                    value={options.color3DSheets}
-                    onChange={(e) =>
-                      onChange({ color3DSheets: e.target.value })
-                    }
-                    className="w-8 p-0.5 cursor-pointer"
-                  />
-                  <Input
-                    type="text"
-                    value={options.color3DSheets}
-                    onChange={(e) =>
-                      onChange({ color3DSheets: e.target.value })
-                    }
-                    className="flex-1 min-w-0 font-mono text-[10px]"
-                  />
-                </div>
+                <ColorPicker
+                  id="color3DSheets"
+                  value={options.color3DSheets}
+                  onChange={(val) => onChange({ color3DSheets: val })}
+                />
               </Field>
             </div>
 
@@ -163,21 +136,11 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
         {options.hasSpiral && (
           <Field>
             <FieldLabel htmlFor="spiralColor">Spiral color</FieldLabel>
-            <div className="flex gap-2">
-              <Input
-                id="spiralColor"
-                type="color"
-                value={options.spiralColor}
-                onChange={(e) => onChange({ spiralColor: e.target.value })}
-                className="w-10 p-0.5 cursor-pointer"
-              />
-              <Input
-                type="text"
-                value={options.spiralColor}
-                onChange={(e) => onChange({ spiralColor: e.target.value })}
-                className="flex-1 font-mono"
-              />
-            </div>
+            <ColorPicker
+              id="spiralColor"
+              value={options.spiralColor}
+              onChange={(val) => onChange({ spiralColor: val })}
+            />
           </Field>
         )}
 

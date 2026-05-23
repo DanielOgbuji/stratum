@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { FolderOpen } from "@phosphor-icons/react";
+import { ColorPicker } from "~/components/ui/color-picker";
 
 export interface SettingsTabProps {
   options: ViewerOptions;
@@ -68,21 +69,11 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
         <p className="font-heading text-sm text-muted-foreground">Canvas backdrop</p>
         <Field>
           <FieldLabel htmlFor="bgColor">Background color</FieldLabel>
-          <div className="flex gap-2">
-            <Input
-              id="bgColor"
-              type="color"
-              value={options.backgroundColor}
-              onChange={(e) => onChange({ backgroundColor: e.target.value })}
-              className="w-10 p-0.5 cursor-pointer"
-            />
-            <Input
-              type="text"
-              value={options.backgroundColor}
-              onChange={(e) => onChange({ backgroundColor: e.target.value })}
-              className="flex-1 font-mono"
-            />
-          </div>
+          <ColorPicker
+            id="bgColor"
+            value={options.backgroundColor}
+            onChange={(val) => onChange({ backgroundColor: val })}
+          />
         </Field>
 
         <Field>

@@ -167,3 +167,23 @@
   opacity: 0 !important;
   visibility: hidden !important;
 }
+
+/* Remove all roundness from react-colorful color picker elements */
+.react-colorful,
+.react-colorful__saturation,
+.react-colorful__hue,
+.react-colorful__alpha,
+.react-colorful__interactive,
+.react-colorful__pointer,
+.react-colorful__saturation-pointer,
+.react-colorful__hue-pointer,
+.react-colorful__alpha-pointer {
+  border-radius: 0px !important;
+}
+
+/* Custom hover background color-mix style for viewer toolbar buttons */
+.viewer-toolbar button:not(:disabled):hover,
+.viewer-toolbar [role="button"]:not([aria-disabled="true"]):hover {
+  background-color: var(--border);
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent) !important;
+}

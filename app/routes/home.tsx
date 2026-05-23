@@ -12,10 +12,27 @@ import { db } from "~/lib/db";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { CaretLeftIcon, CaretRightIcon, GearIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, GearIcon, SunIcon, MoonIcon } from "@phosphor-icons/react";
+import { useTheme } from "next-themes";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from "~/components/ui/tooltip";
 
 export default function Home() {
   const [pdfSource, setPdfSource] = React.useState<File | string | null>(null);
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const toggleTheme = React.useCallback(() => {
+    setTheme(theme === "dark" ? "light" : "dark");
+  }, [theme, setTheme]);
   const [options, setOptions] =
     React.useState<ViewerOptions>(DEFAULT_VIEWER_OPTIONS);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
@@ -131,7 +148,8 @@ export default function Home() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans antialiased">
+    <TooltipProvider delayDuration={300}>
+      <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans antialiased">
       {/* Settings sidebar */}
       {isSidebarOpen && (
         <SettingsSidebar
@@ -171,19 +189,40 @@ export default function Home() {
           </div>
 
           {pdfSource && (
-            <span className="text-xs text-muted-foreground truncate max-w-64">
-              {typeof pdfSource === "string"
-                ? pdfSource
-                : pdfSource.name}
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="text-xs text-muted-foreground truncate max-w-64 cursor-help">
+                  {typeof pdfSource === "string"
+                    ? pdfSource
+                    : pdfSource.name}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="rounded-none">
+                {typeof pdfSource === "string" ? pdfSource : pdfSource.name}
+              </TooltipContent>
+            </Tooltip>
           )}
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+            >
+              {mounted && theme === "dark" ? (
+                <SunIcon />
+              ) : (
+                <MoonIcon />
+              )}
+            </Button>
+
             {pdfSource && (
               <Button
                 variant="ghost"
                 size="icon-sm"
                 onClick={handleToggleSidebar}
+                aria-label="Settings"
               >
                 <GearIcon />
               </Button>
@@ -200,26 +239,42 @@ export default function Home() {
               {/* Custom navigation chevrons */}
               {isReady && pageCount > 1 && zoomValue <= 1 && (
                 <>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute left-4 top-1/2 -translate-y-1/2 z-10 size-12 rounded-none text-foreground"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     onClick={prevPage}
-                    disabled={currentPage <= 1}
+                    className={cn(
+                      "absolute left-6 top-1/2 -translate-y-1/2 z-10 cursor-pointer select-none text-foreground/50 hover:text-foreground transition-colors duration-200 focus-visible:outline-hidden",
+                      currentPage <= 1 && "pointer-events-none opacity-20"
+                    )}
                     aria-label="Previous Page"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        prevPage();
+                      }
+                    }}
                   >
-                    <CaretLeftIcon className="size-6" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-4 top-1/2 -translate-y-1/2 z-10 size-12 rounded-none text-foreground"
+                    <CaretLeftIcon className="size-16 filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
+                  </div>
+                  <div
+                    role="button"
+                    tabIndex={0}
                     onClick={nextPage}
-                    disabled={currentPage >= pageCount}
+                    className={cn(
+                      "absolute right-6 top-1/2 -translate-y-1/2 z-10 cursor-pointer select-none text-foreground/50 hover:text-foreground transition-colors duration-200 focus-visible:outline-hidden",
+                      currentPage >= pageCount && "pointer-events-none opacity-20"
+                    )}
                     aria-label="Next Page"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        nextPage();
+                      }
+                    }}
                   >
-                    <CaretRightIcon className="size-6" />
-                  </Button>
+                    <CaretRightIcon className="size-16 filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
+                  </div>
                 </>
               )}
 
@@ -269,5 +324,6 @@ export default function Home() {
         onClose={resetRecording}
       />
     </div>
+    </TooltipProvider>
   );
 }

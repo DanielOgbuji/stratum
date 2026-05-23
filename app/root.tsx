@@ -18,7 +18,7 @@ export function links() {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark" style={{ colorScheme: "dark" }}>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,8 +42,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 
+import { ThemeProvider } from "next-themes"
+
 export default function App() {
-  return <Outlet />
+  return (
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+      <Outlet />
+    </ThemeProvider>
+  )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
