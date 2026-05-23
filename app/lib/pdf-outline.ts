@@ -1,0 +1,121 @@
+export interface PDFOutlineItem {
+  title: string
+  dest: string | unknown[] | null
+  items: PDFOutlineItem[]
+}
+
+export interface PDFDocumentOutlineSource {
+  getDestination: (destName: string) => Promise<unknown[] | null>
+  getPageIndex: (ref: unknown) => Promise<number>
+}
+
+export interface ResolvedOutlineItem {
+  title: string
+  pageNumber: number | null
+  items: ResolvedOutlineItem[]
+}
+
+export function isPdfDocumentOutlineSource(
+  obj: unknown
+): obj is PDFDocumentOutlineSource {
+  return (
+    typeof obj === "object" &&
+    obj !== null &&
+    "getDestination" in obj &&
+    typeof (obj as Record<string, unknown>).getDestination === "function" &&
+    "getPageIndex" in obj &&
+    typeof (obj as Record<string, unknown>).getPageIndex === "function"
+  )
+}
+
+export function isPdfOutlineItemArray(arr: unknown): arr is PDFOutlineItem[] {
+  if (!Array.isArray(arr)) return false
+
+  return arr.every((item) => {
+    if (typeof item !== "object" || item === null) return false
+
+    const record = item as Record<string, unknown>
+
+    return (
+      "title" in record &&
+      typeof record.title === "string" &&
+      "items" in record &&
+      Array.isArray(record.items)
+    )
+  })
+}
+
+export async function resolvePdfOutline(
+  pdfDoc: PDFDocumentOutlineSource,
+  items: PDFOutlineItem[]
+): Promise<ResolvedOutlineItem[]> {
+  const resolved: ResolvedOutlineItem[] = []
+
+  for (const item of items) {
+    const pageNumber = await resolveDestinationPageNumber(pdfDoc, item.dest)
+    const resolvedChildren =
+      item.items.length > 0 ? await resolvePdfOutline(pdfDoc, item.items) : []
+
+    resolved.push({
+      title: item.title || "Untitled",
+      pageNumber,
+      items: resolvedChildren,
+    })
+  }
+
+  return resolved
+}
+
+async function resolveDestinationPageNumber(
+  pdfDoc: PDFDocumentOutlineSource,
+  dest: string | unknown[] | null
+) {
+  const destArray = await resolveDestinationArray(pdfDoc, dest)
+
+  if (!destArray || destArray.length === 0) {
+    return null
+  }
+
+  const pageRef = destArray[0]
+
+  if (typeof pageRef === "object" && pageRef !== null) {
+    try {
+      const pageIndex = await pdfDoc.getPageIndex(pageRef)
+
+      return typeof pageIndex === "number" && pageIndex >= 0
+        ? pageIndex + 1
+        : null
+    } catch (e) {
+      console.warn("Error getting page index for ref:", pageRef, e)
+      return null
+    }
+  }
+
+  if (typeof pageRef === "number") {
+    return pageRef + 1
+  }
+
+  return null
+}
+
+async function resolveDestinationArray(
+  pdfDoc: PDFDocumentOutlineSource,
+  dest: string | unknown[] | null
+) {
+  if (!dest) {
+    return null
+  }
+
+  if (typeof dest === "string") {
+    try {
+      const result = await pdfDoc.getDestination(dest)
+
+      return Array.isArray(result) ? result : null
+    } catch (e) {
+      console.warn("Error getting destination for named dest:", dest, e)
+      return null
+    }
+  }
+
+  return Array.isArray(dest) ? dest : null
+}

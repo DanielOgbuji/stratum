@@ -1,0 +1,88 @@
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { db } from "~/lib/db"
+import { DEFAULT_VIEWER_OPTIONS } from "./use-stratum-viewer"
+import { useViewerSession } from "./use-viewer-session"
+
+describe("useViewerSession", () => {
+  beforeEach(async () => {
+    await resetDatabase()
+  })
+
+  afterEach(async () => {
+    await resetDatabase()
+  })
+
+  it("restores persisted viewer settings and panel state", async () => {
+    await db.config.bulkPut([
+      { key: "backgroundColor", value: "#fefefe" },
+      { key: "maxDPI", value: 4 },
+      { key: "settings_active", value: true },
+    ])
+
+    const { result } = renderHook(() => useViewerSession())
+
+    await waitFor(() => expect(result.current.isLoaded).toBe(true))
+
+    expect(result.current.options).toMatchObject({
+      ...DEFAULT_VIEWER_OPTIONS,
+      backgroundColor: "#fefefe",
+      maxDPI: 4,
+    })
+    expect(result.current.isSettingsOpen).toBe(true)
+  })
+
+  it("persists viewer settings and the document selection lifecycle", async () => {
+    const selectedFile = new File(["selected"], "selected.pdf", {
+      type: "application/pdf",
+    })
+    const { result } = renderHook(() => useViewerSession())
+
+    await waitFor(() => expect(result.current.isLoaded).toBe(true))
+
+    act(() => {
+      result.current.updateOptions({
+        backgroundColor: "#ffffff",
+        pageRotation: 90,
+      })
+      result.current.setSettingsOpen(true)
+      result.current.openDocument(selectedFile)
+    })
+
+    expect(result.current.options.backgroundColor).toBe("#ffffff")
+    expect(result.current.options.pageRotation).toBe(90)
+    expect(result.current.isSettingsOpen).toBe(true)
+    expect(result.current.pdfSource).toBe(selectedFile)
+
+    await waitFor(async () => {
+      await expectConfigValue("backgroundColor", "#ffffff")
+      await expectConfigValue("pageRotation", 90)
+      await expectConfigValue("settings_active", true)
+
+      expect(await db.config.get("last_file")).toBeDefined()
+    })
+
+    act(() => {
+      result.current.closeDocument()
+    })
+
+    expect(result.current.pdfSource).toBeNull()
+    await waitFor(async () => {
+      expect(await db.config.get("last_file")).toBeUndefined()
+    })
+  })
+})
+
+async function resetDatabase() {
+  if (!db.isOpen()) {
+    await db.open()
+  }
+
+  await Promise.all([db.config.clear(), db.file.clear()])
+}
+
+async function expectConfigValue(key: string, expectedValue: unknown) {
+  await expect(db.config.get(key)).resolves.toMatchObject({
+    value: expectedValue,
+  })
+}

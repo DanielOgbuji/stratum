@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { db } from "~/lib/db";
+import {
+  isPdfDocumentOutlineSource,
+  isPdfOutlineItemArray,
+  resolvePdfOutline,
+  type PDFDocumentOutlineSource,
+  type PDFOutlineItem,
+  type ResolvedOutlineItem,
+} from "~/lib/pdf-outline";
+
+export type { PDFOutlineItem, ResolvedOutlineItem } from "~/lib/pdf-outline";
 
 // Declare global interfaces for the Stratum 3D Flipbook Viewer engine
 export interface StratumPage {
@@ -188,12 +198,6 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
   pageRotation: 0,
 };
 
-export interface PDFOutlineItem {
-  title: string;
-  dest: string | unknown[] | null;
-  items: PDFOutlineItem[];
-}
-
 export interface PDFPageViewportOptions {
   scale: number;
   rotation?: number;
@@ -224,104 +228,20 @@ export interface PDFPageProxy {
   render: (params: PDFPageRenderParameters) => PDFPageRenderTask;
 }
 
-export interface PDFDocumentProxy {
+export interface PDFDocumentProxy extends PDFDocumentOutlineSource {
   getOutline: () => Promise<PDFOutlineItem[] | null>;
-  getDestination: (destName: string) => Promise<unknown[] | null>;
-  getPageIndex: (ref: unknown) => Promise<number>;
   getPage: (pageNumber: number) => Promise<PDFPageProxy>;
   numPages: number;
 }
 
-export interface ResolvedOutlineItem {
-  title: string;
-  pageNumber: number | null;
-  items: ResolvedOutlineItem[];
-}
-
 function isPDFDocumentProxy(obj: unknown): obj is PDFDocumentProxy {
   return (
-    typeof obj === "object" &&
-    obj !== null &&
+    isPdfDocumentOutlineSource(obj) &&
     "getOutline" in obj &&
     typeof (obj as Record<string, unknown>).getOutline === "function" &&
-    "getDestination" in obj &&
-    typeof (obj as Record<string, unknown>).getDestination === "function" &&
-    "getPageIndex" in obj &&
-    typeof (obj as Record<string, unknown>).getPageIndex === "function" &&
     "getPage" in obj &&
     typeof (obj as Record<string, unknown>).getPage === "function"
   );
-}
-
-function isPDFOutlineItemArray(arr: unknown): arr is PDFOutlineItem[] {
-  if (!Array.isArray(arr)) return false;
-  return arr.every((item) => {
-    if (typeof item !== "object" || item === null) return false;
-    const record = item as Record<string, unknown>;
-    return (
-      "title" in record &&
-      typeof record.title === "string" &&
-      "items" in record &&
-      Array.isArray(record.items)
-    );
-  });
-}
-
-async function resolveOutline(
-  pdfDoc: PDFDocumentProxy,
-  items: PDFOutlineItem[]
-): Promise<ResolvedOutlineItem[]> {
-  const resolved: ResolvedOutlineItem[] = [];
-
-  for (const item of items) {
-    let pageNumber: number | null = null;
-    const dest = item.dest;
-
-    if (dest) {
-      let destArray: unknown[] | null = null;
-      if (typeof dest === "string") {
-        try {
-          const res = await pdfDoc.getDestination(dest);
-          if (Array.isArray(res)) {
-            destArray = res;
-          }
-        } catch (e) {
-          console.warn("Error getting destination for named dest:", dest, e);
-        }
-      } else if (Array.isArray(dest)) {
-        destArray = dest;
-      }
-
-      if (destArray && destArray.length > 0) {
-        const pageRef = destArray[0];
-        if (typeof pageRef === "object" && pageRef !== null) {
-          try {
-            const pageIndex = await pdfDoc.getPageIndex(pageRef);
-            if (typeof pageIndex === "number" && pageIndex >= 0) {
-              pageNumber = pageIndex + 1;
-            }
-          } catch (e) {
-            console.warn("Error getting page index for ref:", pageRef, e);
-          }
-        } else if (typeof pageRef === "number") {
-          pageNumber = pageRef + 1;
-        }
-      }
-    }
-
-    const resolvedChildren =
-      item.items && item.items.length > 0
-        ? await resolveOutline(pdfDoc, item.items)
-        : [];
-
-    resolved.push({
-      title: item.title || "Untitled",
-      pageNumber,
-      items: resolvedChildren,
-    });
-  }
-
-  return resolved;
 }
 
 export type RecordingStatus = "idle" | "preparing" | "recording" | "finished";
@@ -517,8 +437,8 @@ export function useStratumViewer(
         if (pdfDoc && isPDFDocumentProxy(pdfDoc)) {
           setPdfDocument(pdfDoc);
           pdfDoc.getOutline().then((rawOutline) => {
-            if (isPDFOutlineItemArray(rawOutline)) {
-              resolveOutline(pdfDoc, rawOutline).then((resolved) => {
+            if (isPdfOutlineItemArray(rawOutline)) {
+              resolvePdfOutline(pdfDoc, rawOutline).then((resolved) => {
                 setOutline(resolved);
               }).catch((err: Error) => {
                 console.error("Failed to resolve PDF outline:", err);
