@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { FullScreenDropOverlay } from "./drop-zone"
+import { makeFileList } from "~/test/helpers"
 
 describe("FullScreenDropOverlay", () => {
   it("opens on a file drag and selects a dropped PDF", async () => {
@@ -44,10 +45,4 @@ function createDragEvent(type: string, files: File[] = []) {
   })
 
   return event
-}
-
-function makeFileList(files: File[]): FileList {
-  return Object.assign(files, {
-    item: (index: number) => files[index] ?? null,
-  }) as unknown as FileList
 }

@@ -55,11 +55,24 @@ export function DocumentNavigationSheet({
 }: DocumentNavigationSheetProps) {
   const [isOpen, setIsOpen] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState<NavigationTab>("thumbnails")
+  const [hasUserSelectedTab, setHasUserSelectedTab] = React.useState(false)
   const hasOutline = Boolean(outline?.length)
+  const hasUserSelectedTabRef = React.useRef(hasUserSelectedTab)
 
   React.useEffect(() => {
-    setActiveTab(hasOutline ? "contents" : "thumbnails")
+    hasUserSelectedTabRef.current = hasUserSelectedTab
+  }, [hasUserSelectedTab])
+
+  React.useEffect(() => {
+    if (!hasUserSelectedTabRef.current) {
+      setActiveTab(hasOutline ? "contents" : "thumbnails")
+    }
   }, [hasOutline])
+
+  const handleTabChange = (value: string) => {
+    setActiveTab(value as NavigationTab)
+    setHasUserSelectedTab(true)
+  }
 
   const handlePageSelect = React.useCallback(
     (page: number) => {
@@ -96,7 +109,7 @@ export function DocumentNavigationSheet({
           </SheetDescription>
           <Tabs
             value={activeTab}
-            onValueChange={(value) => setActiveTab(value as NavigationTab)}
+            onValueChange={handleTabChange}
             className="flex h-full flex-1 flex-col gap-0"
           >
             <SheetHeader className="flex flex-row items-center gap-3 border-b border-border bg-card p-3">
@@ -131,7 +144,7 @@ export function DocumentNavigationSheet({
               )}
             </SheetHeader>
 
-            {hasOutline && outline && (
+            {hasOutline && (
               <TabsContent
                 value="contents"
                 className="flex min-h-0 flex-1 flex-col"
@@ -139,7 +152,7 @@ export function DocumentNavigationSheet({
                 <ScrollArea className="min-h-0 flex-1">
                   <div className="flex flex-col gap-1 p-3">
                     <DocumentOutline
-                      items={outline}
+                      items={outline!}
                       currentPage={currentPage}
                       onPageSelect={handlePageSelect}
                     />

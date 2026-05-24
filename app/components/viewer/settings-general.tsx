@@ -23,21 +23,42 @@ export interface SettingsTabProps {
   onChange: (options: Partial<ViewerOptions>) => void
 }
 
+interface ParentWindowWithBackground extends Window {
+  lastBackground?: string
+}
+
 export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
+  const lastUrlRef = React.useRef<string | null>(null)
 
   const handleBGImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
+      const previousUrl = lastUrlRef.current
       const url = URL.createObjectURL(file)
+
       if (typeof window !== "undefined") {
-        ; (
-          window as unknown as { parent: { lastBackground?: string } }
-        ).parent.lastBackground = url
+        try {
+          (window.parent as ParentWindowWithBackground).lastBackground = url
+        } catch (error) {
+          // Cross-origin parent access may fail; continue with local state
+        }
       }
+      lastUrlRef.current = url
+
+      if (previousUrl) URL.revokeObjectURL(previousUrl)
+
       onChange({ backGroundSize: "cover" })
     }
   }
+
+  React.useEffect(() => {
+    return () => {
+      if (lastUrlRef.current) {
+        URL.revokeObjectURL(lastUrlRef.current)
+      }
+    }
+  }, [])
 
   return (
     <div className="flex flex-col gap-6">

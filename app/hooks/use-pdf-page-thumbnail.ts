@@ -1,126 +1,131 @@
-import * as React from "react";
-import type { PDFDocumentProxy, PDFPageProxy, PDFPageRenderTask } from "./use-stratum-viewer";
+import * as React from "react"
+import type {
+  PDFDocumentProxy,
+  PDFPageProxy,
+  PDFPageRenderTask,
+} from "./use-stratum-viewer"
+
+function cancelRenderTask(renderTaskRef: React.RefObject<PDFPageRenderTask | null>) {
+  if (renderTaskRef.current) {
+    try {
+      renderTaskRef.current.cancel()
+    } catch (e) {
+      if (process.env.NODE_ENV === "development") {
+        console.debug("Render task cancellation:", e)
+      }
+    }
+    renderTaskRef.current = null
+  }
+}
 
 export function usePDFPageThumbnail(
   pdfDocument: PDFDocumentProxy | null,
   pageNumber: number
 ) {
-  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState(false);
-  const [isVisible, setIsVisible] = React.useState(false);
-  const renderTaskRef = React.useRef<PDFPageRenderTask | null>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState(false)
+  const [isVisible, setIsVisible] = React.useState(false)
+  const renderTaskRef = React.useRef<PDFPageRenderTask | null>(null)
 
   React.useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = canvasRef.current
+    if (!canvas) return
 
     if (typeof IntersectionObserver === "undefined") {
-      setIsVisible(true);
-      return;
+      setIsVisible(true)
+      return
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
+        const entry = entries[0]
         if (entry && entry.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect();
+          setIsVisible(true)
+          observer.disconnect()
         }
       },
       { rootMargin: "100px" }
-    );
+    )
 
-    observer.observe(canvas);
+    observer.observe(canvas)
     return () => {
-      observer.disconnect();
-    };
-  }, []);
+      observer.disconnect()
+    }
+  }, [])
 
   React.useEffect(() => {
     if (!pdfDocument || !isVisible) {
       if (!pdfDocument) {
-        setLoading(false);
+        setLoading(false)
       }
-      return;
+      return
     }
 
-    let active = true;
-    setLoading(true);
-    setError(false);
+    let active = true
+    setLoading(true)
+    setError(false)
 
     pdfDocument.getPage(pageNumber).then(
       (page: PDFPageProxy) => {
-        if (!active) return;
-        const canvas = canvasRef.current;
-        if (!canvas) return;
+        if (!active) return
+        const canvas = canvasRef.current
+        if (!canvas) return
 
-        const context = canvas.getContext("2d");
+        const context = canvas.getContext("2d")
         if (!context) {
-          setError(true);
-          setLoading(false);
-          return;
+          setError(true)
+          setLoading(false)
+          return
         }
 
         // We want a thumbnail width of around 120px to 140px.
         // Let's determine the scale to fit target width of 120px.
-        const unscaledViewport = page.getViewport({ scale: 1 });
-        const scale = 120 / unscaledViewport.width;
-        const viewport = page.getViewport({ scale });
+        const unscaledViewport = page.getViewport({ scale: 1 })
+        const scale = 120 / unscaledViewport.width
+        const viewport = page.getViewport({ scale })
 
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = viewport.width
+        canvas.height = viewport.height
 
         // Cancel previous render task if any
-        if (renderTaskRef.current) {
-          try {
-            renderTaskRef.current.cancel();
-          } catch (e) {
-            // Ignore
-          }
-        }
+        cancelRenderTask(renderTaskRef)
 
         const renderTask = page.render({
           canvasContext: context,
           viewport: viewport,
-        });
-        renderTaskRef.current = renderTask;
+        })
+        renderTaskRef.current = renderTask
 
         renderTask.promise.then(
           () => {
             if (active) {
-              setLoading(false);
+              setLoading(false)
             }
           },
           (err: Error) => {
             if (active && err.name !== "RenderingCancelledException") {
-              console.error("Error rendering thumbnail page:", pageNumber, err);
-              setError(true);
-              setLoading(false);
+              console.error("Error rendering thumbnail page:", pageNumber, err)
+              setError(true)
+              setLoading(false)
             }
           }
-        );
+        )
       },
       (err: Error) => {
         if (active) {
-          console.error("Error getting page:", pageNumber, err);
-          setError(true);
-          setLoading(false);
+          console.error("Error getting page:", pageNumber, err)
+          setError(true)
+          setLoading(false)
         }
       }
-    );
+    )
 
     return () => {
-      active = false;
-      if (renderTaskRef.current) {
-        try {
-          renderTaskRef.current.cancel();
-        } catch (e) {
-          // Ignore
-        }
-      }
-    };
-  }, [pdfDocument, pageNumber, isVisible]);
+      active = false
+      cancelRenderTask(renderTaskRef)
+    }
+  }, [pdfDocument, pageNumber, isVisible])
 
-  return { canvasRef, loading, error };
+  return { canvasRef, loading, error }
 }

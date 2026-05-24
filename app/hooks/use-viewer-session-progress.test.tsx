@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { db } from "~/lib/db"
-import { useViewerSessionProgress } from "./use-viewer-session-progress"
+import { useViewerSessionProgress, PROGRESS_SAVE_DEBOUNCE_MS } from "./use-viewer-session-progress"
 
 describe("useViewerSessionProgress", () => {
   beforeEach(async () => {
@@ -12,13 +12,13 @@ describe("useViewerSessionProgress", () => {
     await resetDatabase()
   })
 
-  it("loads undefined progress if fingerprint is missing", async () => {
+  it("loads null progress if fingerprint is missing", async () => {
     const { result } = renderHook(() => useViewerSessionProgress())
     const progress = await result.current.loadProgress(null)
     expect(progress).toBeNull()
   })
 
-  it("saves progress with a 500ms debounce to prevent database thrashing", async () => {
+  it("saves progress with debounce to prevent database thrashing", async () => {
     const { result } = renderHook(() => useViewerSessionProgress())
 
     act(() => {
@@ -32,7 +32,7 @@ describe("useViewerSessionProgress", () => {
     expect(record).toBeUndefined()
 
     // Wait for the 500ms debounce to expire using real setTimeout
-    await new Promise((resolve) => setTimeout(resolve, 550))
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_SAVE_DEBOUNCE_MS + 50))
 
     record = await db.file.get("pdf-fingerprint-123")
     expect(record).toBeDefined()

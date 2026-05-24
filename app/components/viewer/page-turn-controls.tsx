@@ -39,6 +39,7 @@ function PageTurnButton({
     >
       {children}
     </button>
+    // Focus outline hidden intentionally
   )
 }
 

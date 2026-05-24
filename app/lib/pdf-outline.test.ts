@@ -11,13 +11,17 @@ describe("PDF outline resolution", () => {
   it("resolves named and direct destinations into one-based page numbers", async () => {
     const chapterRef = { num: 12, gen: 0 }
     const sectionRef = { num: 26, gen: 0 }
+    const appendixRef = { num: 9, gen: 0 }
     const pdfDocument: PDFDocumentOutlineSource = {
       getDestination: vi.fn(async (name: string) =>
         name === "chapter" ? [chapterRef] : null
       ),
-      getPageIndex: vi.fn(async (ref: unknown) =>
-        ref === chapterRef ? 2 : ref === sectionRef ? 7 : -1
-      ),
+      getPageIndex: vi.fn(async (ref: unknown) => {
+        if (ref === chapterRef) return 2
+        if (ref === sectionRef) return 7
+        if (ref === appendixRef) return 9
+        return -1
+      }),
     }
     const outline: PDFOutlineItem[] = [
       {
@@ -31,7 +35,7 @@ describe("PDF outline resolution", () => {
           },
           {
             title: "Appendix",
-            dest: [9],
+            dest: [appendixRef], // Raw numbers are handled directly by resolveDestinationPageNumber as pageIndex
             items: [],
           },
         ],

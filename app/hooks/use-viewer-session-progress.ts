@@ -5,6 +5,8 @@ import { db } from "~/lib/db"
  * Custom hook to manage saving and loading viewer progress (page number)
  * using Dexie.js (IndexedDB) with debouncing to optimize performance.
  */
+export const PROGRESS_SAVE_DEBOUNCE_MS = 500
+
 export function useViewerSessionProgress() {
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -50,7 +52,7 @@ export function useViewerSessionProgress() {
       }).catch((err: Error) => {
         console.error("Failed to save page progress:", err)
       })
-    }, 500)
+    }, PROGRESS_SAVE_DEBOUNCE_MS)
   }, [])
 
   return { loadProgress, saveProgress }

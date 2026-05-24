@@ -53,7 +53,11 @@ export function SettingsSliderField({
         min={min}
         max={max}
         step={step}
-        onValueChange={([next]) => onValueChange(next)}
+        onValueChange={([next]) => {
+          if (next !== undefined) {
+            onValueChange(next)
+          }
+        }}
       />
     </Field>
   )

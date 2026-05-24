@@ -122,21 +122,35 @@ function PageNumberForm({
     [pageCount]
   )
 
+  const getValidPageNumber = (value: string) => {
+    const pageNumber = Number.parseInt(value)
+    if (!Number.isNaN(pageNumber) && pageNumber >= 1 && pageNumber <= pageCount) {
+      return pageNumber
+    }
+    return null
+  }
+
   React.useEffect(() => {
     setInputValue(currentPage.toString())
   }, [currentPage])
 
   const handlePageSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-
-    const pageNumber = Number.parseInt(inputValue)
-
-    if (!Number.isNaN(pageNumber) && pageNumber >= 1 && pageNumber <= pageCount) {
+    const pageNumber = getValidPageNumber(inputValue)
+    if (pageNumber !== null) {
       onPageChange(pageNumber)
-      return
+    } else {
+      setInputValue(currentPage.toString())
     }
+  }
 
-    setInputValue(currentPage.toString())
+  const handlePageBlur = () => {
+    const pageNumber = getValidPageNumber(inputValue)
+    if (pageNumber !== null) {
+      onPageChange(pageNumber)
+    } else {
+      setInputValue(currentPage.toString())
+    }
   }
 
   return (
@@ -148,6 +162,7 @@ function PageNumberForm({
         type="text"
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
+        onBlur={handlePageBlur}
         disabled={!isReady || pageCount === 0}
         className={cn(
           "h-6 px-0 text-center font-mono text-[11px] transition-[width]",

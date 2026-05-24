@@ -34,8 +34,8 @@ export function useViewerSession() {
             return
           }
 
-          if (item.key === "last_file" && item.value instanceof Blob) {
-            restoredFile = item.value as File
+          if (item.key === "last_file" && item.value instanceof File) {
+            restoredFile = item.value
             return
           }
 

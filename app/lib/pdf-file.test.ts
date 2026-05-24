@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { getFirstPdfFile, isPdfFile } from "./pdf-file"
+import { makeFileList } from "~/test/helpers"
 
 describe("PDF file selection", () => {
   it("accepts files with a PDF MIME type or extension", () => {
@@ -34,9 +35,3 @@ describe("PDF file selection", () => {
     expect(getFirstPdfFile(null)).toBeNull()
   })
 })
-
-function makeFileList(files: File[]): FileList {
-  return Object.assign(files, {
-    item: (index: number) => files[index] ?? null,
-  }) as unknown as FileList
-}
