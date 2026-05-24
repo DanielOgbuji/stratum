@@ -16,7 +16,7 @@ export function links() {
   ]
 }
 
-export function Layout({ children }: { children: React.ReactNode }) {
+export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -26,11 +26,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.stratumLocation = "/stratum-engine/";`,
-          }}
-        />
+        <script>{`window.stratumLocation = "/stratum-engine/";`}</script>
         <script src="/stratum-engine/js/libs/jquery.min.js" defer />
         <script src="/stratum-engine/js/stratum-engine.js" defer />
         {children}

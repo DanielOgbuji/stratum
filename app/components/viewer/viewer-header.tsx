@@ -33,7 +33,7 @@ export function ViewerHeader({
   source,
   onCloseDocument,
   onToggleSettings,
-}: ViewerHeaderProps) {
+}: Readonly<ViewerHeaderProps>) {
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = React.useState(false)
   const sourceName = getSourceName(source)
@@ -46,6 +46,11 @@ export function ViewerHeader({
   const toggleTheme = React.useCallback(() => {
     setTheme(theme === "dark" ? "light" : "dark")
   }, [theme, setTheme])
+
+  let themeIcon: React.ReactNode = null
+  if (mounted) {
+    themeIcon = theme === "dark" ? <SunIcon /> : <MoonIcon />
+  }
 
   return (
     <header
@@ -85,7 +90,7 @@ export function ViewerHeader({
           onClick={toggleTheme}
           aria-label="Toggle theme"
         >
-          {!mounted ? null : theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          {themeIcon}
         </Button>
 
         {hasDocument && (

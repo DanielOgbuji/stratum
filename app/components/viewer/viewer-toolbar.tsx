@@ -48,10 +48,14 @@ interface PageNumberFormProps {
   onPageChange: (page: number) => void
 }
 
-interface ToolbarTooltipButtonProps extends React.ComponentProps<
-  typeof Button
-> {
+interface ToolbarTooltipButtonProps {
   tooltip: React.ReactNode
+  variant?: React.ComponentProps<typeof Button>["variant"]
+  size?: React.ComponentProps<typeof Button>["size"]
+  onClick?: React.ComponentProps<typeof Button>["onClick"]
+  disabled?: boolean
+  className?: string
+  children?: React.ReactNode
 }
 
 function getPageInputWidth(pageCount: number) {
@@ -111,7 +115,7 @@ function PageNumberForm({
   pageCount,
   isReady,
   onPageChange,
-}: PageNumberFormProps) {
+}: Readonly<PageNumberFormProps>) {
   const [inputValue, setInputValue] = React.useState(currentPage.toString())
   const inputWidth = React.useMemo(
     () => getPageInputWidth(pageCount),
@@ -122,12 +126,12 @@ function PageNumberForm({
     setInputValue(currentPage.toString())
   }, [currentPage])
 
-  const handlePageSubmit = (event: React.FormEvent) => {
+  const handlePageSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const pageNumber = parseInt(inputValue)
+    const pageNumber = Number.parseInt(inputValue)
 
-    if (!isNaN(pageNumber) && pageNumber >= 1 && pageNumber <= pageCount) {
+    if (!Number.isNaN(pageNumber) && pageNumber >= 1 && pageNumber <= pageCount) {
       onPageChange(pageNumber)
       return
     }
@@ -163,12 +167,24 @@ function PageNumberForm({
 function ToolbarTooltipButton({
   tooltip,
   children,
-  ...buttonProps
-}: ToolbarTooltipButtonProps) {
+  variant,
+  size,
+  onClick,
+  disabled,
+  className,
+}: Readonly<ToolbarTooltipButtonProps>) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button {...buttonProps}>{children}</Button>
+        <Button
+          variant={variant}
+          size={size}
+          onClick={onClick}
+          disabled={disabled}
+          className={className}
+        >
+          {children}
+        </Button>
       </TooltipTrigger>
       <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>
@@ -202,7 +218,7 @@ export function ViewerToolbar({
   onStartRecording,
   recordingStatus,
   isReady,
-}: ViewerToolbarProps) {
+}: Readonly<ViewerToolbarProps>) {
   const { isPlaying, toggleAutoPlay } = useAutoPlay(onNextPage)
 
   return (
@@ -297,7 +313,7 @@ export function ViewerToolbar({
 
         <ToolbarTooltipButton
           tooltip="Record loop (Alt+R)"
-          variant={recordingStatus !== "idle" ? "destructive" : "ghost"}
+          variant={recordingStatus === "idle" ? "ghost" : "destructive"}
           size="icon"
           onClick={onStartRecording}
           disabled={!isReady || recordingStatus !== "idle"}
