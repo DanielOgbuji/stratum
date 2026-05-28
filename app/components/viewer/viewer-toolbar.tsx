@@ -18,6 +18,8 @@ import { cn } from "~/lib/utils"
 import {
   CaretLeftIcon,
   CaretRightIcon,
+  CaretDoubleLeftIcon,
+  CaretDoubleRightIcon,
   MagnifyingGlassPlusIcon,
   MagnifyingGlassMinusIcon,
   CameraIcon,
