@@ -46,6 +46,7 @@ if (typeof window !== "undefined") {
     },
     set(target, prop, value) {
       threeExtraProps[prop] = value;
+      Reflect.set(target, prop, value);
       return true;
     },
     has(target, prop) {
@@ -64,6 +65,7 @@ if (typeof window !== "undefined") {
     },
     set(target, prop, value) {
       pdfjsExtraProps[prop] = value;
+      Reflect.set(target, prop, value);
       return true;
     },
     has(target, prop) {
