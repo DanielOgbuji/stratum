@@ -11,9 +11,7 @@ import type { Route } from "./+types/root"
 import "./app.css"
 
 export function links() {
-  return [
-    { rel: "stylesheet", href: "/stratum-engine/css/stratum-engine.min.css" },
-  ]
+  return []
 }
 
 export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -22,13 +20,12 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Stratum</title>
         <Meta />
         <Links />
       </head>
       <body>
         <script>{`window.stratumLocation = "/stratum-engine/";`}</script>
-        <script src="/stratum-engine/js/libs/jquery.min.js" defer />
-        <script src="/stratum-engine/js/stratum-engine.js" defer />
         {children}
         <ScrollRestoration />
         <Scripts />

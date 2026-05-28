@@ -2216,7 +2216,7 @@ var utils = DV.utils = {
         return canSupport;
     },
     prefix: function() {
-        var styles = window.getComputedStyle(document.documentElement, ''), pre = Array.prototype.slice.call(styles).join('').match(/-(moz|webkit|ms)-/)[1], dom = 'WebKit|Moz|MS'.match(new RegExp('(' + pre + ')', 'i'))[1];
+        var styles = window.getComputedStyle(document.documentElement, ''), match = Array.prototype.slice.call(styles).join('').match(/-(moz|webkit|ms)-/), pre = match ? match[1] : 'webkit', dom = ('WebKit|Moz|MS'.match(new RegExp('(' + pre + ')', 'i')) || ['WebKit', 'WebKit'])[1];
         return {
             dom: dom,
             lowercase: pre,
@@ -7452,6 +7452,7 @@ MOCKUP.init = function() {
                     texture.rotation = THREE.MathUtils.degToRad(object.textureRotation);
                     texture.center = object.textureCenter;
                 }
+                texture.colorSpace = mapType === "map" ? (THREE.SRGBColorSpace || "srgb") : (THREE.NoColorSpace || "");
             }
             if (texture !== null && mapType === "map") {
                 texture.anisotropy = 0;
@@ -8576,9 +8577,15 @@ var FlipBook3D = /*#__PURE__*/ function(BaseFlipBookViewer) {
                 if (stage.spotLight.shadow) {
                     stage.spotLight.shadow.bias = -0.005; //-0.0035 has artifacts in smaller size;
                 }
-                // stage.spotLight.intensity = 0.22;
-                stage.ambientLight.color = new THREE.Color("#fff");
-                stage.ambientLight.intensity = 0.82;
+                if (viewer.app.options.is3D === "flat3D" || (typeof HybridFlipbook3D !== "undefined" && viewer instanceof HybridFlipbook3D)) {
+                    stage.spotLight.intensity = 0;
+                    stage.ambientLight.color = new THREE.Color("#fff");
+                    stage.ambientLight.intensity = 1.0;
+                } else {
+                    stage.spotLight.intensity = 0.38;
+                    stage.ambientLight.color = new THREE.Color("#fff");
+                    stage.ambientLight.intensity = 0.55;
+                }
                 var material = new THREE.ShadowMaterial();
                 material.opacity = viewer.app.options.shadowOpacity;
                 stage.ground.oldMaterial = stage.ground.material;
@@ -9176,7 +9183,7 @@ var FlipBook3D = /*#__PURE__*/ function(BaseFlipBookViewer) {
             value: function updateSheets(update) {
                 if (this.isClosedPage() !== true) {
                     var rightPage = this.getPageByNumber(this.getRightPageNumber());
-                    if (this.rightCover.isFlipping !== true && rightPage && rightPage.sheet.element.geometry.attributes) {
+                    if (this.rightCover.isFlipping !== true && rightPage && rightPage.sheet.isFlipping !== true && rightPage.sheet.element.geometry.attributes) {
                         var pos = this.rightSheets.element.geometry.attributes.position, posX = update ? rightPage.sheet.element.geometry.boundingBox.max.x * rightPage.sheet.element.scale.x : this.rightSheets.lastSlopeX;
                         pos.setX(21, posX);
                         pos.setX(23, posX);
@@ -9190,7 +9197,7 @@ var FlipBook3D = /*#__PURE__*/ function(BaseFlipBookViewer) {
                         if (update) this.rightSheets.lastSlopeX = posX;
                     }
                     var leftPage = this.getPageByNumber(this.getLeftPageNumber());
-                    if (this.leftCover.isFlipping !== true && leftPage && leftPage.sheet.element.geometry.attributes) {
+                    if (this.leftCover.isFlipping !== true && leftPage && leftPage.sheet.isFlipping !== true && leftPage.sheet.element.geometry.attributes) {
                         var pos1 = this.leftSheets.element.geometry.attributes.position, posX1 = update ? leftPage.sheet.element.geometry.boundingBox.min.x * leftPage.sheet.element.scale.x : this.leftSheets.lastSlopeX;
                         pos1.setX(16, posX1);
                         pos1.setX(18, posX1);
@@ -11014,7 +11021,15 @@ var PDFDocumentProvider = /*#__PURE__*/ function(DocumentProvider) {
                     }
                 });
                 pdfLoadProcess.getTotalLength = function() {
-                    return provider.pdfLoadProgress._transport._networkStream._fullRequestReader.contentLength;
+                    try {
+                        var transport = provider.pdfLoadProgress && provider.pdfLoadProgress._transport;
+                        var stream = transport && transport._networkStream;
+                        var reader = stream && stream._fullRequestReader;
+                        if (reader && typeof reader.contentLength === "number") {
+                            return reader.contentLength;
+                        }
+                    } catch (e) {}
+                    return (parameters && parameters.data) ? parameters.data.byteLength : 0;
                 };
                 pdfLoadProcess.onProgress = function getDocumentProgress(progressData) {
                     if (app !== null) {
@@ -12904,9 +12919,9 @@ var App = /*#__PURE__*/ function() {
             value: function initResourcesLocation() {
                 var options = this.options;
                 if (typeof window[defaults_DEARVIEWER.locationVar] !== 'undefined') {
-                    options.pdfjsSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdf.min.js";
-                    options.threejsSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/three.min.js";
-                    options.pdfjsWorkerSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdf.worker.min.js";
+                    if (!options.pdfjsSrc) options.pdfjsSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdf.min.js";
+                    if (!options.threejsSrc) options.threejsSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/three.min.js";
+                    if (!options.pdfjsWorkerSrc) options.pdfjsWorkerSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdf.worker.min.js";
                     options.soundFile = window[defaults_DEARVIEWER.locationVar] + options.soundFile;
                     options.imagesLocation = window[defaults_DEARVIEWER.locationVar] + options.imagesLocation;
                     options.imageResourcesPath = window[defaults_DEARVIEWER.locationVar] + options.imageResourcesPath;
@@ -12932,8 +12947,8 @@ var App = /*#__PURE__*/ function() {
                         }
                         //endregion
                         if (pdfDir !== "default" && pdfDir !== "") {
-                            options.pdfjsSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdfjs/" + pdfDir + "/pdf.min.js";
-                            options.pdfjsWorkerSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdfjs/" + pdfDir + "/pdf.worker.min.js";
+                            if (!options.pdfjsSrc) options.pdfjsSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdfjs/" + pdfDir + "/pdf.min.js";
+                            if (!options.pdfjsWorkerSrc) options.pdfjsWorkerSrc = window[defaults_DEARVIEWER.locationVar] + "js/libs/pdfjs/" + pdfDir + "/pdf.worker.min.js";
                         }
                         if (pdfDir === "stable") {
                             this.options.fakeZoom = 1;

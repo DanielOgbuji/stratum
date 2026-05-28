@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react"
 import type { RecordingStatus, StratumAppInstance } from "./use-stratum-viewer"
+import { THREE } from "~/lib/stratum-engine-wrapper"
 
 const RECORDING_TIMINGS = {
   FLIP_STEP_MS: 200,
@@ -87,7 +88,6 @@ export function useViewerRecorder(backgroundColor: string) {
       const oldShadowMaterial = ground.shadowMaterial
 
       // Temporarily replace ground texture material for clear recording backdrop
-      const THREE = window.THREE
       if (THREE && ground.material && ground.oldMaterial) {
         try {
           ground.shadowMaterial = ground.material

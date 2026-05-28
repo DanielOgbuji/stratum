@@ -9,6 +9,7 @@ import {
 } from "~/lib/pdf-outline"
 import { useViewerSessionProgress } from "~/hooks/use-viewer-session-progress"
 import { useViewerRecorder } from "~/hooks/use-viewer-recorder"
+import { STRATUM, THREE, pdfjsWorker } from "~/lib/stratum-engine-wrapper"
 
 export type { PDFOutlineItem, ResolvedOutlineItem } from "~/lib/pdf-outline"
 
@@ -81,6 +82,7 @@ export interface StratumAppInstance {
   zoom: (delta?: number) => void
   resize: () => void
   renderRequestStart: () => void
+  getCurrentLabel: () => string | number
   backGround: { css: (styles: Record<string, string | number>) => void }
   container: {
     removeClass: (cls: string) => { addClass: (cls: string) => void }
@@ -98,6 +100,7 @@ export interface StratumAppInstance {
   }
 }
 
+
 export interface StratumEngine {
   defaults: Record<string, unknown>
   Application: new (options: Record<string, unknown>) => StratumAppInstance
@@ -107,6 +110,7 @@ export interface StratumEngine {
   CONTROLS_POSITION: { TOP: string; BOTTOM: string; HIDDEN: string }
   REQUEST_STATUS: { ON: string; OFF: string }
   openFileOptions: Record<string, unknown>
+  jQuery?: unknown
 }
 
 declare global {
@@ -123,6 +127,7 @@ declare global {
 export interface ViewerOptions {
   viewerType: string
   backgroundColor: string
+  backgroundImage: string
   is3D: boolean | string
   stackCount: number
   flipbookHardPages: string
@@ -159,11 +164,19 @@ export interface ViewerOptions {
   texturePowerOfTwo: boolean
   restrictOrbitControl: boolean
   pageRotation: number
+  // New options
+  controlsPosition: string
+  paddingLeft: number
+  paddingRight: number
+  paddingTop: number
+  paddingBottom: number
+  enableSound: boolean
 }
 
 export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
   viewerType: "flipbook",
   backgroundColor: "#121212",
+  backgroundImage: "",
   is3D: true,
   stackCount: 6,
   flipbookHardPages: "none",
@@ -200,6 +213,12 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
   texturePowerOfTwo: false,
   restrictOrbitControl: true,
   pageRotation: 0,
+  controlsPosition: "bottom",
+  paddingLeft: 0,
+  paddingRight: 0,
+  paddingTop: 0,
+  paddingBottom: 0,
+  enableSound: true,
 }
 
 export interface PDFPageViewportOptions {
@@ -262,11 +281,35 @@ export function useStratumViewer(
   const [outline, setOutline] = useState<ResolvedOutlineItem[] | null>(null)
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
+  const [currentPageLabel, setCurrentPageLabel] = useState<string>("")
   const [pageCount, setPageCount] = useState(0)
   const [isRTL, setIsRTL] = useState(false)
   const [loading, setLoading] = useState(false)
   const [zoomValue, setZoomValue] = useState(1)
   const [zoomBounds, setZoomBounds] = useState({ min: 1, max: 1 })
+  const [fileData, setFileData] = useState<Uint8Array | null>(null)
+
+  // Asynchronously load File object into ArrayBuffer
+  useEffect(() => {
+    if (source instanceof File) {
+      setLoading(true)
+      let active = true
+      source.arrayBuffer().then((buf) => {
+        if (!active) return
+        setFileData(new Uint8Array(buf))
+        setLoading(false)
+      }).catch((err: unknown) => {
+        if (!active) return
+        console.error("Failed to read file:", err)
+        setLoading(false)
+      })
+      return () => {
+        active = false
+      }
+    } else {
+      setFileData(null)
+    }
+  }, [source])
 
   const appRef = useRef<StratumAppInstance | null>(null)
   const sourceUrlRef = useRef<string | null>(null)
@@ -317,6 +360,9 @@ export function useStratumViewer(
   const handlePageChanged = useCallback(
     (instance: StratumAppInstance) => {
       setCurrentPage(instance.currentPageNumber)
+      if (typeof instance.getCurrentLabel === "function") {
+        setCurrentPageLabel(String(instance.getCurrentLabel()))
+      }
       const docFingerprint = getFingerprint(instance.provider.pdfDocument)
       if (docFingerprint) {
         saveProgress(docFingerprint, instance.currentPageNumber)
@@ -361,16 +407,16 @@ export function useStratumViewer(
       return
     }
 
-    const STRATUM = window.STRATUM
-    const jQuery = (
-      window as unknown as {
-        jQuery: (el: unknown) => {
-          dearviewer?: (opts: Record<string, unknown>) => StratumAppInstance
-        }
-      }
-    ).jQuery
+    if (source instanceof File && !fileData) {
+      // Wait for fileData to be loaded asynchronously
+      return
+    }
 
-    if (!STRATUM || !jQuery) {
+    const activeStratum = (typeof window !== "undefined" && (window as any).STRATUM) || STRATUM
+    const jQuery = (activeStratum?.jQuery || (typeof window !== "undefined" ? (window as any).jQuery : null)) as (el: unknown) => {
+      dearviewer?: (opts: Record<string, unknown>) => StratumAppInstance
+    }
+    if (!activeStratum || !jQuery) {
       console.error("Stratum engine or jQuery not loaded")
       return
     }
@@ -380,26 +426,34 @@ export function useStratumViewer(
 
     let active = true
     let resolvedSource = ""
+    let pdfParameters: Record<string, unknown> | undefined = undefined
+
     if (typeof source === "string") {
       resolvedSource = source
-    } else {
-      resolvedSource = URL.createObjectURL(source)
-      sourceUrlRef.current = resolvedSource
+    } else if (fileData) {
+      resolvedSource = source.name
+      // Slice fileData to pass a copied buffer, preventing the original array from being detached on re-renders
+      pdfParameters = { data: fileData.slice(0) }
     }
 
     // Configure static defaults based on user settings
-    STRATUM.defaults.enableDebugLog = options.enableDebugLog
-    STRATUM.defaults.mockupMode = options.mockupMode
-    STRATUM.defaults.cachePDFTexture = options.mockupMode
-    STRATUM.defaults.instantTextureProcess = options.mockupMode
-    STRATUM.defaults.texturePowerOfTwo = options.texturePowerOfTwo
-    STRATUM.defaults.restrictOrbitControl = options.restrictOrbitControl
-    STRATUM.defaults.pageSize = options.pageSize
-    STRATUM.defaults.pageScale = options.pageScale
-    STRATUM.defaults.pageRotation = options.pageRotation
-    STRATUM.defaults.zoomRatio = options.zoomRatio
-    STRATUM.defaults.duration = options.duration
-    STRATUM.defaults.controlsPosition = "hidden"
+    activeStratum.defaults.enableDebugLog = options.enableDebugLog
+    activeStratum.defaults.mockupMode = options.mockupMode
+    activeStratum.defaults.cachePDFTexture = options.mockupMode
+    activeStratum.defaults.instantTextureProcess = options.mockupMode
+    activeStratum.defaults.texturePowerOfTwo = options.texturePowerOfTwo
+    activeStratum.defaults.restrictOrbitControl = options.restrictOrbitControl
+    activeStratum.defaults.pageSize = options.pageSize
+    activeStratum.defaults.pageScale = options.pageScale
+    activeStratum.defaults.pageRotation = options.pageRotation
+    activeStratum.defaults.zoomRatio = options.zoomRatio
+    activeStratum.defaults.duration = options.duration
+    activeStratum.defaults.controlsPosition = "hidden"
+    activeStratum.defaults.paddingLeft = options.paddingLeft
+    activeStratum.defaults.paddingRight = options.paddingRight
+    activeStratum.defaults.paddingTop = options.paddingTop
+    activeStratum.defaults.paddingBottom = options.paddingBottom
+    activeStratum.defaults.enableSound = options.enableSound
 
     // Create container element
     const viewerElement = document.createElement("div")
@@ -410,9 +464,11 @@ export function useStratumViewer(
     const jqueryElement = jQuery(viewerElement)
 
     // Initialize application instance
-    const appInstance = new STRATUM.Application({
+    const appInstance = new activeStratum.Application({
       source: resolvedSource,
       element: jqueryElement,
+      pdfjsWorkerSrc: pdfjsWorker,
+      pdfParameters: pdfParameters,
       height: "100%",
       viewerType: options.viewerType.includes("flipbook")
         ? "flipbook"
@@ -429,8 +485,8 @@ export function useStratumViewer(
       singlePageMode: options.bookletMode ? "booklet" : "zoom",
       readDirection:
         options.readDirection === "ltr"
-          ? STRATUM.READ_DIRECTION.LTR
-          : STRATUM.READ_DIRECTION.RTL,
+          ? activeStratum.READ_DIRECTION.LTR
+          : activeStratum.READ_DIRECTION.RTL,
       duration: options.duration,
       flipbook3DTiltAngleUp: options.flipbook3DTiltAngleUp,
       flipbook3DTiltAngleLeft: options.flipbook3DTiltAngleLeft,
@@ -456,6 +512,9 @@ export function useStratumViewer(
         setPageCount(active.pageCount)
         setIsRTL(active.isRTL)
         syncZoomState(active)
+        if (typeof active.getCurrentLabel === "function") {
+          setCurrentPageLabel(String(active.getCurrentLabel()))
+        }
 
         // Fetch PDF outline if available
         const pdfDoc = active.provider?.pdfDocument
@@ -514,6 +573,7 @@ export function useStratumViewer(
     }
   }, [
     source,
+    fileData,
     options.enableDebugLog,
     options.mockupMode,
     options.texturePowerOfTwo,
@@ -543,15 +603,33 @@ export function useStratumViewer(
     const appInstance = appRef.current
     if (!appInstance || !isReady) return
 
-    const THREE = window.THREE
     const is3DActive =
       options.is3D === true ||
       options.is3D === "true" ||
       options.is3D === "flat3D"
 
-    // Update backdrop styles
+    // Update backdrop + background image styles
     if (appInstance.backGround) {
-      appInstance.backGround.css({ backgroundColor: options.backgroundColor })
+      const bgStyles: Record<string, string | number> = {
+        backgroundColor: options.backgroundColor,
+      }
+      if (options.backgroundImage) {
+        bgStyles["backgroundImage"] = `url(${options.backgroundImage})`
+        bgStyles["backgroundRepeat"] =
+          options.backGroundSize === "tile" ? "repeat" : "no-repeat"
+        bgStyles["backgroundSize"] =
+          options.backGroundSize === "tile"
+            ? `${100 / (options.backGroundRepeat.x || 1)}% ${
+                100 / (options.backGroundRepeat.y || 1)
+              }%`
+            : options.backGroundSize === "auto"
+              ? "cover"
+              : options.backGroundSize
+        bgStyles["backgroundPosition"] = "center"
+      } else {
+        bgStyles["backgroundImage"] = ""
+      }
+      appInstance.backGround.css(bgStyles)
     }
 
     // Dynamic cover & sheets coloring
@@ -597,21 +675,24 @@ export function useStratumViewer(
         }
       }
 
-      // Paper flexibility
-      appInstance.viewer.flexibility = options.flexibility
-      if (typeof appInstance.viewer.updateCSSLayer === "function") {
-        appInstance.viewer.updateCSSLayer()
+      // Paper flexibility — flat3D locks flexibility=0; don't override it
+      if (options.is3D !== "flat3D") {
+        appInstance.viewer.flexibility = options.flexibility
+        if (typeof appInstance.viewer.updateCSSLayer === "function") {
+          appInstance.viewer.updateCSSLayer()
+        }
+        appInstance.viewer.refresh()
       }
-      appInstance.viewer.refresh()
-    }
+
+    } // end if (appInstance.viewer)
 
     // Sync read direction dynamically
-    const STRATUM = window.STRATUM
-    if (STRATUM) {
+    const activeStratum = (typeof window !== "undefined" && (window as any).STRATUM) || STRATUM
+    if (activeStratum) {
       const readDir =
         options.readDirection === "ltr"
-          ? STRATUM.READ_DIRECTION.LTR
-          : STRATUM.READ_DIRECTION.RTL
+          ? activeStratum.READ_DIRECTION.LTR
+          : activeStratum.READ_DIRECTION.RTL
       if (appInstance.options.readDirection !== readDir) {
         appInstance.options.readDirection = readDir
         appInstance.isRTL = options.readDirection === "rtl"
@@ -629,12 +710,25 @@ export function useStratumViewer(
       appInstance.options.singlePageMode = singleMode
     }
 
-    // Numerical params
+    // Numerical params — tilt angles are irrelevant for flat3D (locked to 0 by constructor)
     appInstance.options.zoomRatio = options.zoomRatio
     appInstance.options.duration = options.duration
-    appInstance.options.flipbook3DTiltAngleUp = options.flipbook3DTiltAngleUp
-    appInstance.options.flipbook3DTiltAngleLeft =
-      options.flipbook3DTiltAngleLeft
+    if (options.is3D !== "flat3D") {
+      appInstance.options.flipbook3DTiltAngleUp = options.flipbook3DTiltAngleUp
+      appInstance.options.flipbook3DTiltAngleLeft = options.flipbook3DTiltAngleLeft
+    }
+
+    // Sync padding dynamically
+    if (appInstance.options) {
+      appInstance.options.paddingLeft = options.paddingLeft
+      appInstance.options.paddingRight = options.paddingRight
+      appInstance.options.paddingTop = options.paddingTop
+      appInstance.options.paddingBottom = options.paddingBottom
+      // Sync sound
+      ;(appInstance as unknown as { viewer?: { soundOn?: boolean } }).viewer &&
+        ((appInstance as unknown as { viewer: { soundOn: boolean } }).viewer.soundOn =
+          options.enableSound)
+    }
 
     if (appInstance.viewer) {
       appInstance.resize()
@@ -642,6 +736,9 @@ export function useStratumViewer(
   }, [
     isReady,
     options.backgroundColor,
+    options.backgroundImage,
+    options.backGroundSize,
+    options.backGroundRepeat,
     options.color3DCover,
     options.color3DSheets,
     options.spiralColor,
@@ -654,6 +751,11 @@ export function useStratumViewer(
     options.pageMode,
     options.bookletMode,
     options.readDirection,
+    options.paddingLeft,
+    options.paddingRight,
+    options.paddingTop,
+    options.paddingBottom,
+    options.enableSound,
   ])
 
   // Sync scene mockup parameters if mockup mode is active
@@ -775,6 +877,7 @@ export function useStratumViewer(
   return {
     isReady,
     currentPage,
+    currentPageLabel,
     pageCount,
     isRTL,
     zoomValue,
@@ -795,6 +898,10 @@ export function useStratumViewer(
       }
     },
     gotoPage: (page: number) => appRef.current?.gotoPage(page),
+    gotoPageLabel: (label: string) => {
+      const inst = appRef.current as unknown as { gotoPageLabel?: (l: string) => void }
+      if (typeof inst?.gotoPageLabel === "function") inst.gotoPageLabel(label)
+    },
     nextPage: () => appRef.current?.next(),
     prevPage: () => appRef.current?.prev(),
     firstPage: () => appRef.current?.start(),

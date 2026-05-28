@@ -36,3 +36,5 @@ Single-context layout at repo root. See `docs/agents/domain.md`.
 - Respect configured Shadcn UI shadows and borders.
 - Only use CSS variables from Shadcn UI if creating custom styles or elements. Prefer using the default Shadcn UI components.
 
+### 5. Dev Server Ports
+- Never open another dev server port if one is already running. If a port (e.g. 5173) is in use, find and kill the previous process rather than letting the server bind to an alternate port (e.g. 5174).

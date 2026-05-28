@@ -105,6 +105,35 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
               step={0.1}
               onValueChange={(flexibility) => onChange({ flexibility })}
             />
+
+            {options.is3D !== "flat3D" && (
+              <>
+                <SettingsSliderField
+                  id="flipbook3DTiltAngleUp"
+                  label="Upward tilt angle"
+                  value={options.flipbook3DTiltAngleUp}
+                  unit="°"
+                  min={0}
+                  max={90}
+                  step={1}
+                  onValueChange={(flipbook3DTiltAngleUp) =>
+                    onChange({ flipbook3DTiltAngleUp })
+                  }
+                />
+                <SettingsSliderField
+                  id="flipbook3DTiltAngleLeft"
+                  label="Left tilt angle"
+                  value={options.flipbook3DTiltAngleLeft}
+                  unit="°"
+                  min={-90}
+                  max={90}
+                  step={1}
+                  onValueChange={(flipbook3DTiltAngleLeft) =>
+                    onChange({ flipbook3DTiltAngleLeft })
+                  }
+                />
+              </>
+            )}
           </>
         )}
       </SettingsSection>
@@ -222,6 +251,26 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
                 <SelectItem value="none">Flexible pages</SelectItem>
                 <SelectItem value="cover">Hard cover only</SelectItem>
                 <SelectItem value="all">All pages stiff</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="pageSize">Page size mode</FieldLabel>
+          <Select
+            value={options.pageSize}
+            onValueChange={(val) => onChange({ pageSize: val })}
+          >
+            <SelectTrigger id="pageSize">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="auto">Auto</SelectItem>
+                <SelectItem value="single">Single</SelectItem>
+                <SelectItem value="dbl_int">Double internal</SelectItem>
+                <SelectItem value="dbl_cover_back">Double cover back</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>

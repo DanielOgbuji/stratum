@@ -11,8 +11,10 @@ import {
   ViewerLoadingOverlay,
 } from "~/components/viewer/viewer-loading-state"
 import { TooltipProvider } from "~/components/ui/tooltip"
+import { Button } from "~/components/ui/button"
 import { useStratumViewer } from "~/hooks/use-stratum-viewer"
 import { useViewerSession } from "~/hooks/use-viewer-session"
+import { EyeIcon } from "@phosphor-icons/react"
 
 export default function Home() {
   const {
@@ -31,6 +33,7 @@ export default function Home() {
   const {
     isReady,
     currentPage,
+    currentPageLabel,
     pageCount,
     isRTL,
     zoomValue,
@@ -46,6 +49,7 @@ export default function Home() {
     pdfDocument,
     forceRedraw,
     gotoPage,
+    gotoPageLabel,
     nextPage,
     prevPage,
     firstPage,
@@ -57,6 +61,8 @@ export default function Home() {
   if (!isLoaded) {
     return <AppLoadingScreen />
   }
+
+  const isToolbarHidden = options.controlsPosition === "hidden"
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -104,23 +110,46 @@ export default function Home() {
 
                 {loading && <ViewerLoadingOverlay />}
 
-                <ViewerToolbar
-                  currentPage={currentPage}
-                  pageCount={pageCount}
-                  onPageChange={gotoPage}
-                  onPrevPage={prevPage}
-                  onNextPage={nextPage}
-                  onFirstPage={firstPage}
-                  onLastPage={lastPage}
-                  onZoomIn={zoomIn}
-                  onZoomOut={zoomOut}
-                  canZoomIn={canZoomIn}
-                  canZoomOut={canZoomOut}
-                  onTakeScreenshot={takeScreenshot}
-                  onStartRecording={startRecording}
-                  recordingStatus={recordingStatus}
-                  isReady={isReady}
-                />
+                {/* Toolbar — hidden → floating restore button */}
+                {isToolbarHidden ? (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 opacity-40 hover:opacity-100 transition-opacity"
+                    onClick={() => updateOptions({ controlsPosition: "bottom" })}
+                    title="Show toolbar"
+                  >
+                    <EyeIcon />
+                  </Button>
+                ) : (
+                  <ViewerToolbar
+                    currentPage={currentPage}
+                    currentPageLabel={currentPageLabel}
+                    pageCount={pageCount}
+                    onPageChange={gotoPage}
+                    onPageLabelChange={gotoPageLabel}
+                    onPrevPage={prevPage}
+                    onNextPage={nextPage}
+                    onFirstPage={firstPage}
+                    onLastPage={lastPage}
+                    onZoomIn={zoomIn}
+                    onZoomOut={zoomOut}
+                    canZoomIn={canZoomIn}
+                    canZoomOut={canZoomOut}
+                    onTakeScreenshot={takeScreenshot}
+                    onStartRecording={startRecording}
+                    recordingStatus={recordingStatus}
+                    isReady={isReady}
+                    soundEnabled={options.enableSound}
+                    onToggleSound={() =>
+                      updateOptions({ enableSound: !options.enableSound })
+                    }
+                    controlsPosition={options.controlsPosition}
+                    onPositionChange={(pos) =>
+                      updateOptions({ controlsPosition: pos })
+                    }
+                  />
+                )}
               </>
             ) : (
               <DropZone onFileSelect={openDocument} />

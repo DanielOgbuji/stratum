@@ -2,6 +2,7 @@ import * as React from "react"
 import type { ViewerOptions } from "~/hooks/use-stratum-viewer"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Button } from "~/components/ui/button"
+import { Switch } from "~/components/ui/switch"
 import { Separator } from "~/components/ui/separator"
 import {
   Select,
@@ -11,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
-import { FolderOpenIcon } from "@phosphor-icons/react"
+import { FolderOpenIcon, XIcon } from "@phosphor-icons/react"
 import { ColorPicker } from "~/components/ui/color-picker"
 import {
   SettingsSection,
@@ -23,42 +24,41 @@ export interface SettingsTabProps {
   onChange: (options: Partial<ViewerOptions>) => void
 }
 
-interface ParentWindowWithBackground extends Window {
-  lastBackground?: string
-}
-
 export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
-  const lastUrlRef = React.useRef<string | null>(null)
+  const blobUrlRef = React.useRef<string | null>(null)
 
-  const handleBGImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const previousUrl = lastUrlRef.current
-      const url = URL.createObjectURL(file)
-
-      if (typeof window !== "undefined") {
-        try {
-          (window.parent as ParentWindowWithBackground).lastBackground = url
-        } catch (error) {
-          // Cross-origin parent access may fail; continue with local state
-        }
-      }
-      lastUrlRef.current = url
-
-      if (previousUrl) URL.revokeObjectURL(previousUrl)
-
-      onChange({ backGroundSize: "cover" })
-    }
-  }
-
+  // Revoke old blob URL when component unmounts or image changes
   React.useEffect(() => {
     return () => {
-      if (lastUrlRef.current) {
-        URL.revokeObjectURL(lastUrlRef.current)
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current)
       }
     }
   }, [])
+
+  const handleBGImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // Revoke previous blob URL before creating new one
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current)
+    }
+    const url = URL.createObjectURL(file)
+    blobUrlRef.current = url
+    onChange({ backgroundImage: url, backGroundSize: "cover" })
+    // Reset file input so same file can be re-selected
+    e.target.value = ""
+  }
+
+  const handleClearBGImage = () => {
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current)
+      blobUrlRef.current = null
+    }
+    onChange({ backgroundImage: "" })
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,6 +78,25 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
                 <SelectItem value="flipbook">3D flipbook</SelectItem>
                 <SelectItem value="reader">2D reader</SelectItem>
                 <SelectItem value="slider">Slider view</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="controlsPosition">Controls position</FieldLabel>
+          <Select
+            value={options.controlsPosition}
+            onValueChange={(val) => onChange({ controlsPosition: val })}
+          >
+            <SelectTrigger id="controlsPosition">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="top">Top</SelectItem>
+                <SelectItem value="bottom">Bottom</SelectItem>
+                <SelectItem value="hidden">Hidden (floating button)</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -108,17 +127,29 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
             accept="image/*"
             className="hidden"
           />
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <FolderOpenIcon data-icon="inline-start" />
-            Upload image
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <FolderOpenIcon data-icon="inline-start" />
+              {options.backgroundImage ? "Change image" : "Upload image"}
+            </Button>
+            {options.backgroundImage && (
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleClearBGImage}
+                title="Remove background image"
+              >
+                <XIcon />
+              </Button>
+            )}
+          </div>
         </Field>
 
-        {options.backGroundSize !== "auto" && (
+        {options.backgroundImage && (
           <Field>
             <FieldLabel htmlFor="bgSize">Background size</FieldLabel>
             <Select
@@ -130,9 +161,9 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="auto">Auto</SelectItem>
+                  <SelectItem value="auto">Cover (default)</SelectItem>
                   <SelectItem value="contain">Contain</SelectItem>
-                  <SelectItem value="cover">Cover</SelectItem>
+                  <SelectItem value="cover">Stretch cover</SelectItem>
                   <SelectItem value="tile">Tile</SelectItem>
                 </SelectGroup>
               </SelectContent>
@@ -140,7 +171,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
           </Field>
         )}
 
-        {options.backGroundSize === "tile" && (
+        {options.backgroundImage && options.backGroundSize === "tile" && (
           <>
             <SettingsSliderField
               id="tileXRepeat"
@@ -208,6 +239,66 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
             </Select>
           </Field>
         )}
+      </SettingsSection>
+
+      <Separator />
+
+      {/* Canvas padding */}
+      <SettingsSection title="Canvas padding">
+        <SettingsSliderField
+          id="paddingTop"
+          label="Top"
+          value={options.paddingTop}
+          unit="px"
+          min={0}
+          max={200}
+          step={4}
+          onValueChange={(paddingTop) => onChange({ paddingTop })}
+        />
+        <SettingsSliderField
+          id="paddingBottom"
+          label="Bottom"
+          value={options.paddingBottom}
+          unit="px"
+          min={0}
+          max={200}
+          step={4}
+          onValueChange={(paddingBottom) => onChange({ paddingBottom })}
+        />
+        <SettingsSliderField
+          id="paddingLeft"
+          label="Left"
+          value={options.paddingLeft}
+          unit="px"
+          min={0}
+          max={200}
+          step={4}
+          onValueChange={(paddingLeft) => onChange({ paddingLeft })}
+        />
+        <SettingsSliderField
+          id="paddingRight"
+          label="Right"
+          value={options.paddingRight}
+          unit="px"
+          min={0}
+          max={200}
+          step={4}
+          onValueChange={(paddingRight) => onChange({ paddingRight })}
+        />
+      </SettingsSection>
+
+      <Separator />
+
+      {/* Sound */}
+      <SettingsSection title="Audio">
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor="enableSound">Page-turn sound</FieldLabel>
+          <Switch
+            id="enableSound"
+            checked={options.enableSound}
+            onCheckedChange={(val) => onChange({ enableSound: val })}
+          />
+        </Field>
       </SettingsSection>
     </div>
   )
