@@ -44,7 +44,7 @@ function OutlineItem({
     <React.Fragment>
       <div
         className={cn(
-          "flex w-full items-center rounded-none border border-transparent font-heading text-xs transition-colors duration-150 focus-within:border-border hover:bg-foreground/5",
+          "flex w-full items-start rounded-none border border-transparent font-heading text-xs transition-colors duration-150 focus-within:border-border hover:bg-foreground/5",
           currentPage === pageNumber && "bg-foreground/10 font-semibold",
           `toc-depth-${Math.min(depth, 5)}`
         )}
@@ -53,7 +53,7 @@ function OutlineItem({
           <button
             type="button"
             onClick={handleToggle}
-            className="mr-1.5 shrink-0 cursor-pointer p-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden"
+            className="mr-1.5 mt-1 shrink-0 cursor-pointer p-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden"
             aria-label={isExpanded ? "Collapse" : "Expand"}
           >
             {isExpanded ? (
@@ -78,15 +78,15 @@ function OutlineItem({
           }}
           disabled={!hasPage && !hasChildren}
           className={cn(
-            "flex min-w-0 flex-1 items-center justify-between py-1.5 pr-3 text-left outline-hidden",
+            "flex min-w-0 flex-1 items-start justify-between py-1.5 pr-3 text-left outline-hidden",
             !hasPage && !hasChildren
               ? "cursor-default text-muted-foreground"
               : "cursor-pointer text-foreground"
           )}
         >
-          <span className="truncate pr-2">{item.title}</span>
+          <span className="break-words whitespace-normal pr-2">{item.title}</span>
           {hasPage && (
-            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+            <span className="shrink-0 pt-0.5 font-mono text-[10px] text-muted-foreground">
               P. {pageNumber}
             </span>
           )}
