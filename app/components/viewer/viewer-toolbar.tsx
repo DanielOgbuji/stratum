@@ -310,9 +310,11 @@ export function ViewerToolbar({
           </Tooltip>
           <DropdownMenuContent align="center" side={controlsPosition === "top" ? "bottom" : "top"}>
             <DropdownMenuItem onClick={onFirstPage} disabled={!isReady || currentPage <= 1}>
+              <CaretDoubleLeftIcon className="mr-2 h-4 w-4" />
               First page
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onLastPage} disabled={!isReady || currentPage >= pageCount}>
+              <CaretDoubleRightIcon className="mr-2 h-4 w-4" />
               Last page
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onTakeScreenshot} disabled={!isReady}>
