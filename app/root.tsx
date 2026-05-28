@@ -50,6 +50,15 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
             patchConsole("error");
             patchConsole("info");
             patchConsole("debug");
+
+            var originalGetContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function(type, attribs) {
+              if (type === "2d") {
+                attribs = attribs || {};
+                attribs.willReadFrequently = true;
+              }
+              return originalGetContext.call(this, type, attribs);
+            };
           })();
         `}} />
         <meta charSet="utf-8" />

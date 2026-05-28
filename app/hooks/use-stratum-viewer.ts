@@ -426,14 +426,14 @@ export function useStratumViewer(
 
     let active = true
     let resolvedSource = ""
-    let pdfParameters: Record<string, unknown> | undefined = undefined
+    let pdfParameters: Record<string, unknown> = { verbosity: 0 }
 
     if (typeof source === "string") {
       resolvedSource = source
     } else if (fileData) {
       resolvedSource = source.name
       // Slice fileData to pass a copied buffer, preventing the original array from being detached on re-renders
-      pdfParameters = { data: fileData.slice(0) }
+      pdfParameters = { ...pdfParameters, data: fileData.slice(0) }
     }
 
     // Configure static defaults based on user settings
