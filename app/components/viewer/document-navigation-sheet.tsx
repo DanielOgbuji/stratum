@@ -93,10 +93,10 @@ export function DocumentNavigationSheet({
           <Button
             variant="ghost"
             size="icon"
-            className="relative h-12 w-12 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
+            className="relative h-10 w-10 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
             aria-label="Outline and Previews"
           >
-            <ListIcon className="size-5" />
+            <ListIcon />
           </Button>
         </SheetTrigger>
         <SheetContent

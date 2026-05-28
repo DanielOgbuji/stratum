@@ -58,6 +58,14 @@ export default function Home() {
     zoomOut,
   } = useStratumViewer(containerRef, pdfSource, options)
 
+  const lastPositionRef = React.useRef<"top" | "bottom">("bottom")
+
+  React.useEffect(() => {
+    if (options.controlsPosition === "top" || options.controlsPosition === "bottom") {
+      lastPositionRef.current = options.controlsPosition
+    }
+  }, [options.controlsPosition])
+
   if (!isLoaded) {
     return <AppLoadingScreen />
   }
@@ -116,10 +124,10 @@ export default function Home() {
                     variant="ghost"
                     size="icon"
                     className="absolute bottom-3 right-4 z-20 h-10 w-10 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
-                    onClick={() => updateOptions({ controlsPosition: "bottom" })}
+                    onClick={() => updateOptions({ controlsPosition: lastPositionRef.current })}
                     aria-label="Show toolbar"
                   >
-                    <EyeIcon className="size-5" />
+                    <EyeIcon />
                   </Button>
                 ) : (
                   <ViewerToolbar
