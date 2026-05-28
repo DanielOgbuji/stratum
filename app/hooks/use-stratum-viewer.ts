@@ -454,6 +454,7 @@ export function useStratumViewer(
     activeStratum.defaults.paddingTop = options.paddingTop
     activeStratum.defaults.paddingBottom = options.paddingBottom
     activeStratum.defaults.enableSound = options.enableSound
+    activeStratum.defaults.canvasWillReadFrequently = true
 
     // Create container element
     const viewerElement = document.createElement("div")

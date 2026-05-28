@@ -7,40 +7,6 @@ import {
   isRouteErrorResponse,
 } from "react-router"
 
-if (typeof window !== "undefined") {
-  const IGNORED_MESSAGES = [
-    "Hey developer",
-    "Skipping URL correction",
-    "incorrect position in the NameTree",
-    "willReadFrequently",
-    "Download the React DevTools"
-  ];
-
-  const patchConsole = (method: "log" | "warn" | "error" | "info" | "debug") => {
-    const original = console[method];
-    console[method] = (...args: unknown[]) => {
-      const msg = args.map(arg => {
-        try {
-          return typeof arg === "string" ? arg : JSON.stringify(arg);
-        } catch {
-          return String(arg);
-        }
-      }).join(" ");
-
-      if (IGNORED_MESSAGES.some(pattern => msg.includes(pattern))) {
-        return;
-      }
-      original.apply(console, args);
-    };
-  };
-
-  patchConsole("log");
-  patchConsole("warn");
-  patchConsole("error");
-  patchConsole("info");
-  patchConsole("debug");
-}
-
 import type { Route } from "./+types/root"
 import "./app.css"
 
@@ -52,6 +18,40 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          (function() {
+            var IGNORED_MESSAGES = [
+              "Hey developer",
+              "Skipping URL correction",
+              "incorrect position in the NameTree",
+              "willReadFrequently",
+              "Download the React DevTools"
+            ];
+            function patchConsole(method) {
+              var original = console[method];
+              if (!original) return;
+              console[method] = function() {
+                var args = Array.prototype.slice.call(arguments);
+                var msg = args.map(function(arg) {
+                  try {
+                    return typeof arg === "string" ? arg : JSON.stringify(arg);
+                  } catch (e) {
+                    return String(arg);
+                  }
+                }).join(" ");
+                if (IGNORED_MESSAGES.some(function(pattern) { return msg.indexOf(pattern) > -1; })) {
+                  return;
+                }
+                original.apply(console, arguments);
+              };
+            }
+            patchConsole("log");
+            patchConsole("warn");
+            patchConsole("error");
+            patchConsole("info");
+            patchConsole("debug");
+          })();
+        `}} />
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Stratum</title>

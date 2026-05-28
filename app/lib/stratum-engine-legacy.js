@@ -10897,6 +10897,7 @@ var PDFDocumentProvider = /*#__PURE__*/ function(DocumentProvider) {
                 getPDFScript(function() {
                     pdfjsLib.GlobalWorkerOptions.workerSrc = app.options.pdfjsWorkerSrc + provider.cacheBustParameters;
                     pdfjsLib.canvasWillReadFrequently = defaults_DEARVIEWER.defaults.canvasWillReadFrequently;
+                    pdfjsLib.verbosity = 0;
                     provider.loadDocument();
                 });
             }
