@@ -113,13 +113,13 @@ export default function Home() {
                 {/* Toolbar — hidden → floating restore button */}
                 {isToolbarHidden ? (
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
-                    className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 opacity-40 hover:opacity-100 transition-opacity"
+                    className="absolute bottom-3 right-4 z-20 h-12 w-12 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
                     onClick={() => updateOptions({ controlsPosition: "bottom" })}
-                    title="Show toolbar"
+                    aria-label="Show toolbar"
                   >
-                    <EyeIcon />
+                    <EyeIcon className="size-5" />
                   </Button>
                 ) : (
                   <ViewerToolbar

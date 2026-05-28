@@ -246,7 +246,7 @@ export function ViewerToolbar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="viewer-toolbar absolute left-1/2 z-10 flex h-10 -translate-x-1/2 items-center gap-1 rounded-none bg-popover/80 px-1.5 text-popover-foreground ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot=separator]:bg-foreground/8"
+      <div className="viewer-toolbar absolute left-1/2 z-10 flex h-10 -translate-x-1/2 items-center gap-1 rounded-none bg-popover/80 px-1 text-popover-foreground ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot=separator]:bg-foreground/8"
         style={{ bottom: controlsPosition === "top" ? "auto" : "12px", top: controlsPosition === "top" ? "12px" : "auto" }}
       >
         {/* ── Navigation ── */}
