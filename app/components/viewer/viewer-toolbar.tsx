@@ -149,18 +149,13 @@ function PageForm({
   onPageChange,
   onPageLabelChange,
 }: Readonly<PageFormProps>) {
-  // Display label if it differs from page number, otherwise just the number
-  const displayLabel =
-    currentPageLabel && currentPageLabel !== String(currentPage)
-      ? currentPageLabel
-      : String(currentPage)
-
-  const [inputValue, setInputValue] = React.useState(displayLabel)
+  // The input always tracks the physical page number
+  const [inputValue, setInputValue] = React.useState(String(currentPage))
   const inputWidth = React.useMemo(() => getInputWidth(pageCount), [pageCount])
 
   React.useEffect(() => {
-    setInputValue(displayLabel)
-  }, [displayLabel])
+    setInputValue(String(currentPage))
+  }, [currentPage])
 
   const commit = () => {
     const trimmed = inputValue.trim()
@@ -168,10 +163,11 @@ function PageForm({
     if (!Number.isNaN(asNumber) && asNumber >= 1 && asNumber <= pageCount) {
       onPageChange(asNumber)
     } else if (onPageLabelChange && trimmed) {
-      // Try resolving as label string
+      // Try resolving as a label string (e.g. "iv")
       onPageLabelChange(trimmed)
     } else {
-      setInputValue(displayLabel)
+      // Reset to current physical page number
+      setInputValue(String(currentPage))
     }
   }
 
