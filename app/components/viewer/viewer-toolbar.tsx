@@ -183,11 +183,11 @@ function PageForm({
     >
       {/* Label badge: shown when page has a custom label e.g. "iv" */}
       {currentPageLabel && currentPageLabel !== String(currentPage) && (
-        <span className="mt-px shrink-0 font-mono text-[11px] text-foreground select-none">
+        <span className="mb-px shrink-0 font-mono text-[11px] text-foreground select-none">
           {currentPageLabel}
         </span>
       )}
-      <span className="mt-px shrink-0 font-mono text-[11px] text-muted-foreground select-none">(</span>
+      <span className="mb-px shrink-0 font-mono text-[11px] text-muted-foreground select-none">(</span>
       <Input
         type="text"
         value={inputValue}
@@ -199,10 +199,10 @@ function PageForm({
           inputWidth
         )}
       />
-      <span className="mt-px shrink-0 font-mono text-[11px] text-muted-foreground select-none">
-        /{pageCount || "–"}
+      <span className="mb-px shrink-0 font-mono text-[11px] text-muted-foreground select-none">
+        / {pageCount || "–"}
       </span>
-      <span className="mt-px shrink-0 font-mono text-[11px] text-muted-foreground select-none">)</span>
+      <span className="mb-px shrink-0 font-mono text-[11px] text-muted-foreground select-none">)</span>
     </form>
   )
 }

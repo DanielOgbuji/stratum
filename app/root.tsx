@@ -7,6 +7,40 @@ import {
   isRouteErrorResponse,
 } from "react-router"
 
+if (typeof window !== "undefined") {
+  const IGNORED_MESSAGES = [
+    "Hey developer",
+    "Skipping URL correction",
+    "incorrect position in the NameTree",
+    "willReadFrequently",
+    "Download the React DevTools"
+  ];
+
+  const patchConsole = (method: "log" | "warn" | "error" | "info" | "debug") => {
+    const original = console[method];
+    console[method] = (...args: unknown[]) => {
+      const msg = args.map(arg => {
+        try {
+          return typeof arg === "string" ? arg : JSON.stringify(arg);
+        } catch {
+          return String(arg);
+        }
+      }).join(" ");
+
+      if (IGNORED_MESSAGES.some(pattern => msg.includes(pattern))) {
+        return;
+      }
+      original.apply(console, args);
+    };
+  };
+
+  patchConsole("log");
+  patchConsole("warn");
+  patchConsole("error");
+  patchConsole("info");
+  patchConsole("debug");
+}
+
 import type { Route } from "./+types/root"
 import "./app.css"
 
