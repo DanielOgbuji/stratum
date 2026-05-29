@@ -149,7 +149,6 @@
 .df-sidemenu-wrapper,
 .df-share-wrapper,
 .df-lightbox-wrapper,
-.df-comment-popup,
 .df-outline-container,
 .df-more-container,
 .df-search-container,
@@ -241,3 +240,76 @@
 .toc-depth-5 {
   padding-left: 92px;
 }
+
+/* PDF Annotation Note Popup */
+.df-comment-popup {
+  position: absolute;
+  z-index: 100;
+  display: none;
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  max-width: 300px;
+  min-width: 180px;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px -2px oklch(0 0 0 / 0.12), 0 1px 4px -1px oklch(0 0 0 / 0.08);
+  overflow: hidden;
+  pointer-events: none;
+}
+.df-comment-popup.df-active {
+  display: block;
+  animation: df-popup-fadein 0.12s ease-out both;
+}
+@keyframes df-popup-fadein {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.df-popup-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  background-color: oklch(0.88 0.09 80);
+  border-bottom: 1px solid oklch(0.78 0.1 80);
+}
+.df-popup-author {
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: oklch(0.22 0.05 60) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+.df-popup-date {
+  font-size: 0.6875rem;
+  color: oklch(0.38 0.04 70) !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.df-popup-body {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  color: var(--popover-foreground) !important;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Ensure annotations receive mouse events while container lets events pass through */
+.df-link-content {
+  pointer-events: none !important;
+}
+.df-link-content section,
+.df-link-content a {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+
