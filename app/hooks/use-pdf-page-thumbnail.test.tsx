@@ -99,6 +99,7 @@ function createPdfPage(renderTask = createResolvedRenderTask()): PDFPageProxy {
       rotation: 0,
     })),
     render: vi.fn(() => renderTask),
+    getTextContent: vi.fn(async () => ({ items: [] })),
   }
 }
 

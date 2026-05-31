@@ -6,7 +6,11 @@ interface LoadingIndicatorProps {
 
 function LoadingIndicator({ message }: LoadingIndicatorProps) {
   return (
-    <div className="flex flex-col items-center gap-4" role="status" aria-live="polite">
+    <div
+      className="flex flex-col items-center gap-4"
+      role="status"
+      aria-live="polite"
+    >
       <Spinner className="size-10 text-muted-foreground" />
       <span className="font-heading text-xl text-muted-foreground">
         {message}

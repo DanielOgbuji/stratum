@@ -22,11 +22,7 @@ describe("useStratumViewer", () => {
 
     const ref = { current: container }
     const { result, unmount } = renderHook(() =>
-      useStratumViewer(
-        ref,
-        "/documents/example.pdf",
-        DEFAULT_VIEWER_OPTIONS
-      )
+      useStratumViewer(ref, "/documents/example.pdf", DEFAULT_VIEWER_OPTIONS)
     )
 
     await waitFor(() => expect(result.current.isReady).toBe(true))

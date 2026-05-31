@@ -4,6 +4,7 @@ import {
   GearIcon,
   MoonIcon,
   SunIcon,
+  Sparkle,
 } from "@phosphor-icons/react"
 import { useTheme } from "next-themes"
 import { Button } from "~/components/ui/button"
@@ -19,6 +20,8 @@ interface ViewerHeaderProps {
   source: ViewerSource
   onCloseDocument: () => void
   onToggleSettings: () => void
+  onToggleAi?: () => void
+  isAiOpen?: boolean
 }
 
 function getSourceName(source: ViewerSource) {
@@ -33,6 +36,8 @@ export function ViewerHeader({
   source,
   onCloseDocument,
   onToggleSettings,
+  onToggleAi,
+  isAiOpen,
 }: Readonly<ViewerHeaderProps>) {
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = React.useState(false)
@@ -94,14 +99,25 @@ export function ViewerHeader({
         </Button>
 
         {hasDocument && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onToggleSettings}
-            aria-label="Settings"
-          >
-            <GearIcon />
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleAi}
+              className={cn(isAiOpen && "bg-accent text-sidebar-primary")}
+              aria-label="Toggle AI Assistant"
+            >
+              <Sparkle />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleSettings}
+              aria-label="Settings"
+            >
+              <GearIcon />
+            </Button>
+          </>
         )}
       </div>
     </header>

@@ -5,7 +5,9 @@ import type {
   PDFPageRenderTask,
 } from "./use-stratum-viewer"
 
-function cancelRenderTask(renderTaskRef: React.RefObject<PDFPageRenderTask | null>) {
+function cancelRenderTask(
+  renderTaskRef: React.RefObject<PDFPageRenderTask | null>
+) {
   if (renderTaskRef.current) {
     try {
       renderTaskRef.current.cancel()

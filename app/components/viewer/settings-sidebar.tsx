@@ -1,26 +1,26 @@
-import * as React from "react";
+import * as React from "react"
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetDescription,
-} from "~/components/ui/sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { ScrollArea } from "~/components/ui/scroll-area";
-import type { ViewerOptions } from "~/hooks/use-stratum-viewer";
-import { GearIcon, BookOpenIcon, BugIcon } from "@phosphor-icons/react";
-import { SettingsGeneral } from "./settings-general";
-import { SettingsFlipbook } from "./settings-flipbook";
-import { SettingsTesting } from "./settings-testing";
+} from "~/components/ui/sheet"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+import { ScrollArea } from "~/components/ui/scroll-area"
+import type { ViewerOptions } from "~/hooks/use-stratum-viewer"
+import { GearIcon, BookOpenIcon, BugIcon } from "@phosphor-icons/react"
+import { SettingsGeneral } from "./settings-general"
+import { SettingsFlipbook } from "./settings-flipbook"
+import { SettingsTesting } from "./settings-testing"
 
 interface SettingsSidebarProps {
-  options: ViewerOptions;
-  onChange: (options: Partial<ViewerOptions>) => void;
-  isRTL: boolean;
-  pageCount: number;
-  onForceRedraw: () => void;
-  onClose: () => void;
+  options: ViewerOptions
+  onChange: (options: Partial<ViewerOptions>) => void
+  isRTL: boolean
+  pageCount: number
+  onForceRedraw: () => void
+  onClose: () => void
 }
 
 export function SettingsSidebar({
@@ -31,10 +31,15 @@ export function SettingsSidebar({
   onForceRedraw,
   onClose,
 }: SettingsSidebarProps) {
-  const [activeTab, setActiveTab] = React.useState<string>("general");
+  const [activeTab, setActiveTab] = React.useState<string>("general")
 
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <SheetContent side="right" className="flex flex-col gap-0 p-0">
         <SheetHeader className="px-4 pt-4 pb-0">
           <SheetTitle>Settings</SheetTitle>
@@ -46,7 +51,7 @@ export function SettingsSidebar({
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}
-          className="flex flex-1 flex-col min-h-0 gap-0"
+          className="flex min-h-0 flex-1 flex-col gap-0"
         >
           <TabsList variant="line" className="mt-4 w-full shadow-lg">
             <TabsTrigger value="general">
@@ -63,7 +68,7 @@ export function SettingsSidebar({
             </TabsTrigger>
           </TabsList>
 
-          <ScrollArea className="flex-1 min-h-0">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="p-4">
               <TabsContent value="general" className="mt-0">
                 <SettingsGeneral options={options} onChange={onChange} />
@@ -84,5 +89,5 @@ export function SettingsSidebar({
         </Tabs>
       </SheetContent>
     </Sheet>
-  );
+  )
 }

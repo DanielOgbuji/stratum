@@ -289,6 +289,22 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
 
       <Separator />
 
+      {/* Annotations */}
+      <SettingsSection title="Annotations">
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor="enableAnnotation">
+            Show PDF annotations
+          </FieldLabel>
+          <Switch
+            id="enableAnnotation"
+            checked={options.enableAnnotation}
+            onCheckedChange={(val) => onChange({ enableAnnotation: val })}
+          />
+        </Field>
+      </SettingsSection>
+
+      <Separator />
+
       {/* Sound */}
       <SettingsSection title="Audio">
         <Field orientation="horizontal">

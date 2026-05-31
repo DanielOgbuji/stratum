@@ -1,7 +1,10 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { db } from "~/lib/db"
-import { useViewerSessionProgress, PROGRESS_SAVE_DEBOUNCE_MS } from "./use-viewer-session-progress"
+import {
+  useViewerSessionProgress,
+  PROGRESS_SAVE_DEBOUNCE_MS,
+} from "./use-viewer-session-progress"
 
 describe("useViewerSessionProgress", () => {
   beforeEach(async () => {
@@ -32,7 +35,9 @@ describe("useViewerSessionProgress", () => {
     expect(record).toBeUndefined()
 
     // Wait for the 500ms debounce to expire using real setTimeout
-    await new Promise((resolve) => setTimeout(resolve, PROGRESS_SAVE_DEBOUNCE_MS + 50))
+    await new Promise((resolve) =>
+      setTimeout(resolve, PROGRESS_SAVE_DEBOUNCE_MS + 50)
+    )
 
     record = await db.file.get("pdf-fingerprint-123")
     expect(record).toBeDefined()
@@ -40,7 +45,11 @@ describe("useViewerSessionProgress", () => {
   })
 
   it("loads saved progress correctly", async () => {
-    await db.file.put({ id: "fingerprint-abc", page: 12, updatedAt: Date.now() })
+    await db.file.put({
+      id: "fingerprint-abc",
+      page: 12,
+      updatedAt: Date.now(),
+    })
 
     const { result } = renderHook(() => useViewerSessionProgress())
     const progress = await result.current.loadProgress("fingerprint-abc")

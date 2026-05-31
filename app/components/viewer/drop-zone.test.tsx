@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import { FullScreenDropOverlay } from "./drop-zone"
+import { FullScreenDropOverlay } from "./fullscreen-drop-overlay"
 import { makeFileList } from "~/test/helpers"
 
 describe("FullScreenDropOverlay", () => {

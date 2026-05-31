@@ -12,9 +12,18 @@ export interface AppConfig {
   value: unknown;
 }
 
+export interface ChatMessage {
+  id?: number;
+  documentId: string;
+  role: "user" | "model";
+  content: string;
+  timestamp: number;
+}
+
 class StratumDatabase extends Dexie {
   file!: Table<FileHistory>
   config!: Table<AppConfig>
+  chatHistory!: Table<ChatMessage>
 
   constructor() {
     super("stratum")
@@ -25,6 +34,11 @@ class StratumDatabase extends Dexie {
     this.version(2).stores({
       file: "id, page",
       config: "key",
+    })
+    this.version(3).stores({
+      file: "id, page",
+      config: "key",
+      chatHistory: "++id, documentId",
     })
   }
 }

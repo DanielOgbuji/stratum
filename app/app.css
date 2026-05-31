@@ -312,4 +312,66 @@
   cursor: pointer !important;
 }
 
+/* Stratum Reader Scrollbar & Page Indicator Styling */
+.df-reader-scrollbar {
+  position: absolute !important;
+  top: 0 !important;
+  height: auto !important;
+  right: 0 !important;
+  width: auto !important;
+  background-color: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  border: 1px solid var(--border) !important;
+  border-right: none !important;
+  box-shadow: 0 4px 12px oklch(0 0 0 / 0.08) !important;
+  border-radius: var(--radius) !important;
+  padding: 6px 10px 6px 14px !important;
+  z-index: 40 !important; /* Ensure it stays behind settings sheet (z-50) */
+  cursor: ns-resize !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+
+.df-reader-scrollbar.df-active,
+.df-reader-scrollbar:hover {
+  background-color: var(--accent) !important;
+  color: var(--accent-foreground) !important;
+}
+
+.df-reader-scroll-page-number {
+  display: none;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate3d(-50%, -50%, 0) !important;
+  background-color: oklch(from var(--popover) l c h / 80%) !important;
+  backdrop-filter: blur(40px) saturate(150%) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  padding: 24px 32px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 2.25rem !important;
+  font-weight: 700 !important;
+  z-index: 40 !important; /* Keep behind dialogs/overlays (z-50) */
+  text-align: center !important;
+  color: var(--sidebar-primary) !important;
+  box-shadow: 0 12px 24px -4px oklch(0 0 0 / 0.15), 0 4px 12px -2px oklch(0 0 0 / 0.05) !important;
+}
+
+.df-reader-scroll-page-number.df-active {
+  display: block !important;
+}
+
+.df-reader-scroll-page-number div {
+  margin-top: 8px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid var(--border) !important;
+  font-size: 0.875rem !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  color: var(--muted-foreground) !important;
+}
+
 

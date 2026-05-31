@@ -22,38 +22,46 @@ export function useViewerSessionProgress() {
   /**
    * Load the saved page progress for a specific PDF fingerprint.
    */
-  const loadProgress = useCallback(async (fingerprint: string | undefined | null): Promise<number | null> => {
-    if (!fingerprint) return null
-    try {
-      const record = await db.file.get(fingerprint)
-      return record ? record.page : null
-    } catch (err) {
-      console.error("Failed to load page progress:", err)
-      return null
-    }
-  }, [])
+  const loadProgress = useCallback(
+    async (fingerprint: string | undefined | null): Promise<number | null> => {
+      if (!fingerprint) return null
+      try {
+        const record = await db.file.get(fingerprint)
+        return record ? record.page : null
+      } catch (err) {
+        console.error("Failed to load page progress:", err)
+        return null
+      }
+    },
+    []
+  )
 
   /**
    * Save the current page progress to IndexedDB.
    * Debounces the database put write by 500ms to avoid thrashing during rapid page turning.
    */
-  const saveProgress = useCallback((fingerprint: string | undefined | null, page: number) => {
-    if (!fingerprint) return
+  const saveProgress = useCallback(
+    (fingerprint: string | undefined | null, page: number) => {
+      if (!fingerprint) return
 
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current)
-    }
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
 
-    debounceTimerRef.current = setTimeout(() => {
-      db.file.put({
-        id: fingerprint,
-        page,
-        updatedAt: Date.now(),
-      }).catch((err: Error) => {
-        console.error("Failed to save page progress:", err)
-      })
-    }, PROGRESS_SAVE_DEBOUNCE_MS)
-  }, [])
+      debounceTimerRef.current = setTimeout(() => {
+        db.file
+          .put({
+            id: fingerprint,
+            page,
+            updatedAt: Date.now(),
+          })
+          .catch((err: Error) => {
+            console.error("Failed to save page progress:", err)
+          })
+      }, PROGRESS_SAVE_DEBOUNCE_MS)
+    },
+    []
+  )
 
   return { loadProgress, saveProgress }
 }

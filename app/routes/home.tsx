@@ -2,8 +2,10 @@ import * as React from "react"
 import { SettingsSidebar } from "~/components/viewer/settings-sidebar"
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar"
 import { RecordingModal } from "~/components/viewer/recording-modal"
-import { DropZone, FullScreenDropOverlay } from "~/components/viewer/drop-zone"
+import { DropZone } from "~/components/viewer/drop-zone"
+import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
+import { AIAssistantContainer } from "~/components/viewer/ai/ai-assistant-container"
 import { PageTurnControls } from "~/components/viewer/page-turn-controls"
 import { ViewerHeader } from "~/components/viewer/viewer-header"
 import {
@@ -29,6 +31,9 @@ export default function Home() {
     closeDocument,
   } = useViewerSession()
   const containerRef = React.useRef<HTMLDivElement | null>(null)
+
+  const [highlight, setHighlight] = React.useState<{ text: string; page: number } | null>(null)
+  const [isAiOpen, setIsAiOpen] = React.useState(false)
 
   const {
     isReady,
@@ -56,7 +61,7 @@ export default function Home() {
     lastPage,
     zoomIn,
     zoomOut,
-  } = useStratumViewer(containerRef, pdfSource, options)
+  } = useStratumViewer(containerRef, pdfSource, options, highlight)
 
   const lastPositionRef = React.useRef<"top" | "bottom">("bottom")
 
@@ -65,6 +70,14 @@ export default function Home() {
       lastPositionRef.current = options.controlsPosition
     }
   }, [options.controlsPosition])
+
+  // Recalculate book placement and dimensions when sidebar layout changes
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      forceRedraw()
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [isSettingsOpen, isAiOpen, forceRedraw])
 
   if (!isLoaded) {
     return <AppLoadingScreen />
@@ -91,6 +104,8 @@ export default function Home() {
             source={pdfSource}
             onCloseDocument={closeDocument}
             onToggleSettings={toggleSettings}
+            onToggleAi={() => setIsAiOpen(!isAiOpen)}
+            isAiOpen={isAiOpen}
           />
 
           <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-background">
@@ -164,6 +179,20 @@ export default function Home() {
             )}
           </div>
         </div>
+
+        {isAiOpen && (
+          <AIAssistantContainer
+            pdfDocument={pdfDocument}
+            currentPage={currentPage}
+            pageCount={pageCount}
+            outline={outline}
+            onPageSelect={gotoPage}
+            isToolbarHidden={isToolbarHidden}
+            onHighlightChange={setHighlight}
+            isOpen={isAiOpen}
+            onClose={() => setIsAiOpen(false)}
+          />
+        )}
 
         <FullScreenDropOverlay onFileSelect={openDocument} />
 

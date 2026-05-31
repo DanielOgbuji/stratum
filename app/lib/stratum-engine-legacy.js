@@ -13749,7 +13749,8 @@ var App = /*#__PURE__*/ function() {
                 app.currentPageNumber = pageNumber;
                 app.thumbRequestStatus = app_REQUEST_STATUS.ON;
                 if (app.viewer.gotoPageCallBack) app.viewer.gotoPageCallBack();
-                app.ui.update();
+                // Guard against undefined app.ui during early load/restoration
+                if (app.ui) app.ui.update();
                 if (this.autoPlay == true) {
                     this.setAutoPlay(this.autoPlay);
                 }

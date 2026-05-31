@@ -270,7 +270,9 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
                 <SelectItem value="auto">Auto</SelectItem>
                 <SelectItem value="single">Single</SelectItem>
                 <SelectItem value="dbl_int">Double internal</SelectItem>
-                <SelectItem value="dbl_cover_back">Double cover back</SelectItem>
+                <SelectItem value="dbl_cover_back">
+                  Double cover back
+                </SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>

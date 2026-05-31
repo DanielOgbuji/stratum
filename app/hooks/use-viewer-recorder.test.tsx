@@ -4,14 +4,17 @@ import { useViewerRecorder } from "./use-viewer-recorder"
 
 describe("useViewerRecorder", () => {
   beforeEach(() => {
-    vi.stubGlobal("MediaRecorder", vi.fn().mockImplementation(() => ({
-      start: vi.fn(),
-      stop: vi.fn(),
-      state: "inactive",
-      ondataavailable: null,
-      onstop: null,
-    })))
-    
+    vi.stubGlobal(
+      "MediaRecorder",
+      vi.fn().mockImplementation(() => ({
+        start: vi.fn(),
+        stop: vi.fn(),
+        state: "inactive",
+        ondataavailable: null,
+        onstop: null,
+      }))
+    )
+
     // Mock HTMLCanvasElement.prototype.captureStream
     HTMLCanvasElement.prototype.captureStream = vi.fn().mockReturnValue({
       getVideoTracks: () => [],
@@ -30,18 +33,18 @@ describe("useViewerRecorder", () => {
 
   it("resets recording state correctly", () => {
     const { result } = renderHook(() => useViewerRecorder("#000000"))
-    
+
     act(() => {
       result.current.resetRecording()
     })
-    
+
     expect(result.current.recordingStatus).toBe("idle")
   })
 
   it("aborts recording if pageCount is less than 3", () => {
     const { result } = renderHook(() => useViewerRecorder("#000000"))
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
-    
+
     const mockAppInstance = {
       pageCount: 2,
       viewer: {
@@ -67,7 +70,7 @@ describe("useViewerRecorder", () => {
   it("aborts recording if canvas element is missing", () => {
     const { result } = renderHook(() => useViewerRecorder("#000000"))
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
-    
+
     const mockAppInstance = {
       pageCount: 5,
       viewer: {

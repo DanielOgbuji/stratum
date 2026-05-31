@@ -18,7 +18,9 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
           (function() {
             var IGNORED_MESSAGES = [
               "Hey developer",
@@ -60,7 +62,9 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
               return originalGetContext.call(this, type, attribs);
             };
           })();
-        `}} />
+        `,
+          }}
+        />
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Stratum</title>
@@ -76,7 +80,6 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
     </html>
   )
 }
-
 
 import { ThemeProvider } from "next-themes"
 

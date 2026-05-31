@@ -1,0 +1,327 @@
+import { useState, useEffect, useRef, useCallback } from "react"
+
+export interface UseSpeechOptions {
+  onResult?: (transcript: string) => void
+  onEnd?: () => void
+  onError?: (error: string) => void
+  onSpeakEnd?: () => void
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const base64data = (reader.result as string).split(",")[1]
+      resolve(base64data)
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function transcribeAudioWithGemini(base64Data: string, mimeType: string): Promise<string> {
+  const keys = [
+    import.meta.env.VITE_GEMINI_API_KEY_1,
+    import.meta.env.VITE_GEMINI_API_KEY_2,
+    import.meta.env.VITE_GEMINI_API_KEY_3,
+    import.meta.env.VITE_GEMINI_API_KEY_4,
+    import.meta.env.VITE_GEMINI_API_KEY_5,
+    import.meta.env.VITE_GEMINI_API_KEY,
+  ].filter(Boolean) as string[]
+
+  if (keys.length === 0) {
+    throw new Error("No Gemini API keys found.")
+  }
+
+  const models = [
+    "models/gemini-3.1-flash-lite:generateContent",
+    "models/gemini-2.5-flash:generateContent",
+    "models/gemini-2.0-flash:generateContent",
+  ]
+
+  let lastError = new Error("All Gemini API keys and models exhausted.")
+  
+  for (const modelPath of models) {
+    for (const key of keys) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${key}`
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: base64Data,
+                    },
+                  },
+                  {
+                    text: "Transcribe this audio clip verbatim. Do not add any explanation, commentary, markdown, or introduction. Output ONLY the exact transcribed text.",
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.0,
+            },
+          }),
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text || ""
+          return text.trim()
+        }
+      } catch (err: any) {
+        lastError = err
+      }
+    }
+  }
+  throw lastError
+}
+
+export function useSpeech(options?: UseSpeechOptions) {
+  const [isSupported, setIsSupported] = useState(false)
+  const [isListening, setIsListening] = useState(false)
+  const [transcript, setTranscript] = useState("")
+  const [speechError, setSpeechError] = useState<string | null>(null)
+  
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const animationFrameIdRef = useRef<number | null>(null)
+  const optionsRef = useRef(options)
+
+  useEffect(() => {
+    optionsRef.current = options
+  }, [options])
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const supported = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function" && window.MediaRecorder)
+      setIsSupported(supported)
+    }
+    
+    return () => {
+      if (animationFrameIdRef.current) {
+        cancelAnimationFrame(animationFrameIdRef.current)
+      }
+      if (audioContextRef.current) {
+        audioContextRef.current.close().catch(() => {})
+      }
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel()
+      }
+    }
+  }, [])
+
+  const startListening = useCallback(async () => {
+    stopSpeaking()
+    setSpeechError(null)
+    setTranscript("")
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const msg = "Audio recording is not supported in this browser."
+      setSpeechError(msg)
+      if (optionsRef.current?.onError) {
+        optionsRef.current.onError(msg)
+      }
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mediaRecorder = new MediaRecorder(stream)
+      mediaRecorderRef.current = mediaRecorder
+      audioChunksRef.current = []
+
+      // Setup Web Audio API silence detection
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+      const audioContext = new AudioContextClass()
+      audioContextRef.current = audioContext
+      const source = audioContext.createMediaStreamSource(stream)
+      const analyser = audioContext.createAnalyser()
+      analyser.fftSize = 512
+      source.connect(analyser)
+
+      const bufferLength = analyser.frequencyBinCount
+      const dataArray = new Uint8Array(bufferLength)
+
+      let lastSoundTime = Date.now()
+      const silenceDelay = 1500 // 1.5s silence threshold to auto-stop (allows natural thinking pauses)
+      let volumeThreshold = 10 // baseline volume threshold, updated dynamically
+      
+      const startTime = Date.now()
+      const noiseCalibrationDuration = 300 // measure ambient noise floor in first 300ms
+      const noiseSamples: number[] = []
+
+      const checkSilence = () => {
+        if (!mediaRecorder || mediaRecorder.state !== "recording") return
+
+        analyser.getByteFrequencyData(dataArray)
+        let sum = 0
+        for (let i = 0; i < bufferLength; i++) {
+          sum += dataArray[i]
+        }
+        const average = sum / bufferLength
+
+        const now = Date.now()
+
+        // Calibrate ambient noise floor baseline
+        if (now - startTime < noiseCalibrationDuration) {
+          noiseSamples.push(average)
+          const sumSamples = noiseSamples.reduce((a, b) => a + b, 0)
+          const ambientNoise = sumSamples / noiseSamples.length
+          volumeThreshold = Math.max(12, ambientNoise + 8) // baseline + offset buffer
+        }
+
+        if (average > volumeThreshold) {
+          lastSoundTime = now
+        }
+
+        if (now - lastSoundTime > silenceDelay) {
+          console.log(`Silence detected. Auto-stopping voice recording (Dynamic Threshold: ${volumeThreshold.toFixed(1)}).`)
+          if (mediaRecorder.state === "recording") {
+            mediaRecorder.stop()
+          }
+          return
+        }
+
+        animationFrameIdRef.current = requestAnimationFrame(checkSilence)
+      }
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data)
+        }
+      }
+
+      mediaRecorder.onstart = () => {
+        setIsListening(true)
+        animationFrameIdRef.current = requestAnimationFrame(checkSilence)
+      }
+
+      mediaRecorder.onstop = async () => {
+        if (animationFrameIdRef.current) {
+          cancelAnimationFrame(animationFrameIdRef.current)
+          animationFrameIdRef.current = null
+        }
+        if (audioContextRef.current) {
+          audioContextRef.current.close().catch(() => {})
+          audioContextRef.current = null
+        }
+
+        stream.getTracks().forEach((track) => track.stop())
+
+        const mimeType = mediaRecorder.mimeType || "audio/webm"
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType })
+        audioChunksRef.current = []
+
+        try {
+          const base64Data = await blobToBase64(audioBlob)
+          const text = await transcribeAudioWithGemini(base64Data, mimeType)
+          setTranscript(text)
+          if (optionsRef.current?.onResult && text.trim()) {
+            optionsRef.current.onResult(text)
+          }
+        } catch (err: any) {
+          console.error("Gemini audio transcription failed:", err)
+          const errorMsg = err.message || "Failed to transcribe audio."
+          setSpeechError(errorMsg)
+          if (optionsRef.current?.onError) {
+            optionsRef.current.onError(errorMsg)
+          }
+        } finally {
+          setIsListening(false)
+          if (optionsRef.current?.onEnd) {
+            optionsRef.current.onEnd()
+          }
+        }
+      }
+
+      mediaRecorder.start()
+    } catch (err: any) {
+      console.error("Failed to start media recording:", err)
+      const errorMsg = "Microphone access blocked. Please enable microphone permission in browser settings."
+      setSpeechError(errorMsg)
+      if (optionsRef.current?.onError) {
+        optionsRef.current.onError(errorMsg)
+      }
+    }
+  }, [])
+
+  const stopListening = useCallback(() => {
+    if (animationFrameIdRef.current) {
+      cancelAnimationFrame(animationFrameIdRef.current)
+      animationFrameIdRef.current = null
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close().catch(() => {})
+      audioContextRef.current = null
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop()
+      } catch (e) {
+        // ignore
+      }
+    }
+  }, [])
+
+  const speak = useCallback((text: string) => {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      console.warn("Speech synthesis is not supported in this browser.")
+      return
+    }
+
+    window.speechSynthesis.cancel()
+
+    const cleanText = text
+      .replace(/[\*\#_`\[\]]/g, "")
+      .replace(/\{.*\}/g, "")
+      .trim()
+
+    if (!cleanText) return
+
+    const utterance = new SpeechSynthesisUtterance(cleanText)
+    
+    const voices = window.speechSynthesis.getVoices()
+    const preferredVoice =
+      voices.find((v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("natural")) ||
+      voices.find((v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("google")) ||
+      voices.find((v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("microsoft")) ||
+      voices.find((v) => v.lang.startsWith("en"))
+
+    if (preferredVoice) {
+      utterance.voice = preferredVoice
+    }
+
+    utterance.onend = () => {
+      if (optionsRef.current?.onSpeakEnd) {
+        optionsRef.current.onSpeakEnd()
+      }
+    }
+
+    window.speechSynthesis.speak(utterance)
+  }, [])
+
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel()
+    }
+  }, [])
+
+  return {
+    isSupported,
+    isListening,
+    transcript,
+    speechError,
+    startListening,
+    stopListening,
+    speak,
+    stopSpeaking,
+  }
+}

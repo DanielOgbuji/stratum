@@ -171,6 +171,7 @@ export interface ViewerOptions {
   paddingTop: number
   paddingBottom: number
   enableSound: boolean
+  enableAnnotation: boolean
 }
 
 export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
@@ -219,6 +220,7 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
   paddingTop: 0,
   paddingBottom: 0,
   enableSound: true,
+  enableAnnotation: true,
 }
 
 export interface PDFPageViewportOptions {
@@ -249,23 +251,23 @@ export interface PDFPageRenderTask {
 export interface PDFPageProxy {
   getViewport: (options: PDFPageViewportOptions) => PDFPageViewport
   render: (params: PDFPageRenderParameters) => PDFPageRenderTask
+  getTextContent: () => Promise<{ items: { str?: string }[] }>
 }
 
 export interface PDFDocumentProxy extends PDFDocumentOutlineSource {
   getOutline: () => Promise<PDFOutlineItem[] | null>
   getPage: (pageNumber: number) => Promise<PDFPageProxy>
   numPages: number
+  fingerprints?: string[]
+  fingerprint?: string
 }
 
 function isPDFDocumentProxy(obj: unknown): obj is PDFDocumentProxy {
   return (
-    isPdfDocumentOutlineSource(obj) &&
-    "getOutline" in obj &&
-    typeof (obj as Record<string, unknown>).getOutline === "function" &&
+    typeof obj === "object" &&
+    obj !== null &&
     "getPage" in obj &&
-    typeof (obj as Record<string, unknown>).getPage === "function" &&
-    "numPages" in obj &&
-    typeof (obj as Record<string, unknown>).numPages === "number"
+    typeof (obj as Record<string, unknown>).getPage === "function"
   )
 }
 
@@ -274,7 +276,8 @@ export type RecordingStatus = "idle" | "preparing" | "recording" | "finished"
 export function useStratumViewer(
   containerRef: React.RefObject<HTMLDivElement | null>,
   source: string | File | null,
-  options: ViewerOptions
+  options: ViewerOptions,
+  highlight: { text: string; page: number } | null = null
 ) {
   const [app, setApp] = useState<StratumAppInstance | null>(null)
   const [isReady, setIsReady] = useState(false)
@@ -288,6 +291,192 @@ export function useStratumViewer(
   const [zoomValue, setZoomValue] = useState(1)
   const [zoomBounds, setZoomBounds] = useState({ min: 1, max: 1 })
   const [fileData, setFileData] = useState<Uint8Array | null>(null)
+
+  const highlightRef = useRef<{ text: string; page: number } | null>(null)
+  useEffect(() => {
+    highlightRef.current = highlight
+  }, [highlight])
+
+  // Helper to convert PDF item coordinates to viewport space
+  const getViewportRect = useCallback((item: any, viewport: any) => {
+    const transform = item.transform
+    const x = transform[4]
+    const y = transform[5]
+    const h = item.height || Math.abs(transform[3]) || Math.abs(transform[0]) || 12
+    const w = typeof item.width === "number" && item.width > 0 ? item.width : (item.str ? item.str.length * h * 0.5 : 10)
+
+    const [left, bottom] = viewport.convertToViewportPoint(x, y)
+    const [right, top] = viewport.convertToViewportPoint(x + w, y + h)
+
+    return {
+      x: Math.min(left, right),
+      y: Math.min(top, bottom),
+      width: Math.abs(right - left),
+      height: Math.abs(bottom - top),
+    }
+  }, [])
+
+  // Wraps PDFDocumentProxy to intercept getPage and draw text highlights
+  // Wraps PDFDocumentProxy to intercept getPage and draw text highlights
+  const wrapPdfDocument = useCallback(
+    (originalDoc: PDFDocumentProxy): PDFDocumentProxy => {
+      const wrappedDoc = Object.create(originalDoc)
+      wrappedDoc.getPage = async (pageNumber: number) => {
+        const page = await originalDoc.getPage(pageNumber)
+        
+        // Intercept render directly on the original page object to avoid private field errors
+        if (page && typeof page.render === "function" && !(page as any).__isWrapped) {
+          ;(page as any).__isWrapped = true
+          const originalRender = page.render
+          page.render = function (this: any, renderParams: PDFPageRenderParameters) {
+            console.log("[DEBUG-highlight] wrappedPage.render called for page:", pageNumber)
+            const renderTask = originalRender.call(this, renderParams)
+            const highlightVal = highlightRef.current
+            if (highlightVal && highlightVal.text && highlightVal.text.trim() && pageNumber === highlightVal.page) {
+              const query = highlightVal.text
+              console.log("[DEBUG-highlight] active query to highlight on page:", pageNumber, query)
+              const originalPromise = renderTask.promise
+              const newPromise = originalPromise.then(async () => {
+                try {
+                  const textContent = await page.getTextContent()
+                  const viewport = renderParams.viewport
+                  const ctx = renderParams.canvasContext
+                  
+                  const cleanQuery = query.trim().toLowerCase()
+                  console.log("[DEBUG-highlight] searching page text items with advanced matching, count:", textContent.items.length)
+                  
+                  // Reconstruct text items with character mapping
+                  let fullText = ""
+                  const itemRanges: Array<{ start: number; end: number; item: any }> = []
+                  textContent.items.forEach((item: any) => {
+                    const str = item.str || ""
+                    const start = fullText.length
+                    fullText += str
+                    const end = fullText.length
+                    itemRanges.push({ start, end, item })
+                  })
+
+                  const matchedItems: any[] = []
+                  
+                  // 1. Normalize fullText and cleanQuery (keep only lowercase a-z and 0-9)
+                  const normalizedFull = fullText.toLowerCase().replace(/[^a-z0-9]/g, "")
+                  const normalizedQuery = cleanQuery.replace(/[^a-z0-9]/g, "")
+
+                  if (normalizedQuery.length >= 4) { // Only search if query has substantial content
+                    let normIdx = normalizedFull.indexOf(normalizedQuery)
+                    
+                    while (normIdx !== -1) {
+                      const normStart = normIdx
+                      const normEnd = normIdx + normalizedQuery.length
+                      
+                      // Map normalized indices back to original character indices in fullText
+                      let origIndex = 0
+                      let normIndex = 0
+                      
+                      while (origIndex < fullText.length && normIndex < normStart) {
+                        const char = fullText[origIndex].toLowerCase()
+                        if (/[a-z0-9]/.test(char)) {
+                          normIndex++
+                        }
+                        origIndex++
+                      }
+                      
+                      // Skip any leading non-alphanumeric chars
+                      while (origIndex < fullText.length && !/[a-z0-9]/.test(fullText[origIndex].toLowerCase())) {
+                        origIndex++
+                      }
+                      const origStart = origIndex
+
+                      const normEndTarget = normEnd
+                      while (origIndex < fullText.length && normIndex < normEndTarget) {
+                        const char = fullText[origIndex].toLowerCase()
+                        if (/[a-z0-9]/.test(char)) {
+                          normIndex++
+                        }
+                        origIndex++
+                      }
+                      const origEnd = origIndex
+
+                      // Find all text items that overlap with the original matched range
+                      itemRanges.forEach((range) => {
+                        if (range.end > origStart && range.start < origEnd) {
+                          if (!matchedItems.includes(range.item)) {
+                            matchedItems.push(range.item)
+                          }
+                        }
+                      })
+                      
+                      // Search for the next match of normalizedQuery
+                      normIdx = normalizedFull.indexOf(normalizedQuery, normIdx + 1)
+                    }
+                  }
+
+                  console.log("[DEBUG-highlight] matched items count:", matchedItems.length)
+
+                  if (matchedItems.length > 0) {
+                    ctx.save()
+                    matchedItems.forEach((item: any) => {
+                      const rect = getViewportRect(item, viewport)
+                      ctx.fillStyle = "rgba(234, 179, 8, 0.3)"
+                      ctx.fillRect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4)
+                      ctx.strokeStyle = "rgba(234, 179, 8, 0.8)"
+                      ctx.lineWidth = 1.5
+                      ctx.strokeRect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4)
+                    })
+                    ctx.restore()
+                  }
+                } catch (err) {
+                  console.error("Error drawing highlights:", err)
+                }
+              })
+
+              try {
+                Object.defineProperty(renderTask, "promise", {
+                  value: newPromise,
+                  writable: true,
+                  configurable: true,
+                })
+              } catch (defineErr) {
+                console.error("[DEBUG-highlight] Failed to redefine promise property on RenderTask:", defineErr)
+              }
+            }
+            return renderTask
+          }
+        }
+        return page
+      }
+      return wrappedDoc
+    },
+    [getViewportRect]
+  )
+
+  // Trigger redrawing when highlight changes
+  useEffect(() => {
+    const appInstance = appRef.current
+    if (appInstance?.viewer) {
+      // Clear PDF provider cache to ensure fresh render
+      const provider = appInstance.provider as any
+      if (provider && provider.textureCache) {
+        provider.textureCache = {}
+      }
+
+      // Invalidate stamps on current and adjacent pages to force texture update
+      const pageNumber = appInstance.currentPageNumber
+      if (pageNumber) {
+        const pagesToInvalidate = [pageNumber, pageNumber - 1, pageNumber + 1]
+        pagesToInvalidate.forEach((pNum) => {
+          const pageObj = appInstance.viewer.getPageByNumber(pNum) as any
+          if (pageObj) {
+            pageObj.textureStamp = null
+            pageObj.textureLoaded = false
+          }
+        })
+      }
+
+      appInstance.resize()
+      appInstance.viewer.refresh()
+    }
+  }, [highlight])
 
   // Asynchronously load File object into ArrayBuffer
   useEffect(() => {
@@ -454,6 +643,7 @@ export function useStratumViewer(
     activeStratum.defaults.paddingTop = options.paddingTop
     activeStratum.defaults.paddingBottom = options.paddingBottom
     activeStratum.defaults.enableSound = options.enableSound
+    activeStratum.defaults.enableAnnotation = options.enableAnnotation
     activeStratum.defaults.canvasWillReadFrequently = true
 
     // Create container element
@@ -501,8 +691,18 @@ export function useStratumViewer(
       calendarMode: options.calendarMode,
       allControls: "",
       controlsPosition: "hidden",
+      enableAnnotation: options.enableAnnotation,
       onDocumentLoad: (instance: StratumAppInstance) => {
-        handleDocumentLoad(instance || appInstance)
+        const active = instance || appInstance
+        const pdfDoc = active.provider?.pdfDocument
+        console.log("[DEBUG-highlight] onDocumentLoad - pdfDoc exists:", !!pdfDoc, "isPDFDocumentProxy:", pdfDoc ? isPDFDocumentProxy(pdfDoc) : false)
+        if (pdfDoc && isPDFDocumentProxy(pdfDoc)) {
+          const wrappedPdfDoc = wrapPdfDocument(pdfDoc)
+          active.provider.pdfDocument = wrappedPdfDoc
+          if (active) setPdfDocument(wrappedPdfDoc)
+          console.log("[DEBUG-highlight] onDocumentLoad - wrapped pdfDoc successfully")
+        }
+        handleDocumentLoad(active)
       },
       onReady: (instance: StratumAppInstance) => {
         const active = instance || appInstance
@@ -519,8 +719,12 @@ export function useStratumViewer(
 
         // Fetch PDF outline if available
         const pdfDoc = active.provider?.pdfDocument
+        console.log("[DEBUG-highlight] onReady - pdfDoc exists:", !!pdfDoc, "isPDFDocumentProxy:", pdfDoc ? isPDFDocumentProxy(pdfDoc) : false)
         if (pdfDoc && isPDFDocumentProxy(pdfDoc)) {
-          if (active) setPdfDocument(pdfDoc)
+          const wrappedPdfDoc = wrapPdfDocument(pdfDoc)
+          active.provider.pdfDocument = wrappedPdfDoc
+          if (active) setPdfDocument(wrappedPdfDoc)
+          console.log("[DEBUG-highlight] onReady - wrapped pdfDoc successfully")
           pdfDoc
             .getOutline()
             .then((rawOutline) => {
@@ -592,6 +796,14 @@ export function useStratumViewer(
     options.hasSpiral,
     options.calendarMode,
     options.restrictOrbitControl,
+    options.enableAnnotation,
+    options.pageMode,
+    options.bookletMode,
+    options.duration,
+    options.readDirection,
+    options.flexibility,
+    options.zoomRatio,
+    options.enableSound,
     handleDocumentLoad,
     handlePageChanged,
     cleanupSourceUrl,

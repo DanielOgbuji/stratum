@@ -1,4 +1,4 @@
-import * as React from "react";
+import * as React from "react"
 import {
   Dialog,
   DialogContent,
@@ -6,15 +6,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "~/components/ui/dialog";
-import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
-import { FileArrowDown, ArrowsClockwise } from "@phosphor-icons/react";
+} from "~/components/ui/dialog"
+import { Button } from "~/components/ui/button"
+import { Spinner } from "~/components/ui/spinner"
+import { FileArrowDown, ArrowsClockwise } from "@phosphor-icons/react"
 
 interface RecordingModalProps {
-  status: "idle" | "preparing" | "recording" | "finished";
-  videoUrl: string | null;
-  onClose: () => void;
+  status: "idle" | "preparing" | "recording" | "finished"
+  videoUrl: string | null
+  onClose: () => void
 }
 
 export function RecordingModal({
@@ -22,21 +22,21 @@ export function RecordingModal({
   videoUrl,
   onClose,
 }: RecordingModalProps) {
-  const isOpen = status !== "idle";
+  const isOpen = status !== "idle"
 
   const handleDownload = () => {
-    if (!videoUrl) return;
-    const a = document.createElement("a");
-    a.href = videoUrl;
-    a.download = `stratum-flipbook-${Date.now()}.mp4`;
-    a.click();
-  };
+    if (!videoUrl) return
+    const a = document.createElement("a")
+    a.href = videoUrl
+    a.download = `stratum-flipbook-${Date.now()}.mp4`
+    a.click()
+  }
 
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) onClose()
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -56,7 +56,7 @@ export function RecordingModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col items-center justify-center border border-dashed border-border bg-muted/30 min-h-48 p-6">
+        <div className="flex min-h-48 flex-col items-center justify-center border border-dashed border-border bg-muted/30 p-6">
           {status === "preparing" && (
             <div className="flex flex-col items-center gap-3">
               <Spinner className="size-6" />
@@ -68,11 +68,11 @@ export function RecordingModal({
 
           {status === "recording" && (
             <div className="flex flex-col items-center gap-3">
-              <div className="relative flex items-center justify-center size-8">
+              <div className="relative flex size-8 items-center justify-center">
                 <span className="absolute inline-flex size-full animate-ping bg-destructive/40" />
                 <span className="relative inline-flex size-3 bg-destructive" />
               </div>
-              <span className="text-xs text-destructive animate-pulse">
+              <span className="animate-pulse text-xs text-destructive">
                 Recording canvas…
               </span>
             </div>
@@ -80,7 +80,7 @@ export function RecordingModal({
 
           {status === "finished" && videoUrl && (
             <div className="w-full">
-              <div className="relative aspect-video w-full bg-muted overflow-hidden border border-border">
+              <div className="relative aspect-video w-full overflow-hidden border border-border bg-muted">
                 <video
                   src={videoUrl}
                   controls
@@ -113,5 +113,5 @@ export function RecordingModal({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

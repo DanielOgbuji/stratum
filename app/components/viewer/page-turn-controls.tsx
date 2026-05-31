@@ -31,7 +31,7 @@ function PageTurnButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "absolute top-1/2 z-10 -translate-y-1/2 cursor-pointer text-white/50 transition-colors duration-200 select-none hover:text-white focus-visible:outline-hidden bg-transparent border-0 p-0",
+        "absolute top-1/2 z-10 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-0 text-white/50 transition-colors duration-200 select-none hover:text-white focus-visible:outline-hidden",
         side === "left" ? "left-6" : "right-6",
         disabled && "pointer-events-none opacity-20"
       )}
