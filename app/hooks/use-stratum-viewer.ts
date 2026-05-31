@@ -971,6 +971,26 @@ export function useStratumViewer(
     options.enableSound,
   ])
 
+  // Automatically resize the 3D book canvas when the parent container size changes (e.g. during side panel transition)
+  useEffect(() => {
+    if (!containerRef.current || !isReady || !app?.viewer) return
+    if (typeof ResizeObserver === "undefined") return
+
+    const observer = new ResizeObserver(() => {
+      requestAnimationFrame(() => {
+        if (appRef.current?.viewer) {
+          appRef.current.resize()
+          appRef.current.viewer.refresh()
+        }
+      })
+    })
+
+    observer.observe(containerRef.current)
+    return () => {
+      observer.disconnect()
+    }
+  }, [isReady, app, containerRef])
+
   // Sync scene mockup parameters if mockup mode is active
   useEffect(() => {
     const appInstance = appRef.current

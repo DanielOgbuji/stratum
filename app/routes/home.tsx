@@ -180,7 +180,7 @@ export default function Home() {
           </div>
         </div>
 
-        {isAiOpen && (
+        {pdfDocument && (
           <AIAssistantContainer
             pdfDocument={pdfDocument}
             currentPage={currentPage}

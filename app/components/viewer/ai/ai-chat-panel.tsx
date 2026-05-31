@@ -19,6 +19,7 @@ import { Input } from "~/components/ui/input"
 import { useAudioAnalyser } from "~/hooks/ai/use-audio-analyser"
 import { type Step } from "~/hooks/ai/use-ai-chat-state"
 import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
+import { cn } from "~/lib/utils"
 
 interface FlatOutlineItem {
   title: string
@@ -250,14 +251,18 @@ export function AIChatPanel({
     }
   }, [messages, isLoading, isListening])
 
-  if (!isOpen) return null
-
   const isStepping = steps.length > 0
 
   return (
     <div
-      className="relative z-10 flex h-full w-85 shrink-0 flex-col border-l border-border bg-popover/95 shadow-lg transition-all duration-200"
+      className={cn(
+        "relative z-10 flex h-full shrink-0 flex-col bg-popover/95 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden",
+        isOpen
+          ? "w-85 opacity-100 border-l border-border shadow-lg"
+          : "w-0 opacity-0 border-l-transparent shadow-none pointer-events-none"
+      )}
     >
+      <div className="w-85 h-full flex flex-col shrink-0">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border bg-card h-12 pl-4 pr-2">
         <div className="flex items-center gap-2">
@@ -578,6 +583,7 @@ export function AIChatPanel({
           </form>
         </div>
       )}
+      </div>
     </div>
   )
 }
