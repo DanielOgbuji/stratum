@@ -106,34 +106,7 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
               onValueChange={(flexibility) => onChange({ flexibility })}
             />
 
-            {options.is3D !== "flat3D" && (
-              <>
-                <SettingsSliderField
-                  id="flipbook3DTiltAngleUp"
-                  label="Upward tilt angle"
-                  value={options.flipbook3DTiltAngleUp}
-                  unit="°"
-                  min={0}
-                  max={90}
-                  step={1}
-                  onValueChange={(flipbook3DTiltAngleUp) =>
-                    onChange({ flipbook3DTiltAngleUp })
-                  }
-                />
-                <SettingsSliderField
-                  id="flipbook3DTiltAngleLeft"
-                  label="Left tilt angle"
-                  value={options.flipbook3DTiltAngleLeft}
-                  unit="°"
-                  min={-90}
-                  max={90}
-                  step={1}
-                  onValueChange={(flipbook3DTiltAngleLeft) =>
-                    onChange({ flipbook3DTiltAngleLeft })
-                  }
-                />
-              </>
-            )}
+             {/* Tilt angles hidden */}
           </>
         )}
       </SettingsSection>
