@@ -71,11 +71,11 @@ export default function Home() {
     }
   }, [options.controlsPosition])
 
-  // Recalculate book placement and dimensions when sidebar layout changes
+  // Recalculate book placement and dimensions when sidebar layout changes (wait for the 500ms transition to finish)
   React.useEffect(() => {
     const timer = setTimeout(() => {
       forceRedraw()
-    }, 150)
+    }, 550)
     return () => clearTimeout(timer)
   }, [isSettingsOpen, isAiOpen, forceRedraw])
 
