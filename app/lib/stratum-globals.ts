@@ -37,39 +37,37 @@ if (typeof window !== "undefined") {
     DirectionalLight: DirectionalLightProxy,
   }
 
-  const threeProxy = new Proxy(THREE, {
+  const threeProxy = new Proxy(Object.create(null), {
     get(target, prop) {
       if (prop in threeExtraProps) {
         return threeExtraProps[prop]
       }
-      return (target as any)[prop]
+      return (THREE as any)[prop]
     },
     set(target, prop, value) {
       threeExtraProps[prop] = value
-      Reflect.set(target, prop, value)
       return true
     },
     has(target, prop) {
-      return prop in threeExtraProps || prop in target
+      return prop in threeExtraProps || prop in THREE
     },
   })
   ;(window as any).THREE = threeProxy
 
   const pdfjsExtraProps: Record<string | symbol, unknown> = {}
-  const pdfjsLibProxy = new Proxy(pdfjsLib, {
+  const pdfjsLibProxy = new Proxy(Object.create(null), {
     get(target, prop) {
       if (prop in pdfjsExtraProps) {
         return pdfjsExtraProps[prop]
       }
-      return (target as any)[prop]
+      return (pdfjsLib as any)[prop]
     },
     set(target, prop, value) {
       pdfjsExtraProps[prop] = value
-      Reflect.set(target, prop, value)
       return true
     },
     has(target, prop) {
-      return prop in pdfjsExtraProps || prop in target
+      return prop in pdfjsExtraProps || prop in pdfjsLib
     },
   })
   ;(window as any).pdfjsLib = pdfjsLibProxy
