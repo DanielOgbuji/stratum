@@ -29,8 +29,8 @@ import {
   EyeSlashIcon,
 } from "@phosphor-icons/react"
 import { useAutoPlay } from "~/hooks/use-autoplay"
-import { ToolbarButton } from "~/components/viewer/toolbar-button"
-import { PageForm } from "~/components/viewer/page-form"
+import { ToolbarButton } from "./toolbar-button"
+import { PageForm } from "./page-form"
 
 interface ViewerToolbarProps {
   currentPage: number
