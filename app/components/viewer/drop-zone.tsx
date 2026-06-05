@@ -1,4 +1,3 @@
-import * as React from "react"
 import { Button } from "~/components/ui/button"
 import { FileArrowDownIcon } from "@phosphor-icons/react"
 import {
@@ -9,53 +8,22 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card"
+import { usePdfDropZone } from "~/hooks/viewer/use-pdf-drop-zone"
 import { cn } from "~/lib/utils"
-import { getFirstPdfFile } from "~/lib/pdf-file"
-import { FullScreenDropOverlay } from "./fullscreen-drop-overlay"
 
 interface DropZoneProps {
   onFileSelect: (file: File) => void
 }
 
 export function DropZone({ onFileSelect }: DropZoneProps) {
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null)
-  const [isDragActive, setIsDragActive] = React.useState(false)
-
-  const handleDrag = React.useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setIsDragActive(true)
-    } else if (e.type === "dragleave") {
-      setIsDragActive(false)
-    }
-  }, [])
-
-  const handleDrop = React.useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      setIsDragActive(false)
-
-      const file = getFirstPdfFile(e.dataTransfer.files)
-
-      if (file) {
-        onFileSelect(file)
-      }
-    },
-    [onFileSelect]
-  )
-
-  const handleFileInput = React.useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = getFirstPdfFile(e.target.files)
-
-      if (file) {
-        onFileSelect(file)
-      }
-    },
-    [onFileSelect]
-  )
+  const {
+    fileInputRef,
+    isDragActive,
+    handleDrag,
+    handleDrop,
+    handleFileInput,
+    openFilePicker,
+  } = usePdfDropZone({ onFileSelect })
 
   return (
     <Card
@@ -98,10 +66,7 @@ export function DropZone({ onFileSelect }: DropZoneProps) {
       </CardContent>
 
       <CardFooter>
-        <Button
-          className="w-full"
-          onClick={() => fileInputRef.current?.click()}
-        >
+        <Button className="w-full" onClick={openFilePicker}>
           Select File
         </Button>
       </CardFooter>

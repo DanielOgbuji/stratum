@@ -1,7 +1,8 @@
-import * as React from "react"
+import { Fragment } from "react"
 import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react"
 import { cn } from "~/lib/utils"
 import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
+import { useOutlineItem } from "~/hooks/viewer/use-outline-item"
 
 export interface OutlineItemsProps {
   items: ResolvedOutlineItem[]
@@ -27,18 +28,23 @@ export function OutlineItem({
   currentPage,
   depth = 0,
 }: OutlineItemProps) {
-  const hasChildren = item.items.length > 0
-  const isExpanded = expandedItems.has(itemKey)
-  const pageNumber = item.pageNumber
-  const hasPage = typeof pageNumber === "number"
-
-  const handleToggle = (event: React.SyntheticEvent) => {
-    event.stopPropagation()
-    onToggleItem(itemKey)
-  }
+  const {
+    hasChildren,
+    isExpanded,
+    pageNumber,
+    hasPage,
+    handleToggle,
+    handleSelect,
+  } = useOutlineItem({
+    item,
+    itemKey,
+    expandedItems,
+    onToggleItem,
+    onPageSelect,
+  })
 
   return (
-    <React.Fragment>
+    <Fragment>
       <div
         className={cn(
           "flex w-full items-start rounded-none border border-transparent font-heading text-xs transition-colors duration-150 focus-within:border-border hover:bg-foreground/5",
@@ -63,16 +69,7 @@ export function OutlineItem({
 
         <button
           type="button"
-          onClick={() => {
-            if (hasPage) {
-              onPageSelect(pageNumber)
-              return
-            }
-
-            if (hasChildren) {
-              onToggleItem(itemKey)
-            }
-          }}
+          onClick={handleSelect}
           disabled={!hasPage && !hasChildren}
           className={cn(
             "flex min-w-0 flex-1 items-start justify-between py-1.5 pr-3 text-left outline-hidden",
@@ -105,7 +102,7 @@ export function OutlineItem({
           />
         </div>
       )}
-    </React.Fragment>
+    </Fragment>
   )
 }
 

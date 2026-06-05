@@ -1,5 +1,5 @@
-import * as React from "react"
 import { Input } from "~/components/ui/input"
+import { usePageForm } from "~/hooks/viewer/use-page-form"
 import { cn } from "~/lib/utils"
 
 export interface PageFormProps {
@@ -11,13 +11,6 @@ export interface PageFormProps {
   onPageLabelChange?: (label: string) => void
 }
 
-function getInputWidth(pageCount: number) {
-  const d = (pageCount || 0).toString().length
-  if (d >= 4) return "w-14"
-  if (d >= 3) return "w-11"
-  return "w-9"
-}
-
 export function PageForm({
   currentPage,
   currentPageLabel,
@@ -26,31 +19,17 @@ export function PageForm({
   onPageChange,
   onPageLabelChange,
 }: Readonly<PageFormProps>) {
-  const [inputValue, setInputValue] = React.useState(String(currentPage))
-  const inputWidth = React.useMemo(() => getInputWidth(pageCount), [pageCount])
-
-  React.useEffect(() => {
-    setInputValue(String(currentPage))
-  }, [currentPage])
-
-  const commit = () => {
-    const trimmed = inputValue.trim()
-    const asNumber = Number.parseInt(trimmed, 10)
-    if (!Number.isNaN(asNumber) && asNumber >= 1 && asNumber <= pageCount) {
-      onPageChange(asNumber)
-    } else if (onPageLabelChange && trimmed) {
-      onPageLabelChange(trimmed)
-    } else {
-      setInputValue(String(currentPage))
-    }
-  }
+  const { inputValue, inputWidth, handleInputChange, handleSubmit, commit } =
+    usePageForm({
+      currentPage,
+      pageCount,
+      onPageChange,
+      onPageLabelChange,
+    })
 
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        commit()
-      }}
+      onSubmit={handleSubmit}
       className="flex shrink-0 items-center gap-1 px-0.5"
     >
       {currentPageLabel && currentPageLabel !== String(currentPage) && (
@@ -63,8 +42,10 @@ export function PageForm({
       </span>
       <Input
         type="text"
+        id="current-page-input"
+        aria-label="Current page"
         value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
+        onChange={handleInputChange}
         onBlur={commit}
         disabled={!isReady || pageCount === 0}
         className={cn(

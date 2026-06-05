@@ -1,4 +1,3 @@
-import * as React from "react"
 import type { ViewerOptions } from "~/hooks/use-stratum-viewer"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Button } from "~/components/ui/button"
@@ -18,6 +17,7 @@ import {
   SettingsSection,
   SettingsSliderField,
 } from "~/components/viewer/settings-controls"
+import { useBackgroundImageSetting } from "~/hooks/viewer/use-background-image-setting"
 
 export interface SettingsTabProps {
   options: ViewerOptions
@@ -25,40 +25,12 @@ export interface SettingsTabProps {
 }
 
 export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null)
-  const blobUrlRef = React.useRef<string | null>(null)
-
-  // Revoke old blob URL when component unmounts or image changes
-  React.useEffect(() => {
-    return () => {
-      if (blobUrlRef.current) {
-        URL.revokeObjectURL(blobUrlRef.current)
-      }
-    }
-  }, [])
-
-  const handleBGImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    // Revoke previous blob URL before creating new one
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current)
-    }
-    const url = URL.createObjectURL(file)
-    blobUrlRef.current = url
-    onChange({ backgroundImage: url, backGroundSize: "cover" })
-    // Reset file input so same file can be re-selected
-    e.target.value = ""
-  }
-
-  const handleClearBGImage = () => {
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current)
-      blobUrlRef.current = null
-    }
-    onChange({ backgroundImage: "" })
-  }
+  const {
+    fileInputRef,
+    handleBackgroundImageChange,
+    clearBackgroundImage,
+    openBackgroundImagePicker,
+  } = useBackgroundImageSetting({ onChange })
 
   return (
     <div className="flex flex-col gap-6">
@@ -123,7 +95,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
             title="bgImage"
             type="file"
             ref={fileInputRef}
-            onChange={handleBGImageChange}
+            onChange={handleBackgroundImageChange}
             accept="image/*"
             className="hidden"
           />
@@ -131,7 +103,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
             <Button
               variant="outline"
               className="flex-1"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={openBackgroundImagePicker}
             >
               <FolderOpenIcon data-icon="inline-start" />
               {options.backgroundImage ? "Change image" : "Upload image"}
@@ -140,7 +112,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
               <Button
                 variant="outline"
                 size="icon"
-                onClick={handleClearBGImage}
+                onClick={clearBackgroundImage}
                 title="Remove background image"
               >
                 <XIcon />

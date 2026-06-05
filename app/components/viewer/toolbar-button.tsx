@@ -1,4 +1,4 @@
-import * as React from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { Button } from "~/components/ui/button"
 import {
   Tooltip,
@@ -7,13 +7,13 @@ import {
 } from "~/components/ui/tooltip"
 
 export interface ToolbarButtonProps {
-  tooltip: React.ReactNode
-  variant?: React.ComponentProps<typeof Button>["variant"]
-  size?: React.ComponentProps<typeof Button>["size"]
+  tooltip: ReactNode
+  variant?: ComponentProps<typeof Button>["variant"]
+  size?: ComponentProps<typeof Button>["size"]
   onClick?: () => void
   disabled?: boolean
   className?: string
-  children?: React.ReactNode
+  children?: ReactNode
 }
 
 export function ToolbarButton({

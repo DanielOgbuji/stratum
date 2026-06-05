@@ -1,4 +1,3 @@
-import * as React from "react"
 import {
   Dialog,
   DialogContent,
@@ -10,9 +9,11 @@ import {
 import { Button } from "~/components/ui/button"
 import { Spinner } from "~/components/ui/spinner"
 import { FileArrowDown, ArrowsClockwise } from "@phosphor-icons/react"
+import { useRecordingModal } from "~/hooks/viewer/use-recording-modal"
+import type { RecordingStatus } from "~/hooks/use-stratum-viewer"
 
 interface RecordingModalProps {
-  status: "idle" | "preparing" | "recording" | "finished"
+  status: RecordingStatus
   videoUrl: string | null
   onClose: () => void
 }
@@ -22,38 +23,15 @@ export function RecordingModal({
   videoUrl,
   onClose,
 }: RecordingModalProps) {
-  const isOpen = status !== "idle"
-
-  const handleDownload = () => {
-    if (!videoUrl) return
-    const a = document.createElement("a")
-    a.href = videoUrl
-    a.download = `stratum-flipbook-${Date.now()}.mp4`
-    a.click()
-  }
+  const { isOpen, handleOpenChange, handleDownload, title, description } =
+    useRecordingModal({ status, videoUrl, onClose })
 
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {status === "preparing" && "Preparing flipbook"}
-            {status === "recording" && "Recording active"}
-            {status === "finished" && "Video ready"}
-          </DialogTitle>
-          <DialogDescription>
-            {status === "preparing" &&
-              "Generating textures and caching page renders…"}
-            {status === "recording" &&
-              "Do not close the page. The flipbook is rendering animation frames…"}
-            {status === "finished" &&
-              "Your MP4 video has been compiled successfully."}
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <div className="flex min-h-48 flex-col items-center justify-center border border-dashed border-border bg-muted/30 p-6">
@@ -61,7 +39,7 @@ export function RecordingModal({
             <div className="flex flex-col items-center gap-3">
               <Spinner className="size-6" />
               <span className="text-xs text-muted-foreground">
-                Pre-rendering pages…
+                Pre-rendering pages...
               </span>
             </div>
           )}
@@ -73,7 +51,7 @@ export function RecordingModal({
                 <span className="relative inline-flex size-3 bg-destructive" />
               </div>
               <span className="animate-pulse text-xs text-destructive">
-                Recording canvas…
+                Recording canvas...
               </span>
             </div>
           )}

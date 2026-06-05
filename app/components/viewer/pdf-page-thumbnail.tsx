@@ -1,4 +1,3 @@
-import * as React from "react"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
 import { usePDFPageThumbnail } from "~/hooks/use-pdf-page-thumbnail"
 import { Spinner } from "~/components/ui/spinner"

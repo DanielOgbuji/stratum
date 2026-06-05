@@ -38,3 +38,9 @@ Single-context layout at repo root. See `docs/agents/domain.md`.
 
 ### 5. Dev Server Ports
 - Never open another dev server port if one is already running. If a port (e.g. 5173) is in use, find and kill the previous process rather than letting the server bind to an alternate port (e.g. 5174).
+
+## 6. Token Optimization Rules
+- **Short Tool Parameters**: Set `toolSummary` and `toolAction` fields to <= 4 words (e.g., "Edit file", "Check git status"). No full sentences.
+- **Compressed Code Diffs**: Never output full file contents. Use unified git diff format with max 3 lines of context.
+- **Log Filtering**: When running commands, filter logs using pipeline filters (e.g., `head`, `tail`, `Select-Object`, `Select-String`) to avoid dumping/showing log outputs. Don't output/show logs at all if not necessary.
+

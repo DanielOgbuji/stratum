@@ -18,6 +18,8 @@ export interface ChatMessage {
   role: "user" | "model";
   content: string;
   timestamp: number;
+  model?: string;
+  keyName?: string;
 }
 
 class StratumDatabase extends Dexie {

@@ -1,4 +1,3 @@
-import * as React from "react"
 import { SettingsSidebar } from "~/components/viewer/settings-sidebar"
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar"
 import { RecordingModal } from "~/components/viewer/recording-modal"
@@ -14,28 +13,29 @@ import {
 } from "~/components/viewer/viewer-loading-state"
 import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
-import { useStratumViewer } from "~/hooks/use-stratum-viewer"
-import { useViewerSession } from "~/hooks/use-viewer-session"
-import { EyeIcon } from "@phosphor-icons/react"
+import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
+import { EyeIcon, ArrowsOutSimpleIcon } from "@phosphor-icons/react"
+import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
 
 export default function Home() {
+  const aiLayout = useDraggableResizable()
   const {
     isLoaded,
     pdfSource,
     options,
     isSettingsOpen,
     updateOptions,
-    setSettingsOpen,
     toggleSettings,
     openDocument,
     closeDocument,
-  } = useViewerSession()
-  const containerRef = React.useRef<HTMLDivElement | null>(null)
-
-  const [highlight, setHighlight] = React.useState<{ text: string; page: number } | null>(null)
-  const [isAiOpen, setIsAiOpen] = React.useState(false)
-
-  const {
+    closeSettings,
+    containerRef,
+    isAiOpen,
+    toggleAi,
+    closeAi,
+    setHighlight,
+    isToolbarHidden,
+    showToolbar,
     isReady,
     currentPage,
     currentPageLabel,
@@ -61,51 +61,30 @@ export default function Home() {
     lastPage,
     zoomIn,
     zoomOut,
-  } = useStratumViewer(containerRef, pdfSource, options, highlight)
-
-  const lastPositionRef = React.useRef<"top" | "bottom">("bottom")
-
-  React.useEffect(() => {
-    if (options.controlsPosition === "top" || options.controlsPosition === "bottom") {
-      lastPositionRef.current = options.controlsPosition
-    }
-  }, [options.controlsPosition])
-
-  // Recalculate book placement and dimensions when sidebar layout changes (wait for the 500ms transition to finish)
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      forceRedraw()
-    }, 550)
-    return () => clearTimeout(timer)
-  }, [isSettingsOpen, isAiOpen, forceRedraw])
+  } = useHomeViewer()
 
   if (!isLoaded) {
     return <AppLoadingScreen />
   }
 
-  const isToolbarHidden = options.controlsPosition === "hidden"
-
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
-        {isSettingsOpen && (
-          <SettingsSidebar
-            options={options}
-            onChange={updateOptions}
-            isRTL={isRTL}
-            pageCount={pageCount}
-            onForceRedraw={forceRedraw}
-            onClose={() => setSettingsOpen(false)}
-          />
-        )}
+        <SettingsSidebar
+          open={isSettingsOpen}
+          options={options}
+          onChange={updateOptions}
+          isRTL={isRTL}
+          pageCount={pageCount}
+          onForceRedraw={forceRedraw}
+          onClose={closeSettings}
+        />
 
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <ViewerHeader
             source={pdfSource}
             onCloseDocument={closeDocument}
             onToggleSettings={toggleSettings}
-            onToggleAi={() => setIsAiOpen(!isAiOpen)}
-            isAiOpen={isAiOpen}
           />
 
           <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-background">
@@ -138,8 +117,8 @@ export default function Home() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="absolute bottom-3 right-4 z-20 h-10 w-10 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
-                    onClick={() => updateOptions({ controlsPosition: lastPositionRef.current })}
+                    className="absolute right-4 bottom-3 z-20 h-10 w-10 rounded-none bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
+                    onClick={showToolbar}
                     aria-label="Show toolbar"
                   >
                     <EyeIcon />
@@ -171,6 +150,8 @@ export default function Home() {
                     onPositionChange={(pos) =>
                       updateOptions({ controlsPosition: pos })
                     }
+                    isAiOpen={isAiOpen}
+                    onToggleAi={toggleAi}
                   />
                 )}
               </>
@@ -180,18 +161,54 @@ export default function Home() {
           </div>
         </div>
 
-        {pdfDocument && (
-          <AIAssistantContainer
-            pdfDocument={pdfDocument}
-            currentPage={currentPage}
-            pageCount={pageCount}
-            outline={outline}
-            onPageSelect={gotoPage}
-            isToolbarHidden={isToolbarHidden}
-            onHighlightChange={setHighlight}
-            isOpen={isAiOpen}
-            onClose={() => setIsAiOpen(false)}
-          />
+        {pdfDocument && isAiOpen && aiLayout.initialized && (
+          <div
+            style={{
+              position: "absolute",
+              left: aiLayout.position.x,
+              top: aiLayout.position.y,
+              width: aiLayout.size.width,
+              height: aiLayout.size.height,
+            }}
+            className="z-30 flex flex-col border border-border bg-popover/75 backdrop-blur-xs shadow-2xl pointer-events-auto select-none overflow-hidden"
+          >
+            {/* Edge Resizers */}
+            <button
+              type="button"
+              className="absolute right-0 top-0 bottom-0 w-1 cursor-col-resize z-40 hover:bg-foreground/10 transition-colors focus-visible:outline-none"
+              onMouseDown={aiLayout.handleResizeStart("r")}
+              onTouchStart={aiLayout.handleResizeStart("r")}
+              aria-label="Resize horizontally"
+            />
+            <button
+              type="button"
+              className="absolute left-0 right-0 bottom-0 h-1 cursor-row-resize z-40 hover:bg-foreground/10 transition-colors focus-visible:outline-none"
+              onMouseDown={aiLayout.handleResizeStart("b")}
+              onTouchStart={aiLayout.handleResizeStart("b")}
+              aria-label="Resize vertically"
+            />
+            <button
+              type="button"
+              className="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize z-45 flex items-end justify-end p-0.5 text-muted-foreground opacity-50 focus-visible:outline-none"
+              onMouseDown={aiLayout.handleResizeStart("se")}
+              onTouchStart={aiLayout.handleResizeStart("se")}
+              aria-label="Resize diagonally"
+            >
+              <ArrowsOutSimpleIcon className="h-3 w-3 rotate-90 sr-only" />
+            </button>
+            <AIAssistantContainer
+              pdfDocument={pdfDocument}
+              currentPage={currentPage}
+              pageCount={pageCount}
+              outline={outline}
+              onPageSelect={gotoPage}
+              onHighlightChange={setHighlight}
+              isOpen={isAiOpen}
+              onClose={closeAi}
+              onDragStart={aiLayout.handleDragStart}
+              onTouchStart={aiLayout.handleDragStart}
+            />
+          </div>
         )}
 
         <FullScreenDropOverlay onFileSelect={openDocument} />

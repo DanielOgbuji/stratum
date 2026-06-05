@@ -15,6 +15,11 @@ export interface ResolvedOutlineItem {
   items: ResolvedOutlineItem[]
 }
 
+export interface FlatResolvedOutlineItem {
+  title: string
+  pageNumber: number
+}
+
 export function isPdfDocumentOutlineSource(
   obj: unknown
 ): obj is PDFDocumentOutlineSource {
@@ -80,6 +85,29 @@ export async function resolvePdfOutline(
   }
 
   return resolved
+}
+
+export function flattenResolvedOutline(
+  items: ResolvedOutlineItem[] | null
+): FlatResolvedOutlineItem[] {
+  if (!items) return []
+
+  const result: FlatResolvedOutlineItem[] = []
+
+  function traverse(outlineItems: ResolvedOutlineItem[]) {
+    for (const item of outlineItems) {
+      if (typeof item.pageNumber === "number") {
+        result.push({ title: item.title, pageNumber: item.pageNumber })
+      }
+
+      if (item.items.length > 0) {
+        traverse(item.items)
+      }
+    }
+  }
+
+  traverse(items)
+  return result
 }
 
 async function resolveDestinationPageNumber(

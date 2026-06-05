@@ -1,12 +1,9 @@
-import * as React from "react"
 import {
   CaretLeftIcon,
   GearIcon,
   MoonIcon,
   SunIcon,
-  Sparkle,
 } from "@phosphor-icons/react"
-import { useTheme } from "next-themes"
 import { Button } from "~/components/ui/button"
 import {
   Tooltip,
@@ -15,47 +12,21 @@ import {
 } from "~/components/ui/tooltip"
 import { cn } from "~/lib/utils"
 import type { ViewerSource } from "~/hooks/use-viewer-session"
+import { useViewerHeader } from "~/hooks/viewer/use-viewer-header"
 
 interface ViewerHeaderProps {
   source: ViewerSource
   onCloseDocument: () => void
   onToggleSettings: () => void
-  onToggleAi?: () => void
-  isAiOpen?: boolean
-}
-
-function getSourceName(source: ViewerSource) {
-  if (!source) {
-    return ""
-  }
-
-  return typeof source === "string" ? source : source.name
 }
 
 export function ViewerHeader({
   source,
   onCloseDocument,
   onToggleSettings,
-  onToggleAi,
-  isAiOpen,
 }: Readonly<ViewerHeaderProps>) {
-  const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = React.useState(false)
-  const sourceName = getSourceName(source)
-  const hasDocument = Boolean(source)
-
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  const toggleTheme = React.useCallback(() => {
-    setTheme(theme === "dark" ? "light" : "dark")
-  }, [theme, setTheme])
-
-  let themeIcon: React.ReactNode = null
-  if (mounted) {
-    themeIcon = theme === "dark" ? <SunIcon /> : <MoonIcon />
-  }
+  const { sourceName, hasDocument, isThemeMounted, isDarkTheme, toggleTheme } =
+    useViewerHeader({ source })
 
   return (
     <header
@@ -95,29 +66,18 @@ export function ViewerHeader({
           onClick={toggleTheme}
           aria-label="Toggle theme"
         >
-          {themeIcon}
+          {isThemeMounted && (isDarkTheme ? <SunIcon /> : <MoonIcon />)}
         </Button>
 
         {hasDocument && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onToggleAi}
-              className={cn(isAiOpen && "bg-accent text-sidebar-primary")}
-              aria-label="Toggle AI Assistant"
-            >
-              <Sparkle />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onToggleSettings}
-              aria-label="Settings"
-            >
-              <GearIcon />
-            </Button>
-          </>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onToggleSettings}
+            aria-label="Settings"
+          >
+            <GearIcon />
+          </Button>
         )}
       </div>
     </header>

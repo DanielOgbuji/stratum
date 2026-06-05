@@ -1,0 +1,74 @@
+import * as React from "react"
+import { useStratumViewer } from "~/hooks/use-stratum-viewer"
+import { useViewerSession } from "~/hooks/use-viewer-session"
+
+type HighlightRequest = { text: string; page: number } | null
+
+export function useHomeViewer() {
+  const session = useViewerSession()
+  const containerRef = React.useRef<HTMLDivElement | null>(null)
+  const [highlight, setHighlight] = React.useState<HighlightRequest>(null)
+  const [isAiOpen, setIsAiOpen] = React.useState(false)
+  const lastToolbarPositionRef = React.useRef<"top" | "bottom">("bottom")
+
+  const viewer = useStratumViewer(
+    containerRef,
+    session.pdfSource,
+    session.options,
+    highlight
+  )
+
+  React.useEffect(() => {
+    if (
+      session.options.controlsPosition === "top" ||
+      session.options.controlsPosition === "bottom"
+    ) {
+      lastToolbarPositionRef.current = session.options.controlsPosition
+    }
+  }, [session.options.controlsPosition])
+
+  React.useEffect(() => {
+    const element = containerRef.current
+    if (!element || !viewer.isReady) return
+
+    const resizeObserver = new ResizeObserver(() => {
+      viewer.forceRedraw()
+    })
+
+    resizeObserver.observe(element)
+    return () => {
+      resizeObserver.disconnect()
+    }
+  }, [viewer.isReady, viewer.forceRedraw])
+
+  const closeSettings = React.useCallback(() => {
+    session.setSettingsOpen(false)
+  }, [session])
+
+  const toggleAi = React.useCallback(() => {
+    setIsAiOpen((open) => !open)
+  }, [])
+
+  const closeAi = React.useCallback(() => {
+    setIsAiOpen(false)
+  }, [])
+
+  const showToolbar = React.useCallback(() => {
+    session.updateOptions({
+      controlsPosition: lastToolbarPositionRef.current,
+    })
+  }, [session])
+
+  return {
+    ...session,
+    ...viewer,
+    containerRef,
+    isAiOpen,
+    toggleAi,
+    closeAi,
+    setHighlight,
+    isToolbarHidden: session.options.controlsPosition === "hidden",
+    showToolbar,
+    closeSettings,
+  }
+}

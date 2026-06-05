@@ -1,5 +1,5 @@
-import * as React from "react"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
+import { useDocumentPages } from "~/hooks/viewer/use-document-pages"
 import { PDFPageThumbnail } from "~/components/viewer/pdf-page-thumbnail"
 
 interface DocumentThumbnailGridProps {
@@ -15,10 +15,7 @@ export function DocumentThumbnailGrid({
   pdfDocument,
   onPageSelect,
 }: DocumentThumbnailGridProps) {
-  const pages = React.useMemo(
-    () => Array.from({ length: pageCount }, (_, i) => i + 1),
-    [pageCount]
-  )
+  const pages = useDocumentPages(pageCount)
 
   return (
     <div className="grid grid-cols-2 gap-3 p-3">

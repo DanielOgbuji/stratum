@@ -18,12 +18,20 @@ export function useAiHistoryDb() {
 
   // Save a new message log to IndexedDB
   const saveMessage = useCallback(
-    async (documentId: string, role: "user" | "model", content: string): Promise<ChatMessage> => {
+    async (
+      documentId: string,
+      role: "user" | "model",
+      content: string,
+      model?: string,
+      keyName?: string
+    ): Promise<ChatMessage> => {
       const message: ChatMessage = {
         documentId,
         role,
         content,
         timestamp: Date.now(),
+        model,
+        keyName,
       }
 
       try {

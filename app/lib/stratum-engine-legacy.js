@@ -11961,7 +11961,7 @@ var UI = /*#__PURE__*/ function() {
             value: function keyUp(event) {
                 var ui = this, app = this.app;
                 //bail out if the keys are getting entered in some input box.
-                if (event.target.nodeName === "INPUT") return;
+                if (event.target.nodeName === "INPUT" || event.target.nodeName === "TEXTAREA" || event.target.isContentEditable) return;
                 var navKeysValid = false;
                 if (app.options.arrowKeysAction === defaults_DEARVIEWER.ARROW_KEYS_ACTIONS.NAV) {
                     if (app.isFullscreen === true || app.options.isLightBox === true) {
@@ -13145,7 +13145,7 @@ var App = /*#__PURE__*/ function() {
         {
             key: "resetResizeRequest",
             value: function resetResizeRequest() {
-                this.resizeRequestStatus = app_REQUEST_STATUS.COUNT;
+                this.resizeRequestStatus = app_REQUEST_STATUS.ON;
                 this.resizeRequestCount = 0;
                 this.container.addClass("df-pendingresize");
                 this.pendingResize = true;
@@ -13503,7 +13503,7 @@ var App = /*#__PURE__*/ function() {
         {
             key: "refreshRequestStart",
             value: function refreshRequestStart() {
-                this.refreshRequestStatus = app_REQUEST_STATUS.COUNT;
+                this.refreshRequestStatus = app_REQUEST_STATUS.ON;
                 this.refreshRequestCount = 0;
             }
         },

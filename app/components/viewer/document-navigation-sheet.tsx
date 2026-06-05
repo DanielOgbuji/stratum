@@ -1,4 +1,3 @@
-import * as React from "react"
 import { ListIcon, XIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import { ScrollArea } from "~/components/ui/scroll-area"
@@ -16,10 +15,9 @@ import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
 } from "~/hooks/use-stratum-viewer"
+import { useDocumentNavigation } from "~/hooks/viewer/use-document-navigation"
 import { DocumentOutline } from "~/components/viewer/document-outline"
 import { DocumentThumbnailGrid } from "~/components/viewer/document-thumbnail-grid"
-
-type NavigationTab = "contents" | "thumbnails"
 
 interface DocumentNavigationSheetProps {
   isReady: boolean
@@ -53,34 +51,9 @@ export function DocumentNavigationSheet({
   pdfDocument,
   onPageSelect,
 }: DocumentNavigationSheetProps) {
-  const [isOpen, setIsOpen] = React.useState(false)
-  const [activeTab, setActiveTab] = React.useState<NavigationTab>("thumbnails")
-  const [hasUserSelectedTab, setHasUserSelectedTab] = React.useState(false)
   const hasOutline = Boolean(outline?.length)
-  const hasUserSelectedTabRef = React.useRef(hasUserSelectedTab)
-
-  React.useEffect(() => {
-    hasUserSelectedTabRef.current = hasUserSelectedTab
-  }, [hasUserSelectedTab])
-
-  React.useEffect(() => {
-    if (!hasUserSelectedTabRef.current) {
-      setActiveTab(hasOutline ? "contents" : "thumbnails")
-    }
-  }, [hasOutline])
-
-  const handleTabChange = (value: string) => {
-    setActiveTab(value as NavigationTab)
-    setHasUserSelectedTab(true)
-  }
-
-  const handlePageSelect = React.useCallback(
-    (page: number) => {
-      onPageSelect(page)
-      setIsOpen(false)
-    },
-    [onPageSelect]
-  )
+  const { isOpen, setIsOpen, activeTab, handleTabChange, handlePageSelect } =
+    useDocumentNavigation({ hasOutline, onPageSelect })
 
   if (!isReady || pageCount <= 0) {
     return null

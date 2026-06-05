@@ -1,4 +1,4 @@
-import * as React from "react"
+import type { ReactNode } from "react"
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react"
 import { cn } from "~/lib/utils"
 
@@ -16,7 +16,7 @@ interface PageTurnButtonProps {
   disabled: boolean
   label: string
   onClick: () => void
-  children: React.ReactNode
+  children: ReactNode
 }
 
 function PageTurnButton({
