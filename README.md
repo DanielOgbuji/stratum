@@ -1,21 +1,47 @@
-# React Router + shadcn/ui
+# Stratum
 
-This is a template for a new React Router project with React, TypeScript, and shadcn/ui.
+High-fidelity, interactive 3D document viewer featuring WebGL page-turning rendering, customization settings, and media capture.
 
-## Adding components
+## Key Features
 
-To add components to your app, run the following command:
+- **3D Flipbook Viewer**: Interactive three-dimensional simulation of documents using Three.js / WebGL.
+- **AI Assistant**: Toolbar-integrated contextual assistant powered by Gemini for document interrogation.
+- **Customization Settings**: Controls for Cover Color, Sheets Color, Spine Binding, and Mockup Mode camera adjustments.
+- **Capture**: Automated canvas recording to produce WebM/MP4 video files from WebGL animations.
+- **Document Navigation**: Interactive sidebar displaying parsed outline structure and dynamic thumbnail previews.
 
-```bash
-npx shadcn@latest add button
-```
+## Tech Stack
 
-This will place the ui components in the `components` directory.
+- **Framework**: React Router v7, React, TypeScript
+- **3D Rendering**: Three.js (WebGL)
+- **Styling**: Tailwind CSS v4, shadcn/ui components
+- **Database**: Dexie.js (IndexedDB) for local viewer progress storage
+- **AI Integrations**: Gemini API Client
 
-## Using components
+## Getting Started
 
-To use the components in your app, import them as follows:
+### Prerequisites
 
-```tsx
-import { Button } from "@/components/ui/button";
-```
+Node.js (v18+) is required.
+
+### Installation
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+2. Run development server:
+   ```bash
+   npm run dev
+   ```
+
+3. Build production bundle:
+   ```bash
+   npm run build
+   ```
+
+4. Run tests:
+   ```bash
+   npm run test
+   ```
