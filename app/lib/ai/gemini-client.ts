@@ -41,16 +41,17 @@ export let activeModel = GEMINI_MODELS[0]
 export function getActiveAiInfo() {
   const keys = getGeminiApiKeys()
   if (keys.length === 0) return { model: "None", keyName: "None" }
-  
+
   const apiKey = keys[currentKeyIndex]
   let keyName = `Key ${currentKeyIndex + 1}`
-  
+
   if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_1) keyName = "Key 1"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_2) keyName = "Key 2"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_3) keyName = "Key 3"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_4) keyName = "Key 4"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_5) keyName = "Key 5"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY) keyName = "Default Key"
+  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY)
+    keyName = "Default Key"
 
   return {
     model: activeModel.replace("models/", "").replace(":generateContent", ""),
@@ -58,10 +59,10 @@ export function getActiveAiInfo() {
   }
 }
 
-
-
 export function setActiveModel(model: string) {
-  const fullModelPath = model.includes("models/") ? model : `models/${model}:generateContent`
+  const fullModelPath = model.includes("models/")
+    ? model
+    : `models/${model}:generateContent`
   if (GEMINI_MODELS.includes(fullModelPath)) {
     activeModel = fullModelPath
   }
@@ -148,4 +149,58 @@ function isQuotaOrKeyError(response: Response, errorText: string) {
 
 function rotateGeminiKey(keyCount: number) {
   currentKeyIndex = (currentKeyIndex + 1) % keyCount
+}
+
+export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
+  const keys = assertGeminiApiKeys()
+  let keyAttempts = 0
+
+  while (keyAttempts < keys.length) {
+    const apiKey = keys[currentKeyIndex]
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "models/text-embedding-004",
+          content: {
+            parts: [{ text }],
+          },
+        }),
+      })
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          embedding: { values: number[] }
+        }
+        return data.embedding.values
+      }
+
+      const errorText = await response.clone().text()
+      if (isQuotaOrKeyError(response, errorText)) {
+        console.warn(
+          `Gemini Embedding key index ${currentKeyIndex} failed. Rotating to next key.`
+        )
+        rotateGeminiKey(keys.length)
+        keyAttempts++
+        continue
+      }
+      throw new Error(
+        `Embedding API error: ${response.statusText}. Details: ${errorText}`
+      )
+    } catch (error) {
+      console.error(
+        `Network or fetch error with embedding API key index ${currentKeyIndex}:`,
+        error
+      )
+      rotateGeminiKey(keys.length)
+      keyAttempts++
+    }
+  }
+
+  throw new Error("All Gemini API keys exhausted or failed for embeddings.")
 }

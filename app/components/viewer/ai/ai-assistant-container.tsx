@@ -75,6 +75,10 @@ export function AIAssistantContainer({
       onExitStepper={chat.exitStepper}
       onDragStart={onDragStart}
       onTouchStart={onTouchStart}
+      pdfDocument={pdfDocument}
+      activeVisualPages={chat.activeVisualPages}
+      toggleVisualPage={chat.toggleVisualPage}
+      referencedPages={chat.referencedPages}
     />
   )
 }

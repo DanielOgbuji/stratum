@@ -3,13 +3,17 @@ import { useAiChatScroll } from "~/hooks/ai/use-ai-chat-scroll"
 import { useAiMessageComposer } from "~/hooks/ai/use-ai-message-composer"
 import { useAiPageSuggestions } from "~/hooks/ai/use-ai-page-suggestions"
 import { type Step } from "~/hooks/ai/use-ai-chat-state"
-import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
+import type {
+  ResolvedOutlineItem,
+  PDFDocumentProxy,
+} from "~/hooks/use-stratum-viewer"
 import { AIChatComposer } from "~/components/viewer/ai/ai-chat-composer"
 import { AIChatHeader } from "~/components/viewer/ai/ai-chat-header"
 import { AIChatListeningPanel } from "~/components/viewer/ai/ai-chat-listening-panel"
 import { AIChatMessages } from "~/components/viewer/ai/ai-chat-messages"
 import { AIChatQuickActions } from "~/components/viewer/ai/ai-chat-quick-actions"
 import { AIChatStepper } from "~/components/viewer/ai/ai-chat-stepper"
+import { AIVisualTray } from "~/components/viewer/ai/ai-visual-tray"
 import type {
   AIChatMessage,
   AIQuickAction,
@@ -47,6 +51,10 @@ interface AIChatPanelProps {
   onExitStepper: () => void
   onDragStart?: (e: React.MouseEvent | React.TouchEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
+  pdfDocument: PDFDocumentProxy | null
+  activeVisualPages: number[]
+  toggleVisualPage: (pageNum: number) => void
+  referencedPages: number[]
 }
 
 export function AIChatPanel({
@@ -81,6 +89,10 @@ export function AIChatPanel({
   onExitStepper,
   onDragStart,
   onTouchStart,
+  pdfDocument,
+  activeVisualPages,
+  toggleVisualPage,
+  referencedPages,
 }: Readonly<AIChatPanelProps>) {
   const scrollRef = useAiChatScroll({ messages, isLoading, isListening })
   const waveContainerRef = useAudioAnalyser(isOpen && isListening)
@@ -180,11 +192,20 @@ export function AIChatPanel({
         )}
 
         {!isStepping && (
-          <AIChatQuickActions
-            isLoading={isLoading}
-            hasOutline={hasOutline}
-            onQuickAction={onQuickAction}
-          />
+          <>
+            <AIVisualTray
+              pdfDocument={pdfDocument}
+              activeVisualPages={activeVisualPages}
+              toggleVisualPage={toggleVisualPage}
+              currentPage={currentPage}
+              referencedPages={referencedPages}
+            />
+            <AIChatQuickActions
+              isLoading={isLoading}
+              hasOutline={hasOutline}
+              onQuickAction={onQuickAction}
+            />
+          </>
         )}
 
         {footerContent}

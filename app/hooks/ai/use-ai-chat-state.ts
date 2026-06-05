@@ -6,7 +6,13 @@ import type {
 import { useSpeech } from "~/hooks/use-speech"
 import { usePdfText } from "~/hooks/use-pdf-text"
 import { useAiHistoryDb } from "~/hooks/ai/use-ai-history-db"
-import { assertGeminiApiKeys, fetchGeminiContent, getActiveAiInfo } from "~/lib/ai/gemini-client"
+import { usePdfEmbeddings } from "~/hooks/ai/use-pdf-embeddings"
+import { renderPageToPng } from "~/hooks/use-pdf-page-thumbnail"
+import {
+  assertGeminiApiKeys,
+  fetchGeminiContent,
+  getActiveAiInfo,
+} from "~/lib/ai/gemini-client"
 import {
   buildAnswerSystemInstruction,
   buildPlannerPrompt,
@@ -51,6 +57,22 @@ export function useAiChatState({
   const [inputText, setInputText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [speechEnabled, setSpeechEnabled] = useState(true)
+
+  const [activeVisualPages, setActiveVisualPages] = useState<number[]>([])
+  const [referencedPages, setReferencedPages] = useState<number[]>([])
+
+  const { isIndexing: isEmbeddingIndexing, searchVectors } = usePdfEmbeddings(
+    pdfDocument,
+    documentFingerprint
+  )
+
+  const toggleVisualPage = useCallback((pageNum: number) => {
+    setActiveVisualPages((prev) =>
+      prev.includes(pageNum)
+        ? prev.filter((p) => p !== pageNum)
+        : [...prev, pageNum]
+    )
+  }, [])
 
   // Stepper & Autoplay states
   const [pinnedPages, setPinnedPages] = useState<number[]>([])
@@ -279,12 +301,21 @@ export function useAiChatState({
           pagesToFetch = await searchPages(text)
         }
 
-        // Merge automatic retrieval results with explicitly pinned page lists
+        // Merge automatic retrieval results with explicitly pinned page lists and semantic search
+        const semanticPages = await searchVectors(text)
+        semanticPages.forEach((p) => {
+          if (!pagesToFetch.includes(p)) {
+            pagesToFetch.push(p)
+          }
+        })
+
         mergedPinnedPages.forEach((p) => {
           if (!pagesToFetch.includes(p)) {
             pagesToFetch.push(p)
           }
         })
+
+        setReferencedPages(pagesToFetch)
 
         // 3. Gather context texts for retrieved pages
         const uniquePages = normalizePagesToFetch(pagesToFetch, pageCount)
@@ -308,11 +339,47 @@ export function useAiChatState({
           contextText += extraContexts.join("\n\n")
         }
 
-        // Reset manual pinned pages list after sending query
+        // Render screenshots of the current page and explicitly enabled pages
+        const pagesToCapture = Array.from(
+          new Set([currentPage, ...activeVisualPages])
+        )
+        const visualParts = await Promise.all(
+          pagesToCapture.map(async (pageNum) => {
+            try {
+              const dataUrl = await renderPageToPng(pdfDocument!, pageNum)
+              const base64Data = dataUrl.split(",")[1]
+              return {
+                inlineData: {
+                  mimeType: "image/png",
+                  data: base64Data,
+                },
+              }
+            } catch (error) {
+              console.error(
+                `Failed to capture visual for page ${pageNum}:`,
+                error
+              )
+              return null
+            }
+          })
+        ).then((parts) =>
+          parts.filter(
+            (p): p is { inlineData: { mimeType: string; data: string } } =>
+              p !== null
+          )
+        )
+
+        // Reset manual pinned pages and active visual pages lists after sending query
         setPinnedPages([])
+        setActiveVisualPages([])
 
         // 4. Main LLM Generation Call
         const contents = createGeminiContents(messages, text)
+        const lastContent = contents[contents.length - 1]
+        if (lastContent && lastContent.role === "user") {
+          lastContent.parts.push(...visualParts)
+        }
+
         const systemInstruction = buildAnswerSystemInstruction({
           currentPage,
           pageCount,
@@ -346,9 +413,81 @@ export function useAiChatState({
         }
         const textResponse =
           data.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-        const responseJson = JSON.parse(textResponse) as {
+        let responseJson = JSON.parse(textResponse) as {
           text: string
           steps?: Step[]
+          requestImage?: { page: number; reason: string }
+        }
+
+        // Auto-request images and retry
+        if (responseJson.requestImage && responseJson.requestImage.page) {
+          const requestedPage = responseJson.requestImage.page
+          if (
+            !pagesToCapture.includes(requestedPage) &&
+            requestedPage >= 1 &&
+            requestedPage <= pageCount
+          ) {
+            // Log status message to the UI chat
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: "model",
+                content: `*(Quester requested page ${requestedPage} image for visual inspection: "${responseJson.requestImage?.reason}". Rendering page...)*`,
+                timestamp: new Date(),
+              },
+            ])
+
+            try {
+              // Capture requested page screenshot
+              const requestedDataUrl = await renderPageToPng(
+                pdfDocument!,
+                requestedPage
+              )
+              const requestedBase64 = requestedDataUrl.split(",")[1]
+              const newVisualPart = {
+                inlineData: {
+                  mimeType: "image/png",
+                  data: requestedBase64,
+                },
+              }
+
+              // Append new visual context to retry contents
+              const retryVisualParts = [...visualParts, newVisualPart]
+              const retryContents = createGeminiContents(messages, text)
+              const lastRetryContent = retryContents[retryContents.length - 1]
+              if (lastRetryContent && lastRetryContent.role === "user") {
+                lastRetryContent.parts.push(...retryVisualParts)
+              }
+
+              const retryResponse = await fetchGeminiContent({
+                method: "POST",
+                body: {
+                  contents: retryContents,
+                  systemInstruction: {
+                    parts: [{ text: systemInstruction }],
+                  },
+                  generationConfig: {
+                    responseMimeType: "application/json",
+                    temperature: 0.4,
+                  },
+                },
+              })
+
+              if (retryResponse.ok) {
+                const retryData = (await retryResponse.json()) as {
+                  candidates?: { content?: { parts?: { text?: string }[] } }[]
+                }
+                const retryTextResponse =
+                  retryData.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
+                responseJson = JSON.parse(retryTextResponse) as {
+                  text: string
+                  steps?: Step[]
+                }
+              }
+            } catch (err) {
+              console.error("Visual auto-retry failed:", err)
+            }
+          }
         }
 
         // 5. Save model reply to DB and state
@@ -622,5 +761,10 @@ export function useAiChatState({
     prevStep,
     toggleAutoplay,
     exitStepper,
+    // Visual Context & Embedding indexer
+    activeVisualPages,
+    toggleVisualPage,
+    referencedPages,
+    isEmbeddingIndexing,
   }
 }
