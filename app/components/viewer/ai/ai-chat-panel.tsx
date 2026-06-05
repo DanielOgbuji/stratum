@@ -13,7 +13,6 @@ import { AIChatListeningPanel } from "~/components/viewer/ai/ai-chat-listening-p
 import { AIChatMessages } from "~/components/viewer/ai/ai-chat-messages"
 import { AIChatQuickActions } from "~/components/viewer/ai/ai-chat-quick-actions"
 import { AIChatStepper } from "~/components/viewer/ai/ai-chat-stepper"
-import { AIVisualTray } from "~/components/viewer/ai/ai-visual-tray"
 import type {
   AIChatMessage,
   AIQuickAction,
@@ -161,6 +160,10 @@ export function AIChatPanel({
         onToggleListening={onToggleListening}
         onTogglePinPage={onTogglePinPage}
         onSelectSuggestion={selectSuggestion}
+        pdfDocument={pdfDocument}
+        activeVisualPages={activeVisualPages}
+        toggleVisualPage={toggleVisualPage}
+        referencedPages={referencedPages}
       />
     )
   }
@@ -192,20 +195,11 @@ export function AIChatPanel({
         )}
 
         {!isStepping && (
-          <>
-            <AIVisualTray
-              pdfDocument={pdfDocument}
-              activeVisualPages={activeVisualPages}
-              toggleVisualPage={toggleVisualPage}
-              currentPage={currentPage}
-              referencedPages={referencedPages}
-            />
-            <AIChatQuickActions
-              isLoading={isLoading}
-              hasOutline={hasOutline}
-              onQuickAction={onQuickAction}
-            />
-          </>
+          <AIChatQuickActions
+            isLoading={isLoading}
+            hasOutline={hasOutline}
+            onQuickAction={onQuickAction}
+          />
         )}
 
         {footerContent}

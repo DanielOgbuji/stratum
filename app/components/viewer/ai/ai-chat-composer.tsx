@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
 } from "react"
 import {
   MicrophoneIcon,
@@ -25,6 +26,9 @@ import {
   GEMINI_MODELS,
   setActiveModel,
 } from "~/lib/ai/gemini-client"
+import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
+import { usePDFPageThumbnail } from "~/hooks/use-pdf-page-thumbnail"
+import { cn } from "~/lib/utils"
 
 interface AIChatComposerProps {
   inputText: string
@@ -43,6 +47,62 @@ interface AIChatComposerProps {
   onToggleListening: () => void
   onTogglePinPage: (page: number) => void
   onSelectSuggestion: (page: number) => void
+  pdfDocument: PDFDocumentProxy | null
+  activeVisualPages: number[]
+  toggleVisualPage: (pageNum: number) => void
+  referencedPages: number[]
+}
+
+interface VisualComposerItemProps {
+  pdfDocument: PDFDocumentProxy | null
+  pageNumber: number
+  isAutoSent: boolean
+  isSelected: boolean
+  onClick: () => void
+}
+
+function VisualComposerItem({
+  pdfDocument,
+  pageNumber,
+  isAutoSent,
+  isSelected,
+  onClick,
+}: VisualComposerItemProps) {
+  const { canvasRef, loading, error } = usePDFPageThumbnail(
+    pdfDocument,
+    pageNumber
+  )
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "group relative flex h-6 cursor-pointer items-center gap-1 border px-1 text-left transition-all duration-150 focus-visible:outline-hidden",
+        isSelected || isAutoSent
+          ? "border-primary/20 bg-primary/10 text-sidebar-primary"
+          : "border-border bg-background hover:bg-muted"
+      )}
+      title={isAutoSent ? `Page ${pageNumber} (Auto-attached)` : `Toggle image for Page ${pageNumber}`}
+    >
+      <div className="relative flex aspect-3/4 h-4.5 items-center justify-center overflow-hidden border border-border bg-card">
+        <canvas
+          ref={canvasRef}
+          className={cn(
+            "h-full w-full object-contain transition-opacity duration-300",
+            loading || error ? "opacity-0" : "opacity-100"
+          )}
+        />
+        {loading && <div className="absolute inset-0 bg-card" />}
+      </div>
+      <span className="font-mono text-[8.5px] font-semibold leading-none">
+        IMG {pageNumber} {isAutoSent && "(Auto)"}
+      </span>
+      {isSelected && !isAutoSent && (
+        <span className="text-[8.5px] text-muted-foreground ml-0.5">x</span>
+      )}
+    </button>
+  )
 }
 
 export function AIChatComposer({
@@ -62,9 +122,20 @@ export function AIChatComposer({
   onToggleListening,
   onTogglePinPage,
   onSelectSuggestion,
+  pdfDocument,
+  activeVisualPages,
+  toggleVisualPage,
+  referencedPages,
 }: Readonly<AIChatComposerProps>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [activeModelName, setActiveModelName] = useState(() => getActiveAiInfo().model)
+
+  const allAvailablePages = useMemo(() => {
+    const pages = new Set<number>()
+    pages.add(currentPage)
+    referencedPages.forEach((p) => pages.add(p))
+    return Array.from(pages).sort((a, b) => a - b)
+  }, [currentPage, referencedPages])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -116,7 +187,7 @@ export function AIChatComposer({
 
   return (
     <div className="relative flex flex-col border-t border-border bg-card">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/40 bg-muted/40 px-3 py-1.5 text-[10px] text-muted-foreground select-none">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/40 bg-muted/40 px-3 py-1 text-[10px] text-muted-foreground select-none min-h-9">
         {pinnedPages.length === 0 && !pinnedPages.includes(currentPage) && (
           <span className="text-[9px] text-muted-foreground">
             Type @ to pin pages:
@@ -145,6 +216,30 @@ export function AIChatComposer({
             <span className="text-[10px] leading-none mb-px">x</span>
           </button>
         ))}
+
+        {allAvailablePages.length > 0 && (
+          <>
+            <div className="h-4 w-px bg-border/60 mx-0.5" />
+            {allAvailablePages.map((pageNum) => {
+              const isAutoSent = pageNum === currentPage
+              const isSelected = activeVisualPages.includes(pageNum)
+              return (
+                <VisualComposerItem
+                  key={pageNum}
+                  pdfDocument={pdfDocument}
+                  pageNumber={pageNum}
+                  isAutoSent={isAutoSent}
+                  isSelected={isSelected}
+                  onClick={() => {
+                    if (!isAutoSent) {
+                      toggleVisualPage(pageNum)
+                    }
+                  }}
+                />
+              )
+            })}
+          </>
+        )}
       </div>
 
       {showSuggestions && suggestions.length > 0 && (
