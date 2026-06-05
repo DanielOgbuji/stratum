@@ -50,7 +50,14 @@ export function buildPlannerPrompt({
     `User Query: "${text}"\n` +
     `Current Page: ${currentPage}\n` +
     `Table of Contents:\n${JSON.stringify(outlineForPrompt(outline))}\n\n` +
-    'Analyze the User Query to identify all sub-questions or topics. For each topic, find the most relevant section page numbers in the Table of Contents. You must fetch pages covering all parts of the query (e.g. definitions and sub-topics like conduction/convection/radiation). Output a JSON object with schema: { "pagesToFetch": number[] }. Choose at most 10 pages.'
+    "Analyze the User Query to identify all sub-questions, core topics, and implicit information needs. " +
+    "To provide a comprehensive, fully detailed, and highly satisfying answer, you must perform semantic page routing. " +
+    "Select page numbers in the Table of Contents covering:\n" +
+    "1. Foundational/Introductory Context: Pages that define basic terms, introduce modules, or explain parent concepts (even if the query does not ask for them directly).\n" +
+    "2. Direct Answers: Pages that contain the core facts, definitions, or instructions to answer the query.\n" +
+    '3. Explanatory Tangents & Comparisons: Pages showing examples, troubleshooting, contrasting theories, or related details (enabling a thorough "roundabout trip" to make points sink in).\n\n' +
+    "Do not rely solely on literal keyword matches. Map the query semantically to the Table of Contents. " +
+    'Output a JSON object with schema: { "pagesToFetch": number[] }. Select at most 10 pages.'
   )
 }
 
@@ -71,7 +78,7 @@ export function buildAnswerSystemInstruction({
     "Rules:\n" +
     "1. You must respond in a valid JSON object matching this schema:\n" +
     "   {\n" +
-    '     "text": "Overall summary response to display in chat logs and read first.",\n' +
+    '     "text": "Detailed, comprehensive overall response explaining the context, semantic depth, and summary of findings to display in chat logs and read first.",\n' +
     '     "steps": [\n' +
     "       {\n" +
     '         "page": number,\n' +
@@ -84,7 +91,7 @@ export function buildAnswerSystemInstruction({
     "3. EXACT HIGHLIGHT VERBATIMS: The 'highlight' snippet MUST be a verbatim, word-for-word copy of text that actually exists on that page in the provided 'Provided Text Content for Reference'. Do not paraphrase, summarize, or edit punctuation. If the highlight does not match the page text verbatim, the highlight will fail to render. You must always select a valid highlight; setting highlight to null is not allowed.\n" +
     "4. CONTEXTUAL & LOGICAL HIGHLIGHTS: Choose highlights that are highly relevant to the specific point being made in each step. The sequence of highlights across steps must form a cohesive, logical flow that builds and consolidates your overall answer. Select a verbatim phrase or sentence (typically 5 to 15 words) containing the key explanation context. Avoid generic single words that match irrelevant paragraphs. You must always highlight something for every step.\n" +
     "5. MULTI-PAGE RETRIEVAL & ANSWERING: You have access to the text content of the requested pages (under 'Provided Text Content for Reference'). If the user's question cannot be answered by the provided context, state that you cannot answer without the user pinning or referencing the correct pages. You MUST answer using the information from these pages and generate steps that navigate the user to those pages. Never state that you cannot answer without the user turning the page. Your primary role is to find the answer in the provided context and guide the user there automatically.\n" +
-    "6. If no multi-part steps are needed, provide a single step for the current page."
+    "6. DETAILED & MULTI-STEP RESPONSE MANDATE: You must answer to the absolute fullest capacity of the provided text, prioritizing exhaustive depth over brevity. Interpret the user's query semantically to address their underlying intent. Break the answer down into as many logical, sequential steps as possible, creating a guided page-by-page learning journey. Even if the answer is on a single page, divide the explanation into multiple steps covering: (a) foundational context/background, (b) the core answer or mechanism, and (c) implications, examples, or related details. You are encouraged to take roundabout trips—routing the user to background concepts or comparative sections first—to make sure the explanation sinks in completely. Avoid returning a single step unless it is structurally impossible to divide the concept."
   )
 }
 

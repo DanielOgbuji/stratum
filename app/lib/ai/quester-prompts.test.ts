@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest"
+import {
+  outlineForPrompt,
+  parsePinnedPageMentions,
+  normalizePagesToFetch,
+  buildPlannerPrompt,
+  buildAnswerSystemInstruction,
+  createGeminiContents,
+} from "./quester-prompts"
+
+describe("quester-prompts", () => {
+  describe("outlineForPrompt", () => {
+    it("transforms and flattens outline correctly", () => {
+      const outline = [
+        {
+          title: "Introduction",
+          pageNumber: 1,
+          items: [
+            {
+              title: "Getting Started",
+              pageNumber: 2,
+              items: [],
+            },
+          ],
+        },
+        {
+          title: "Conclusion",
+          pageNumber: 5,
+          items: [],
+        },
+      ]
+      const result = outlineForPrompt(outline)
+      expect(result).toEqual([
+        { title: "Introduction", page: 1 },
+        { title: "Getting Started", page: 2 },
+        { title: "Conclusion", page: 5 },
+      ])
+    })
+
+    it("returns empty array for null/empty outline", () => {
+      expect(outlineForPrompt(null)).toEqual([])
+      expect(outlineForPrompt([])).toEqual([])
+    })
+  })
+
+  describe("parsePinnedPageMentions", () => {
+    it("parses valid mentions", () => {
+      expect(parsePinnedPageMentions("Check @5 and @12", 20)).toEqual([5, 12])
+    })
+
+    it("filters out out-of-bounds page numbers", () => {
+      expect(
+        parsePinnedPageMentions("Check @0 and @25 on page @10", 20)
+      ).toEqual([10])
+    })
+
+    it("returns empty array when no mentions are found", () => {
+      expect(parsePinnedPageMentions("Check page 5 and 12", 20)).toEqual([])
+    })
+  })
+
+  describe("normalizePagesToFetch", () => {
+    it("deduplicates, filters, and slices to maximum 10 pages", () => {
+      const pages = [1, 2, 2, 5, 25, 0, 10, 11, 12, 13, 14, 15, 16, 17]
+      const result = normalizePagesToFetch(pages, 20)
+      expect(result).toEqual([1, 2, 5, 10, 11, 12, 13, 14, 15, 16])
+      expect(result.length).toBeLessThanOrEqual(10)
+    })
+  })
+
+  describe("buildPlannerPrompt", () => {
+    it("contains semantic page routing and contextual requirements", () => {
+      const prompt = buildPlannerPrompt({
+        text: "How does conduction work?",
+        currentPage: 3,
+        outline: [{ title: "Thermodynamics", pageNumber: 4, items: [] }],
+      })
+      expect(prompt).toContain("semantic page routing")
+      expect(prompt).toContain("Foundational/Introductory Context")
+      expect(prompt).toContain("Explanatory Tangents & Comparisons")
+      expect(prompt).toContain(
+        'Output a JSON object with schema: { "pagesToFetch": number[] }'
+      )
+    })
+  })
+
+  describe("buildAnswerSystemInstruction", () => {
+    it("contains the detailed multi-step mandate and semantic interpretation instructions", () => {
+      const instruction = buildAnswerSystemInstruction({
+        currentPage: 2,
+        pageCount: 10,
+        outline: [],
+        contextText: "Some context",
+      })
+      expect(instruction).toContain("DETAILED & MULTI-STEP RESPONSE MANDATE")
+      expect(instruction).toContain("semantic depth")
+      expect(instruction).toContain("roundabout trips")
+    })
+  })
+
+  describe("createGeminiContents", () => {
+    it("formats chat history and user message correctly", () => {
+      const messages = [
+        { role: "user" as const, content: "hi", timestamp: new Date() },
+        { role: "model" as const, content: "hello", timestamp: new Date() },
+      ]
+      const result = createGeminiContents(messages, "next message")
+      expect(result).toEqual([
+        { role: "user", parts: [{ text: "hi" }] },
+        { role: "model", parts: [{ text: "hello" }] },
+        { role: "user", parts: [{ text: "next message" }] },
+      ])
+    })
+  })
+})
