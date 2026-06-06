@@ -93,6 +93,7 @@ export function useAiChatState({
 
   const lastNavigatedStepIndexRef = useRef<number | null>(null)
   const lastSpokenStepIndexRef = useRef<number | null>(null)
+  const hasInitializedRef = useRef<string | null>(null)
   const pageTurnTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const stepsRef = useRef<Step[]>([])
@@ -272,6 +273,7 @@ export function useAiChatState({
     if (!documentFingerprint) {
       setSessions([])
       setCurrentSessionId(null)
+      hasInitializedRef.current = null
       setMessages([
         {
           role: "model",
@@ -282,6 +284,11 @@ export function useAiChatState({
       ])
       return
     }
+
+    if (hasInitializedRef.current === documentFingerprint) {
+      return
+    }
+    hasInitializedRef.current = documentFingerprint
 
     const initSessions = async () => {
       try {
@@ -301,10 +308,30 @@ export function useAiChatState({
         console.error("Migration failed:", err)
       }
 
-      const existingSessions = await loadSessions(documentFingerprint)
+      let existingSessions = await loadSessions(documentFingerprint)
+
+      // Clean up empty duplicate "Chat Session 1" sessions that may exist in DB
+      const defaultTitle = "Chat Session 1"
+      const defaultSessions = existingSessions.filter((s) => s.title === defaultTitle)
+      if (defaultSessions.length > 1) {
+        let hasKeptDefault = false
+        for (const sess of existingSessions) {
+          if (sess.title === defaultTitle) {
+            const msgCount = await db.chatHistory.where("sessionId").equals(sess.id).count()
+            const isOfficial = sess.id === documentFingerprint
+            if (isOfficial || msgCount > 0 || !hasKeptDefault) {
+              hasKeptDefault = true
+            } else {
+              await deleteSession(sess.id)
+            }
+          }
+        }
+        existingSessions = await loadSessions(documentFingerprint)
+      }
+
       let activeSession: ChatSession
       if (existingSessions.length === 0) {
-        activeSession = await createSession(documentFingerprint, "Chat Session 1", documentFingerprint)
+        activeSession = await createSession(documentFingerprint, defaultTitle, documentFingerprint)
         setSessions([activeSession])
       } else {
         activeSession = existingSessions[0]
@@ -314,7 +341,7 @@ export function useAiChatState({
     }
 
     initSessions()
-  }, [documentFingerprint, loadSessions, createSession])
+  }, [documentFingerprint, loadSessions, createSession, deleteSession])
 
   // Load message logs when active session changes
   useEffect(() => {
