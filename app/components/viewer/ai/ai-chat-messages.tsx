@@ -31,19 +31,13 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold"
-      title="Copy Message Text"
+      className="inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
+      title={copied ? "Copied to Clipboard" : "Copy Message Text"}
     >
       {copied ? (
-        <>
-          <Check className="size-3 text-primary" />
-          <span className="text-primary">Copied</span>
-        </>
+        <Check className="size-3 text-primary" />
       ) : (
-        <>
-          <Copy className="size-3" />
-          <span>Copy</span>
-        </>
+        <Copy className="size-3" />
       )}
     </button>
   )
