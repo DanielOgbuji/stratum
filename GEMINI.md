@@ -35,6 +35,7 @@ Single-context layout at repo root. See `docs/agents/domain.md`.
 - Ensure "no roundness in the UI" rule is respected: use only `rounded-none` or respect Shadcn UI configured radius tokens/variables. Never use custom roundness classes like `rounded-xl` or `rounded-full` for custom elements.
 - Respect configured Shadcn UI shadows and borders.
 - Only use CSS variables from Shadcn UI if creating custom styles or elements. Prefer using the default Shadcn UI components.
+- **Preserve User UI Designs**: Never overwrite, replace, or revert custom card layouts, borders, colors, padding, margins, or styling adjustments made by the user (such as those in the AI Info or settings screens) without explicit confirmation.
 
 ### 5. Dev Server Ports
 - Never open another dev server port if one is already running. If a port (e.g. 5173) is in use, find and kill the previous process rather than letting the server bind to an alternate port (e.g. 5174).
