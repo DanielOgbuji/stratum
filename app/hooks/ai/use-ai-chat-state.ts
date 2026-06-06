@@ -227,12 +227,18 @@ export function useAiChatState({
 
   const createNewSession = useCallback(async () => {
     if (!documentFingerprint) return
+    
+    // If the current chat session has not been used, don't create a new one
+    if (messages.length <= 1 && currentSessionId) {
+      return
+    }
+
     const title = `Chat Session ${sessions.length + 1}`
     const newSess = await createSession(documentFingerprint, title)
     setSessions((prev) => [newSess, ...prev])
     setCurrentSessionId(newSess.id)
     exitStepper()
-  }, [documentFingerprint, sessions.length, createSession, exitStepper])
+  }, [documentFingerprint, sessions.length, messages.length, currentSessionId, createSession, exitStepper])
 
   const switchSession = useCallback((sessionId: string) => {
     setCurrentSessionId(sessionId)
