@@ -20,6 +20,7 @@ import { Field, FieldLabel } from "~/components/ui/field"
 import { Progress } from "~/components/ui/progress"
 import { Button } from "~/components/ui/button"
 import { ScrollArea } from "~/components/ui/scroll-area"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs"
 import { getApiKeysStatus, getActiveAiInfo } from "~/lib/ai/gemini-client"
 import type {
   AIChatMessage,
@@ -236,8 +237,7 @@ export function AIChatPanel({
 }: Readonly<AIChatPanelProps>) {
   const scrollRef = useAiChatScroll({ messages, isLoading, isListening })
   const waveContainerRef = useAudioAnalyser(isOpen && isListening && !isTranscribing)
-  const [showQuotaStatus, setShowQuotaStatus] = useState(false)
-  const [showSessionsList, setShowSessionsList] = useState(false)
+  const [activeTab, setActiveTab] = useState<"chat" | "history" | "info">("chat")
 
   const {
     showSuggestions,
@@ -329,52 +329,79 @@ export function AIChatPanel({
           onTouchStart={onTouchStart}
         />
 
-        {/* Navigation Tabs attached to the top of the content panel */}
-        <div className="flex border-b border-border bg-muted/40 text-[10px] font-mono select-none shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setShowSessionsList(false)
-              setShowQuotaStatus(false)
-            }}
-            className={`flex-1 py-2 text-center font-bold transition-colors border-r border-border hover:bg-muted/80 cursor-pointer ${
-              !showSessionsList && !showQuotaStatus
-                ? "bg-background text-primary"
-                : "text-muted-foreground"
-            }`}
-          >
-            Ask AI
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowSessionsList(true)
-              setShowQuotaStatus(false)
-            }}
-            className={`flex-1 py-2 text-center font-bold transition-colors border-r border-border hover:bg-muted/80 cursor-pointer ${
-              showSessionsList ? "bg-background text-primary" : "text-muted-foreground"
-            }`}
-          >
-            History
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowSessionsList(false)
-              setShowQuotaStatus(true)
-            }}
-            className={`flex-1 py-2 text-center font-bold transition-colors hover:bg-muted/80 cursor-pointer ${
-              showQuotaStatus ? "bg-background text-primary" : "text-muted-foreground"
-            }`}
-          >
-            API Info
-          </button>
-        </div>
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val as "chat" | "history" | "info")}
+          className="flex flex-col flex-1 min-h-0"
+        >
+          {/* Navigation Tabs List using Shadcn TabsList */}
+          <TabsList className="w-full justify-between rounded-none border-b border-border bg-muted/40 p-0 h-9 shrink-0">
+            <TabsTrigger
+              value="chat"
+              className="flex-1 text-[10px] font-mono font-bold h-full border-r border-border rounded-none cursor-pointer hover:bg-muted/60"
+            >
+              Ask AI
+            </TabsTrigger>
+            <TabsTrigger
+              value="history"
+              className="flex-1 text-[10px] font-mono font-bold h-full border-r border-border rounded-none cursor-pointer hover:bg-muted/60"
+            >
+              History
+            </TabsTrigger>
+            <TabsTrigger
+              value="info"
+              className="flex-1 text-[10px] font-mono font-bold h-full rounded-none cursor-pointer hover:bg-muted/60"
+            >
+              API Info
+            </TabsTrigger>
+          </TabsList>
 
-        {showSessionsList ? (
-          // Dedicated Full Page Chat History Screen
-          <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
-            <div className="min-h-0 flex-1">
+          {/* Ask AI Tab Content */}
+          <TabsContent value="chat" className="flex-1 flex flex-col min-h-0 outline-none">
+            {isEmbeddingIndexing && (
+              <Field className="w-full border-b border-border bg-muted/20 p-3 select-none">
+                <FieldLabel htmlFor="embedding-progress" className="flex w-full items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span>Indexing PDF Pages</span>
+                  <span>
+                    {embeddingIndexedCount} / {embeddingTotalCount} ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
+                  </span>
+                </FieldLabel>
+                <Progress
+                  value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
+                  id="embedding-progress"
+                  className="mt-1 h-1 bg-muted/60"
+                />
+              </Field>
+            )}
+
+            <AIChatMessages
+              messages={messages}
+              isLoading={isLoading}
+              scrollRef={scrollRef}
+              onPageSelect={onPageSelect}
+              onStartStepper={onStartStepper}
+            />
+
+            {speechError && (
+              <div className="border-y border-destructive/20 bg-destructive/15 px-3 py-2 text-[10px] leading-normal font-semibold text-destructive select-none">
+                {speechError}
+              </div>
+            )}
+
+            {!isStepping && (
+              <AIChatQuickActions
+                isLoading={isLoading}
+                hasOutline={hasOutline}
+                onQuickAction={onQuickAction}
+              />
+            )}
+
+            {footerContent}
+          </TabsContent>
+
+          {/* Chat Sessions History Tab Content */}
+          <TabsContent value="history" className="flex-1 flex flex-col min-h-0 bg-background outline-none">
+            <div className="min-h-0 flex-1 flex flex-col">
               <ScrollArea className="h-full">
                 <div className="p-4 flex flex-col gap-4 select-none">
                   <div className="flex items-center justify-between border-b border-border/40 pb-2">
@@ -387,7 +414,7 @@ export function AIChatPanel({
                       className="h-6 px-2.5 rounded-none text-[9px] font-bold flex items-center gap-1 border-primary/20 text-primary hover:bg-primary/5 cursor-pointer"
                       onClick={async () => {
                         await onNewSession()
-                        setShowSessionsList(false)
+                        setActiveTab("chat")
                       }}
                     >
                       <PlusIcon className="size-3" />
@@ -403,7 +430,7 @@ export function AIChatPanel({
                         isActive={sess.id === currentSessionId}
                         onSwitch={() => {
                           onSwitchSession(sess.id)
-                          setShowSessionsList(false)
+                          setActiveTab("chat")
                         }}
                         onDelete={() => onDeleteSession(sess.id)}
                         onRename={(title) => onRenameSession(sess.id, title)}
@@ -413,11 +440,11 @@ export function AIChatPanel({
                 </div>
               </ScrollArea>
             </div>
-          </div>
-        ) : showQuotaStatus ? (
-          // Dedicated Quota & Info Screen
-          <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
-            <div className="min-h-0 flex-1">
+          </TabsContent>
+
+          {/* API Keys Burn Rate & Info Tab Content */}
+          <TabsContent value="info" className="flex-1 flex flex-col min-h-0 bg-background outline-none">
+            <div className="min-h-0 flex-1 flex flex-col">
               <ScrollArea className="h-full">
                 <div className="p-4 flex flex-col gap-5 select-none">
                   
@@ -435,7 +462,7 @@ export function AIChatPanel({
                     />
                   </Field>
 
-                  {/* Active Model */}
+                  {/* Active AI Model */}
                   <div className="border border-border bg-card p-3">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                       Active AI Model
@@ -500,51 +527,8 @@ export function AIChatPanel({
                 </div>
               </ScrollArea>
             </div>
-          </div>
-        ) : (
-          // Default Chat Screen
-          <>
-            {isEmbeddingIndexing && (
-              <Field className="w-full border-b border-border bg-muted/20 p-3 select-none">
-                <FieldLabel htmlFor="embedding-progress" className="flex w-full items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <span>Indexing PDF Pages</span>
-                  <span>
-                    {embeddingIndexedCount} / {embeddingTotalCount} ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
-                  </span>
-                </FieldLabel>
-                <Progress
-                  value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
-                  id="embedding-progress"
-                  className="mt-1 h-1 bg-muted/60"
-                />
-              </Field>
-            )}
-
-            <AIChatMessages
-              messages={messages}
-              isLoading={isLoading}
-              scrollRef={scrollRef}
-              onPageSelect={onPageSelect}
-              onStartStepper={onStartStepper}
-            />
-
-            {speechError && (
-              <div className="border-y border-destructive/20 bg-destructive/15 px-3 py-2 text-[10px] leading-normal font-semibold text-destructive select-none">
-                {speechError}
-              </div>
-            )}
-
-            {!isStepping && (
-              <AIChatQuickActions
-                isLoading={isLoading}
-                hasOutline={hasOutline}
-                onQuickAction={onQuickAction}
-              />
-            )}
-
-            {footerContent}
-          </>
-        )}
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )
