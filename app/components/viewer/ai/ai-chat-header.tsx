@@ -72,7 +72,10 @@ function SessionItem({
           onBlur={handleSave}
           onKeyDown={handleKeyDown}
           autoFocus
-          className="h-4 w-[75%] rounded-none border border-border bg-background px-1 text-[9px] font-mono text-foreground focus-visible:outline-none"
+          onFocus={(e) => e.target.select()}
+          className={`h-4 w-[75%] bg-transparent border-0 p-0 text-[10px] font-mono focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 ${
+            isActive ? "text-foreground font-semibold" : "text-muted-foreground"
+          }`}
         />
       ) : (
         <button
