@@ -86,6 +86,7 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
 export function useSpeech(options?: UseSpeechOptions) {
   const [isSupported, setIsSupported] = useState(false)
   const [isListening, setIsListening] = useState(false)
+  const [isTranscribing, setIsTranscribing] = useState(false)
   const [transcript, setTranscript] = useState("")
   const [speechError, setSpeechError] = useState<string | null>(null)
   
@@ -123,6 +124,7 @@ export function useSpeech(options?: UseSpeechOptions) {
     stopSpeaking()
     setSpeechError(null)
     setTranscript("")
+    setIsTranscribing(false)
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       const msg = "Audio recording is not supported in this browser."
@@ -212,12 +214,15 @@ export function useSpeech(options?: UseSpeechOptions) {
         if (discardRef.current) {
           audioChunksRef.current = []
           setIsListening(false)
+          setIsTranscribing(false)
           discardRef.current = false
           if (optionsRef.current?.onEnd) {
             optionsRef.current.onEnd()
           }
           return
         }
+
+        setIsTranscribing(true)
 
         const mimeType = mediaRecorder.mimeType || "audio/webm"
         const audioBlob = new Blob(audioChunksRef.current, { type: mimeType })
@@ -239,6 +244,7 @@ export function useSpeech(options?: UseSpeechOptions) {
           }
         } finally {
           setIsListening(false)
+          setIsTranscribing(false)
           if (optionsRef.current?.onEnd) {
             optionsRef.current.onEnd()
           }
@@ -284,8 +290,13 @@ export function useSpeech(options?: UseSpeechOptions) {
     window.speechSynthesis.cancel()
 
     const cleanText = text
-      .replace(/[\*\#_`\[\]]/g, "")
-      .replace(/\{.*\}/g, "")
+      .replace(/\$/g, "")
+      .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+      .replace(/\\[a-zA-Z]+/g, " ")
+      .replace(/[\{\}]/g, "")
+      .replace(/_/g, " ")
+      .replace(/[\*\#`\[\]]/g, "")
+      .replace(/\s+/g, " ")
       .trim()
 
     if (!cleanText) return
@@ -321,6 +332,7 @@ export function useSpeech(options?: UseSpeechOptions) {
   return {
     isSupported,
     isListening,
+    isTranscribing,
     transcript,
     speechError,
     startListening,

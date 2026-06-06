@@ -174,8 +174,8 @@ export function AIChatHeader({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-56 p-2 select-none">
-            <PopoverHeader className="mb-2 flex flex-row items-center justify-between border-b border-border/40 pb-1.5">
-              <PopoverTitle className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+            <PopoverHeader className="flex flex-row items-center justify-between border-b border-border/40 pb-2">
+              <PopoverTitle className="text-[9px] font-bold uppercase pl-1 tracking-wider text-muted-foreground">
                 Sessions
               </PopoverTitle>
               <Button

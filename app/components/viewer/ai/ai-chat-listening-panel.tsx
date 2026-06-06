@@ -8,23 +8,27 @@ interface AIChatListeningPanelProps {
   waveContainerRef: RefObject<HTMLDivElement | null>
   onCancel: () => void
   onStop: () => void
+  isTranscribing?: boolean
 }
 
 export function AIChatListeningPanel({
   waveContainerRef,
   onCancel,
   onStop,
+  isTranscribing = false,
 }: Readonly<AIChatListeningPanelProps>) {
   return (
     <div className="flex h-fit flex-col justify-between border-t border-border bg-card p-3">
       <div className="flex w-full items-start justify-between">
         <div className="flex items-center gap-2 mt-1">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-none bg-destructive opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-none bg-destructive" />
+            {!isTranscribing && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-none bg-destructive opacity-75" />
+            )}
+            <span className={`relative inline-flex h-2 w-2 rounded-none ${isTranscribing ? "bg-muted-foreground animate-pulse" : "bg-destructive"}`} />
           </span>
           <span className="font-heading text-[10px] font-semibold tracking-wider text-foreground uppercase italic select-none">
-            Listening...
+            {isTranscribing ? "Transcribing voice..." : "Listening..."}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -33,6 +37,7 @@ export function AIChatListeningPanel({
             variant="ghost"
             size="icon"
             onClick={onCancel}
+            disabled={isTranscribing}
             className="h-6 w-6 rounded-none border border-border text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             title="Cancel Voice Input"
           >
@@ -43,6 +48,7 @@ export function AIChatListeningPanel({
             variant="default"
             size="icon"
             onClick={onStop}
+            disabled={isTranscribing}
             className="h-6 w-6 rounded-none bg-primary text-primary-foreground hover:bg-primary/90"
             title="Transcribe and Send"
           >
@@ -63,10 +69,11 @@ export function AIChatListeningPanel({
               transform: "scaleY(0.25)",
               transition: "transform 0.05s ease-out",
             }}
-            className="h-5 w-1 bg-destructive/80"
+            className={`h-5 w-1 transition-colors duration-200 ${isTranscribing ? "bg-muted/40" : "bg-destructive/80"}`}
           />
         ))}
       </div>
     </div>
   )
 }
+export default AIChatListeningPanel

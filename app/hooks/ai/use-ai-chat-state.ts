@@ -135,6 +135,7 @@ export function useAiChatState({
   const {
     isSupported: isVoiceSupported,
     isListening,
+    isTranscribing,
     speechError,
     startListening,
     stopListening,
@@ -914,6 +915,7 @@ export function useAiChatState({
     setSpeechEnabled,
     isVoiceSupported,
     isListening,
+    isTranscribing,
     speechError,
     toggleListening,
     sendMessage,

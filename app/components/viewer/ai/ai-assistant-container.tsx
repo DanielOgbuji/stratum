@@ -51,6 +51,7 @@ export function AIAssistantContainer({
       setInputText={chat.setInputText}
       isLoading={chat.isLoading}
       isListening={chat.isListening}
+      isTranscribing={chat.isTranscribing}
       speechError={chat.speechError}
       speechEnabled={chat.speechEnabled}
       setSpeechEnabled={chat.setSpeechEnabled}

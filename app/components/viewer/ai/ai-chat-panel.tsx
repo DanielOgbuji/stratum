@@ -33,6 +33,7 @@ interface AIChatPanelProps {
   setInputText: (text: string) => void
   isLoading: boolean
   isListening: boolean
+  isTranscribing: boolean
   speechEnabled: boolean
   setSpeechEnabled: (enabled: boolean) => void
   isVoiceSupported: boolean
@@ -86,6 +87,7 @@ export function AIChatPanel({
   setInputText,
   isLoading,
   isListening,
+  isTranscribing,
   speechError,
   speechEnabled,
   setSpeechEnabled,
@@ -130,7 +132,7 @@ export function AIChatPanel({
   onRenameSession,
 }: Readonly<AIChatPanelProps>) {
   const scrollRef = useAiChatScroll({ messages, isLoading, isListening })
-  const waveContainerRef = useAudioAnalyser(isOpen && isListening)
+  const waveContainerRef = useAudioAnalyser(isOpen && isListening && !isTranscribing)
   const [showQuotaStatus, setShowQuotaStatus] = useState(false)
 
   const {
@@ -172,12 +174,13 @@ export function AIChatPanel({
         onExitStepper={onExitStepper}
       />
     )
-  } else if (isListening) {
+  } else if (isListening || isTranscribing) {
     footerContent = (
       <AIChatListeningPanel
         waveContainerRef={waveContainerRef}
         onCancel={onCancelListening}
         onStop={onStopListening}
+        isTranscribing={isTranscribing}
       />
     )
   } else {
