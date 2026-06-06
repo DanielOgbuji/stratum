@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { PlusIcon, CheckIcon, PencilIcon, TrashIcon } from "@phosphor-icons/react"
 import { useAudioAnalyser } from "~/hooks/ai/use-audio-analyser"
 import { useAiChatScroll } from "~/hooks/ai/use-ai-chat-scroll"
 import { useAiMessageComposer } from "~/hooks/ai/use-ai-message-composer"
@@ -24,6 +25,108 @@ import type {
   AIChatMessage,
   AIQuickAction,
 } from "~/components/viewer/ai/ai-chat-types"
+
+interface HistorySessionItemProps {
+  session: ChatSession
+  isActive: boolean
+  onSwitch: () => void
+  onDelete: () => void
+  onRename: (title: string) => void
+}
+
+function HistorySessionItem({
+  session,
+  isActive,
+  onSwitch,
+  onDelete,
+  onRename,
+}: Readonly<HistorySessionItemProps>) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [title, setTitle] = useState(session.title)
+
+  const handleSave = () => {
+    if (title.trim() && title !== session.title) {
+      onRename(title.trim())
+    }
+    setIsEditing(false)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleSave()
+    } else if (e.key === "Escape") {
+      setTitle(session.title)
+      setIsEditing(false)
+    }
+  }
+
+  return (
+    <div
+      className={`group flex items-center justify-between border p-2 px-3 text-xs font-mono transition-colors duration-150 rounded-none ${
+        isActive
+          ? "border-primary/40 bg-primary/5 text-foreground font-semibold"
+          : "border-border bg-card hover:bg-muted text-muted-foreground"
+      }`}
+    >
+      {isEditing ? (
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={handleSave}
+          onKeyDown={handleKeyDown}
+          autoFocus
+          onFocus={(e) => e.target.select()}
+          className={`h-5 w-[80%] bg-transparent border-0 p-0 text-xs font-mono focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 ${
+            isActive ? "text-foreground font-semibold" : "text-muted-foreground"
+          }`}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={onSwitch}
+          className="max-w-[75%] truncate text-left cursor-pointer font-mono"
+          title={session.title}
+        >
+          {session.title}
+        </button>
+      )}
+
+      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+        {isEditing ? (
+          <button
+            type="button"
+            onClick={handleSave}
+            className="text-primary hover:text-primary/80 cursor-pointer"
+            title="Save Name"
+          >
+            <CheckIcon className="size-3.5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className="text-muted-foreground hover:text-foreground cursor-pointer"
+            title="Rename Session"
+          >
+            <PencilIcon className="size-3.5" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onDelete()
+          }}
+          className="text-muted-foreground hover:text-destructive cursor-pointer"
+          title="Delete Session"
+        >
+          <TrashIcon className="size-3.5" />
+        </button>
+      </div>
+    </div>
+  )
+}
 
 interface AIChatPanelProps {
   isOpen: boolean
@@ -88,10 +191,10 @@ export function AIChatPanel({
   isLoading,
   isListening,
   isTranscribing,
-  speechError,
   speechEnabled,
   setSpeechEnabled,
   isVoiceSupported,
+  speechError,
   onToggleListening,
   onCancelListening,
   onStopListening,
@@ -134,6 +237,7 @@ export function AIChatPanel({
   const scrollRef = useAiChatScroll({ messages, isLoading, isListening })
   const waveContainerRef = useAudioAnalyser(isOpen && isListening && !isTranscribing)
   const [showQuotaStatus, setShowQuotaStatus] = useState(false)
+  const [showSessionsList, setShowSessionsList] = useState(false)
 
   const {
     showSuggestions,
@@ -219,21 +323,98 @@ export function AIChatPanel({
         <AIChatHeader
           isLoading={isLoading}
           isStepping={isStepping}
-          showQuotaStatus={showQuotaStatus}
-          onToggleQuotaStatus={() => setShowQuotaStatus(!showQuotaStatus)}
           onClearChat={onClearChat}
           onClose={onClose}
           onMouseDown={onDragStart}
           onTouchStart={onTouchStart}
-          sessions={sessions}
-          currentSessionId={currentSessionId}
-          onNewSession={onNewSession}
-          onSwitchSession={onSwitchSession}
-          onDeleteSession={onDeleteSession}
-          onRenameSession={onRenameSession}
         />
 
-        {showQuotaStatus ? (
+        {/* Navigation Tabs attached to the top of the content panel */}
+        <div className="flex border-b border-border bg-muted/40 text-[10px] font-mono select-none shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setShowSessionsList(false)
+              setShowQuotaStatus(false)
+            }}
+            className={`flex-1 py-2 text-center font-bold transition-colors border-r border-border hover:bg-muted/80 cursor-pointer ${
+              !showSessionsList && !showQuotaStatus
+                ? "bg-background text-primary"
+                : "text-muted-foreground"
+            }`}
+          >
+            Ask AI
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowSessionsList(true)
+              setShowQuotaStatus(false)
+            }}
+            className={`flex-1 py-2 text-center font-bold transition-colors border-r border-border hover:bg-muted/80 cursor-pointer ${
+              showSessionsList ? "bg-background text-primary" : "text-muted-foreground"
+            }`}
+          >
+            History
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowSessionsList(false)
+              setShowQuotaStatus(true)
+            }}
+            className={`flex-1 py-2 text-center font-bold transition-colors hover:bg-muted/80 cursor-pointer ${
+              showQuotaStatus ? "bg-background text-primary" : "text-muted-foreground"
+            }`}
+          >
+            API Info
+          </button>
+        </div>
+
+        {showSessionsList ? (
+          // Dedicated Full Page Chat History Screen
+          <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
+            <div className="min-h-0 flex-1">
+              <ScrollArea className="h-full">
+                <div className="p-4 flex flex-col gap-4 select-none">
+                  <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Chat Sessions
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2.5 rounded-none text-[9px] font-bold flex items-center gap-1 border-primary/20 text-primary hover:bg-primary/5 cursor-pointer"
+                      onClick={async () => {
+                        await onNewSession()
+                        setShowSessionsList(false)
+                      }}
+                    >
+                      <PlusIcon className="size-3" />
+                      New Chat
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    {sessions.map((sess) => (
+                      <HistorySessionItem
+                        key={sess.id}
+                        session={sess}
+                        isActive={sess.id === currentSessionId}
+                        onSwitch={() => {
+                          onSwitchSession(sess.id)
+                          setShowSessionsList(false)
+                        }}
+                        onDelete={() => onDeleteSession(sess.id)}
+                        onRename={(title) => onRenameSession(sess.id, title)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </ScrollArea>
+            </div>
+          </div>
+        ) : showQuotaStatus ? (
           // Dedicated Quota & Info Screen
           <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
             <div className="min-h-0 flex-1">
@@ -319,17 +500,6 @@ export function AIChatPanel({
                 </div>
               </ScrollArea>
             </div>
-
-            {/* Back Button */}
-            <div className="p-3 border-t border-border bg-card">
-              <Button
-                variant="outline"
-                className="w-full rounded-none font-semibold text-xs py-4"
-                onClick={() => setShowQuotaStatus(false)}
-              >
-                Back to Chat
-              </Button>
-            </div>
           </div>
         ) : (
           // Default Chat Screen
@@ -379,3 +549,4 @@ export function AIChatPanel({
     </div>
   )
 }
+export default AIChatPanel
