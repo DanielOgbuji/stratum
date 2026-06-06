@@ -161,6 +161,17 @@ export function AIChatHeader({
       </div>
 
       <div className="relative z-10 flex items-center gap-1.5">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-none bg-muted text-muted-foreground hover:text-primary"
+          onClick={onNewSession}
+          disabled={isLoading || isStepping || showQuotaStatus}
+          title="New Chat Session"
+        >
+          <PlusIcon className="size-4" />
+        </Button>
+
         <Popover>
           <PopoverTrigger asChild>
             <Button
