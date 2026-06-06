@@ -332,7 +332,7 @@ export function AIChatPanel({
         <Tabs
           value={activeTab}
           onValueChange={(val) => setActiveTab(val as "chat" | "history" | "info")}
-          className="flex flex-col flex-1 min-h-0"
+          className="flex flex-col flex-1 min-h-0 gap-0"
         >
           {/* Navigation Tabs List using Shadcn TabsList */}
           <TabsList className="w-full justify-between rounded-none border-b border-border bg-muted/40 p-0 h-9 shrink-0">
@@ -400,7 +400,7 @@ export function AIChatPanel({
           </TabsContent>
 
           {/* Chat Sessions History Tab Content */}
-          <TabsContent value="history" className="flex-1 flex flex-col min-h-0 bg-background outline-none">
+          <TabsContent value="history" className="flex-1 flex flex-col min-h-0 bg-card outline-none">
             <div className="min-h-0 flex-1 flex flex-col">
               <ScrollArea className="h-full">
                 <div className="p-4 flex flex-col gap-4 select-none">
@@ -443,7 +443,7 @@ export function AIChatPanel({
           </TabsContent>
 
           {/* API Keys Burn Rate & Info Tab Content */}
-          <TabsContent value="info" className="flex-1 flex flex-col min-h-0 bg-background outline-none">
+          <TabsContent value="info" className="flex-1 flex flex-col min-h-0 bg-card outline-none">
             <div className="min-h-0 flex-1 flex flex-col">
               <ScrollArea className="h-full">
                 <div className="p-4 flex flex-col gap-5 select-none">
