@@ -93,6 +93,7 @@ export function useSpeech(options?: UseSpeechOptions) {
   const audioChunksRef = useRef<Blob[]>([])
   const audioContextRef = useRef<AudioContext | null>(null)
   const animationFrameIdRef = useRef<number | null>(null)
+  const discardRef = useRef(false)
   const optionsRef = useRef(options)
 
   useEffect(() => {
@@ -182,14 +183,6 @@ export function useSpeech(options?: UseSpeechOptions) {
           lastSoundTime = now
         }
 
-        if (now - lastSoundTime > silenceDelay) {
-          console.log(`Silence detected. Auto-stopping voice recording (Dynamic Threshold: ${volumeThreshold.toFixed(1)}).`)
-          if (mediaRecorder.state === "recording") {
-            mediaRecorder.stop()
-          }
-          return
-        }
-
         animationFrameIdRef.current = requestAnimationFrame(checkSilence)
       }
 
@@ -215,6 +208,16 @@ export function useSpeech(options?: UseSpeechOptions) {
         }
 
         stream.getTracks().forEach((track) => track.stop())
+
+        if (discardRef.current) {
+          audioChunksRef.current = []
+          setIsListening(false)
+          discardRef.current = false
+          if (optionsRef.current?.onEnd) {
+            optionsRef.current.onEnd()
+          }
+          return
+        }
 
         const mimeType = mediaRecorder.mimeType || "audio/webm"
         const audioBlob = new Blob(audioChunksRef.current, { type: mimeType })
@@ -253,7 +256,8 @@ export function useSpeech(options?: UseSpeechOptions) {
     }
   }, [])
 
-  const stopListening = useCallback(() => {
+  const stopListening = useCallback((discard = false) => {
+    discardRef.current = discard
     if (animationFrameIdRef.current) {
       cancelAnimationFrame(animationFrameIdRef.current)
       animationFrameIdRef.current = null

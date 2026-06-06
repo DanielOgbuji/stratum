@@ -12,14 +12,31 @@ export interface AppConfig {
   value: unknown
 }
 
+export interface Step {
+  page: number
+  highlight: string
+  explanation: string
+}
+
 export interface ChatMessage {
   id?: number
   documentId: string
+  sessionId?: string
   role: "user" | "model"
   content: string
   timestamp: number
   model?: string
   keyName?: string
+  sources?: { page: number; hasImage: boolean }[]
+  steps?: Step[]
+}
+
+export interface ChatSession {
+  id: string
+  documentId: string
+  title: string
+  createdAt: number
+  updatedAt: number
 }
 
 export interface VectorCache {
@@ -34,6 +51,7 @@ class StratumDatabase extends Dexie {
   file!: Table<FileHistory>
   config!: Table<AppConfig>
   chatHistory!: Table<ChatMessage>
+  chatSessions!: Table<ChatSession>
   vectorCache!: Table<VectorCache>
 
   constructor() {
@@ -55,6 +73,13 @@ class StratumDatabase extends Dexie {
       file: "id, page",
       config: "key",
       chatHistory: "++id, documentId",
+      vectorCache: "++id, documentId, [documentId+pageNumber]",
+    })
+    this.version(5).stores({
+      file: "id, page",
+      config: "key",
+      chatHistory: "++id, documentId, sessionId",
+      chatSessions: "id, documentId",
       vectorCache: "++id, documentId, [documentId+pageNumber]",
     })
   }

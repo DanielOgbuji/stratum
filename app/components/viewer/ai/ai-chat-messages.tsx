@@ -1,19 +1,60 @@
-import type { RefObject } from "react"
-import { CircleNotchIcon } from "@phosphor-icons/react"
+import { useState, type RefObject } from "react"
+import { CircleNotchIcon, Copy, Check, PlayIcon } from "@phosphor-icons/react"
 import { ScrollArea } from "~/components/ui/scroll-area"
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "~/components/ui/popover"
 import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
-
+import type { Step } from "~/hooks/ai/use-ai-chat-state"
+import { FormattedText } from "~/components/ui/formatted-text"
 
 interface AIChatMessagesProps {
   messages: AIChatMessage[]
   isLoading: boolean
   scrollRef: RefObject<HTMLDivElement | null>
+  onPageSelect?: (page: number) => void
+  onStartStepper?: (steps: Step[]) => void
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch (err) {
+      console.error("Failed to copy text:", err)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold"
+      title="Copy Message Text"
+    >
+      {copied ? (
+        <>
+          <Check className="size-3 text-primary" />
+          <span className="text-primary">Copied</span>
+        </>
+      ) : (
+        <>
+          <Copy className="size-3" />
+          <span>Copy</span>
+        </>
+      )}
+    </button>
+  )
 }
 
 export function AIChatMessages({
   messages,
   isLoading,
   scrollRef,
+  onPageSelect,
+  onStartStepper,
 }: Readonly<AIChatMessagesProps>) {
   return (
     <div className="min-h-0 flex-1">
@@ -35,17 +76,83 @@ export function AIChatMessages({
                      : "border-border bg-muted text-foreground"
                 }`}
               >
-                <div>{message.content}</div>
+                <FormattedText content={message.content} />
               </div>
-              <span className="text-[10px] text-muted-foreground select-none">
-                {message.timestamp.toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+              <span className="text-[10px] text-muted-foreground select-none flex items-center flex-wrap gap-y-1 gap-x-2">
+                <span>
+                  {message.timestamp.toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+                
+                <CopyButton text={message.content} />
+
+                {message.role === "model" && message.steps && message.steps.length > 0 && (
+                  <>
+                    <span className="text-muted-foreground/60">•</span>
+                    <button
+                      type="button"
+                      onClick={() => onStartStepper?.(message.steps!)}
+                      className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold text-primary"
+                      title="Play Step-by-Step Guide"
+                    >
+                      <PlayIcon className="size-3" />
+                      <span>Play Steps ({message.steps.length})</span>
+                    </button>
+                  </>
+                )}
+
                 {message.role === "model" && (message.model || message.keyName) && (
-                  <span className="ml-1 text-[9px] text-muted-foreground/60 capitalize">
+                  <span className="text-[9px] text-muted-foreground/60 capitalize">
                     • {message.model || "Unknown Model"}{message.keyName ? ` (${message.keyName})` : ""}
                   </span>
+                )}
+                
+                {message.role === "model" && message.sources && message.sources.length > 0 && (
+                  <>
+                    <span className="text-muted-foreground/60">•</span>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className="hover:text-primary transition-colors font-semibold underline underline-offset-2 cursor-pointer focus-visible:outline-none text-[9px]"
+                        >
+                          Sources ({message.sources.length})
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-48 p-2.5">
+                        <PopoverHeader className="mb-1.5">
+                          <PopoverTitle className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Referenced Pages
+                          </PopoverTitle>
+                        </PopoverHeader>
+                        <div className="flex flex-col gap-1 font-mono text-[9px]">
+                          {message.sources.map((src) => (
+                            <div
+                              key={src.page}
+                              className="flex items-center justify-between border-b border-border/40 pb-1 last:border-0 last:pb-0"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onPageSelect?.(src.page)}
+                                className="text-foreground font-semibold hover:text-primary hover:underline cursor-pointer transition-colors"
+                              >
+                                Page {src.page}
+                              </button>
+                              <span className="text-[7.5px] uppercase font-sans tracking-wide">
+                                {src.hasImage ? (
+                                  <span className="bg-primary/10 text-primary px-1 py-0.25 font-semibold">Text + Image</span>
+                                ) : (
+                                  <span className="bg-muted text-muted-foreground px-1 py-0.25 font-medium">Text Only</span>
+                                )}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </>
                 )}
               </span>
             </div>

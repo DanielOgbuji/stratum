@@ -38,7 +38,7 @@ export function parsePinnedPageMentions(text: string, pageCount: number) {
 export function normalizePagesToFetch(pages: number[], pageCount: number) {
   return Array.from(new Set(pages))
     .filter((pageNumber) => pageNumber >= 1 && pageNumber <= pageCount)
-    .slice(0, 10)
+    .slice(0, 15)
 }
 
 export function buildPlannerPrompt({
@@ -57,7 +57,7 @@ export function buildPlannerPrompt({
     "2. Direct Answers: Pages that contain the core facts, definitions, or instructions to answer the query.\n" +
     '3. Explanatory Tangents & Comparisons: Pages showing examples, troubleshooting, contrasting theories, or related details (enabling a thorough "roundabout trip" to make points sink in).\n\n' +
     "Do not rely solely on literal keyword matches. Map the query semantically to the Table of Contents. " +
-    'Output a JSON object with schema: { "pagesToFetch": number[] }. Select at most 10 pages.'
+    'Output a JSON object with schema: { "pagesToFetch": number[] }. Select ONLY the pages that are strictly necessary or directly useful to answer the query. Do not select unnecessary pages. If the current page contains all information needed, return an empty array.'
   )
 }
 
@@ -96,7 +96,8 @@ export function buildAnswerSystemInstruction({
     "4. CONTEXTUAL & LOGICAL HIGHLIGHTS: Choose highlights that are highly relevant to the specific point being made in each step. The sequence of highlights across steps must form a cohesive, logical flow that builds and consolidates your overall answer. Select a verbatim phrase or sentence (typically 5 to 15 words) containing the key explanation context. Avoid generic single words that match irrelevant paragraphs. You must always highlight something for every step.\n" +
     "5. MULTI-PAGE RETRIEVAL & ANSWERING: You have access to the text content of the requested pages (under 'Provided Text Content for Reference'). If the user's question cannot be answered by the provided context, state that you cannot answer without the user pinning or referencing the correct pages. You MUST answer using the information from these pages and generate steps that navigate the user to those pages. Never state that you cannot answer without the user turning the page. Your primary role is to find the answer in the provided context and guide the user there automatically.\n" +
     "6. DETAILED & MULTI-STEP RESPONSE MANDATE: You must answer to the absolute fullest capacity of the provided text, prioritizing exhaustive depth over brevity. Interpret the user's query semantically to address their underlying intent. Break the answer down into as many logical, sequential steps as possible, creating a guided page-by-page learning journey. Even if the answer is on a single page, divide the explanation into multiple steps covering: (a) foundational context/background, (b) the core answer or mechanism, and (c) implications, examples, or related details. You are encouraged to take roundabout trips—routing the user to background concepts or comparative sections first—to make sure the explanation sinks in completely. Avoid returning a single step unless it is structurally impossible to divide the concept.\n" +
-    "7. REQUEST PAGE IMAGES: If the user's query asks about or refers to diagrams, charts, figures, or layout details on a page that you do not have visual context (image) for, set the 'requestImage' field in the JSON response. The system will automatically render that page as an image and query you again with the image context."
+    "7. REQUEST PAGE IMAGES: If the user's query asks about or refers to diagrams, charts, figures, or layout details on a page that you do not have visual context (image) for, set the 'requestImage' field in the JSON response. The system will automatically render that page as an image and query you again with the image context.\n" +
+    "8. RICH TEXT & MATH FORMULAS: You are encouraged to use markdown formatting (like bold, italics, lists, blockquotes, and tables) and LaTeX math formulas (enclosed in $...$ for inline math and $$...$$ for block equations) to render math, definitions, quotes, comparisons, or structured data beautifully in both your overall response ('text') and step-by-step explanations ('explanation')."
   )
 }
 
@@ -129,4 +130,42 @@ export function createGeminiContents(
     })),
     { role: "user" as const, parts: [{ text }] as ChatPart[] },
   ]
+}
+
+export function sanitizeJsonString(jsonString: string): string {
+  if (!jsonString) return jsonString
+  return jsonString
+    // 1. Escape LaTeX commands (e.g. \frac, \theta, \alpha) which would otherwise be treated as invalid escapes or bad control chars (like \f, \t)
+    .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1) => {
+      const firstChar = p1[0]
+      if (["n", "t", "r", "b", "f"].includes(firstChar)) {
+        const knownLatexCommands = [
+          // n
+          "nabla", "nearrow", "newline", "node", "normalsize", "num", "number",
+          // t
+          "theta", "times", "tan", "tilde", "text", "triangle", "tau", "tfrac", "top", "to",
+          // r
+          "rho", "right", "rightarrow", "real", "rangle", "rfloor", "rceil",
+          // b
+          "beta", "bar", "begin", "box", "bold", "boldsymbol", "bullet", "boundary",
+          // f
+          "frac", "forall", "f", "flat", "fourier"
+        ]
+        const restOfWord = p1.slice(1)
+        if (restOfWord.length === 0) {
+          return match
+        }
+        if (knownLatexCommands.includes(p1.toLowerCase())) {
+          return "\\\\" + p1
+        }
+        return "\\" + firstChar + restOfWord
+      }
+
+      if (/^[uU][0-9a-fA-F]{4}/.test(p1)) {
+        return match
+      }
+      return "\\\\" + p1
+    })
+    // 2. Escape any other backslashes that are not valid JSON escape sequences (e.g., \$, \{, \])
+    .replace(/(?<!\\)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, "\\\\")
 }

@@ -11,6 +11,7 @@ import {
   MicrophoneIcon,
   MicrophoneSlashIcon,
   PaperPlaneRightIcon,
+  XIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import {
@@ -51,57 +52,77 @@ interface AIChatComposerProps {
   activeVisualPages: number[]
   toggleVisualPage: (pageNum: number) => void
   referencedPages: number[]
+  onRemoveReferencedPage: (pageNum: number) => void
 }
 
-interface VisualComposerItemProps {
+interface UnifiedPagePillProps {
   pdfDocument: PDFDocumentProxy | null
   pageNumber: number
   isAutoSent: boolean
-  isSelected: boolean
-  onClick: () => void
+  isImageSelected: boolean
+  onRemovePage: () => void
+  onToggleImage: () => void
 }
 
-function VisualComposerItem({
+function UnifiedPagePill({
   pdfDocument,
   pageNumber,
   isAutoSent,
-  isSelected,
-  onClick,
-}: VisualComposerItemProps) {
+  isImageSelected,
+  onRemovePage,
+  onToggleImage,
+}: Readonly<UnifiedPagePillProps>) {
   const { canvasRef, loading, error } = usePDFPageThumbnail(
     pdfDocument,
     pageNumber
   )
 
+  let titleText = `Attach Page ${pageNumber} image screenshot`
+  if (isAutoSent) {
+    titleText = `Page ${pageNumber} image automatically attached`
+  } else if (isImageSelected) {
+    titleText = `Remove Page ${pageNumber} image attachment`
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "group relative flex h-6 cursor-pointer items-center gap-1 border px-1 text-left transition-all duration-150 focus-visible:outline-hidden",
-        isSelected || isAutoSent
-          ? "border-primary/20 bg-primary/10 text-sidebar-primary"
-          : "border-border bg-background hover:bg-muted"
-      )}
-      title={isAutoSent ? `Page ${pageNumber} (Auto-attached)` : `Toggle image for Page ${pageNumber}`}
-    >
-      <div className="relative flex aspect-3/4 h-4.5 items-center justify-center overflow-hidden border border-border bg-card">
-        <canvas
-          ref={canvasRef}
-          className={cn(
-            "h-full w-full object-contain transition-opacity duration-300",
-            loading || error ? "opacity-0" : "opacity-100"
-          )}
-        />
-        {loading && <div className="absolute inset-0 bg-card" />}
-      </div>
-      <span className="font-mono text-[8.5px] font-semibold leading-none">
-        IMG {pageNumber} {isAutoSent && "(Auto)"}
-      </span>
-      {isSelected && !isAutoSent && (
-        <span className="text-[8.5px] text-muted-foreground ml-0.5">x</span>
-      )}
-    </button>
+    <div className="flex h-6 items-center border border-primary/20 bg-primary/5 text-[9px] font-semibold select-none rounded-none shadow-xs">
+      {/* Page Number portion: click to remove page */}
+      <button
+        type="button"
+        onClick={onRemovePage}
+        className="flex h-full items-center gap-1 px-1.5 text-foreground hover:bg-destructive/10 hover:text-destructive transition-colors duration-150"
+        title={`Remove Page ${pageNumber} context`}
+      >
+        <span>@{pageNumber}</span>
+        <XIcon className="size-2.5 opacity-60" />
+      </button>
+
+      {/* Visual/Image portion: click to toggle image selection */}
+      <button
+        type="button"
+        disabled={isAutoSent}
+        onClick={onToggleImage}
+        className={cn(
+          "flex h-full items-center justify-center transition-colors duration-150 border-l border-border/40 hover:bg-muted/80 text-muted-foreground",
+          (isImageSelected || isAutoSent) && "bg-primary/10 text-sidebar-primary disabled:hover:bg-primary/10"
+        )}
+        title={titleText}
+      >
+        <div className={cn(
+          "relative flex aspect-3/4 h-full items-center justify-center overflow-hidden border border-border bg-card transition-all duration-200",
+          !(isImageSelected || isAutoSent) && "opacity-40 grayscale hover:opacity-100 hover:grayscale-0"
+        )}>
+          <canvas
+            ref={canvasRef}
+            className={cn(
+              "h-full w-full object-contain transition-opacity duration-300",
+              loading || error ? "opacity-0" : "opacity-100"
+            )}
+          />
+          {loading && <div className="absolute inset-0 bg-card" />}
+        </div>
+      </button>
+    </div>
   )
 }
 
@@ -126,16 +147,16 @@ export function AIChatComposer({
   activeVisualPages,
   toggleVisualPage,
   referencedPages,
+  onRemoveReferencedPage,
 }: Readonly<AIChatComposerProps>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [activeModelName, setActiveModelName] = useState(() => getActiveAiInfo().model)
 
-  const allAvailablePages = useMemo(() => {
+  const combinedPages = useMemo(() => {
     const pages = new Set<number>()
-    pages.add(currentPage)
-    referencedPages.forEach((p) => pages.add(p))
+    pinnedPages.forEach((p) => pages.add(p))
     return Array.from(pages).sort((a, b) => a - b)
-  }, [currentPage, referencedPages])
+  }, [pinnedPages])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -187,9 +208,9 @@ export function AIChatComposer({
 
   return (
     <div className="relative flex flex-col border-t border-border bg-card">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/40 bg-muted/40 px-3 py-1 text-[10px] text-muted-foreground select-none min-h-9">
-        {pinnedPages.length === 0 && !pinnedPages.includes(currentPage) && (
-          <span className="text-[9px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/40 bg-muted/40 px-1.5 py-1 text-[10px] text-muted-foreground select-none min-h-9">
+        {combinedPages.length === 0 && !pinnedPages.includes(currentPage) && (
+          <span className="text-[9px] pl-1.5 text-muted-foreground">
             Type @ to pin pages:
           </span>
         )}
@@ -198,48 +219,38 @@ export function AIChatComposer({
           <button
             type="button"
             onClick={() => onTogglePinPage(currentPage)}
-            className="cursor-pointer rounded-none border border-border bg-background px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-muted-foreground transition-colors duration-150 hover:bg-muted"
+            className="cursor-pointer rounded-none border border-border bg-background px-1.5 py-1.25 text-[9px] font-semibold tracking-wide text-muted-foreground transition-colors duration-150 hover:bg-muted"
           >
             + @{currentPage} (Current)
           </button>
         )}
 
-        {pinnedPages.map((pageNumber) => (
-          <button
-            key={pageNumber}
-            type="button"
-            onClick={() => onTogglePinPage(pageNumber)}
-            className="flex cursor-pointer items-center gap-1 rounded-none border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-sidebar-primary transition-colors duration-150 hover:border-destructive/20 hover:bg-destructive/10 hover:text-destructive"
-            title={`Unpin Page ${pageNumber}`}
-          >
-            @{pageNumber}
-            <span className="text-[10px] leading-none mb-px">x</span>
-          </button>
-        ))}
+        {combinedPages.map((pageNum) => {
+          const isAutoSent = pageNum === currentPage
+          const isImageSelected = activeVisualPages.includes(pageNum)
+          const isPinned = pinnedPages.includes(pageNum)
 
-        {allAvailablePages.length > 0 && (
-          <>
-            <div className="h-4 w-px bg-border/60 mx-0.5" />
-            {allAvailablePages.map((pageNum) => {
-              const isAutoSent = pageNum === currentPage
-              const isSelected = activeVisualPages.includes(pageNum)
-              return (
-                <VisualComposerItem
-                  key={pageNum}
-                  pdfDocument={pdfDocument}
-                  pageNumber={pageNum}
-                  isAutoSent={isAutoSent}
-                  isSelected={isSelected}
-                  onClick={() => {
-                    if (!isAutoSent) {
-                      toggleVisualPage(pageNum)
-                    }
-                  }}
-                />
-              )
-            })}
-          </>
-        )}
+          return (
+            <UnifiedPagePill
+              key={pageNum}
+              pdfDocument={pdfDocument}
+              pageNumber={pageNum}
+              isAutoSent={isAutoSent}
+              isImageSelected={isImageSelected}
+              onRemovePage={() => {
+                if (isPinned) {
+                  onTogglePinPage(pageNum)
+                }
+                onRemoveReferencedPage(pageNum)
+              }}
+              onToggleImage={() => {
+                if (!isAutoSent) {
+                  toggleVisualPage(pageNum)
+                }
+              }}
+            />
+          )
+        })}
       </div>
 
       {showSuggestions && suggestions.length > 0 && (
@@ -284,18 +295,18 @@ export function AIChatComposer({
           }
           disabled={isLoading || isListening}
           rows={1}
-          className="min-h-9 max-h-[78px] w-full resize-none rounded-none border border-border bg-background px-3 py-2 text-xs transition-all duration-300 outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-xs dark:bg-input/30"
+          className="min-h-9 max-h-[72px] w-full resize-none rounded-none border border-border bg-background px-3 py-2.25 text-xs transition-all duration-300 outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-xs dark:bg-input/30"
         />
         <div className="flex items-center justify-between gap-1.5 w-full">
           <Select value={activeModelName} onValueChange={handleModelChange}>
-            <SelectTrigger className="h-9 min-w-36 max-w-[200px] rounded-none border border-input bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors">
+            <SelectTrigger className="h-9 min-w-36 max-w-[200px] rounded-none border border-input bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground capitalize outline-none transition-colors">
               <SelectValue placeholder="Select model" />
             </SelectTrigger>
             <SelectContent position="popper" align="start">
               {GEMINI_MODELS.map((m) => {
                 const name = m.replace("models/", "").replace(":generateContent", "")
                 return (
-                  <SelectItem key={m} value={name}>
+                  <SelectItem key={m} value={name} className="capitalize">
                     {name}
                   </SelectItem>
                 )

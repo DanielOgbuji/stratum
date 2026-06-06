@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useAudioAnalyser } from "~/hooks/ai/use-audio-analyser"
 import { useAiChatScroll } from "~/hooks/ai/use-ai-chat-scroll"
 import { useAiMessageComposer } from "~/hooks/ai/use-ai-message-composer"
@@ -7,12 +8,18 @@ import type {
   ResolvedOutlineItem,
   PDFDocumentProxy,
 } from "~/hooks/use-stratum-viewer"
+import type { ChatSession } from "~/lib/db"
 import { AIChatComposer } from "~/components/viewer/ai/ai-chat-composer"
 import { AIChatHeader } from "~/components/viewer/ai/ai-chat-header"
 import { AIChatListeningPanel } from "~/components/viewer/ai/ai-chat-listening-panel"
 import { AIChatMessages } from "~/components/viewer/ai/ai-chat-messages"
 import { AIChatQuickActions } from "~/components/viewer/ai/ai-chat-quick-actions"
 import { AIChatStepper } from "~/components/viewer/ai/ai-chat-stepper"
+import { Field, FieldLabel } from "~/components/ui/field"
+import { Progress } from "~/components/ui/progress"
+import { Button } from "~/components/ui/button"
+import { ScrollArea } from "~/components/ui/scroll-area"
+import { getApiKeysStatus, getActiveAiInfo } from "~/lib/ai/gemini-client"
 import type {
   AIChatMessage,
   AIQuickAction,
@@ -31,7 +38,10 @@ interface AIChatPanelProps {
   isVoiceSupported: boolean
   speechError: string | null
   onToggleListening: () => void
+  onCancelListening: () => void
+  onStopListening: () => void
   onSendMessage: (text: string) => void
+  onPageSelect: (page: number) => void
   onClearChat: () => void
   onQuickAction: (type: AIQuickAction) => void
   hasOutline: boolean
@@ -48,12 +58,24 @@ interface AIChatPanelProps {
   onPrevStep: () => void
   onToggleAutoplay: () => void
   onExitStepper: () => void
+  onStartStepper?: (steps: Step[]) => void
   onDragStart?: (e: React.MouseEvent | React.TouchEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
   pdfDocument: PDFDocumentProxy | null
   activeVisualPages: number[]
   toggleVisualPage: (pageNum: number) => void
   referencedPages: number[]
+  onRemoveReferencedPage: (pageNum: number) => void
+  isEmbeddingIndexing: boolean
+  embeddingIndexedCount: number
+  embeddingTotalCount: number
+  // Sessions props
+  sessions: ChatSession[]
+  currentSessionId: string | null
+  onNewSession: () => void
+  onSwitchSession: (sessionId: string) => void
+  onDeleteSession: (sessionId: string) => void
+  onRenameSession: (sessionId: string, title: string) => void
 }
 
 export function AIChatPanel({
@@ -69,7 +91,10 @@ export function AIChatPanel({
   setSpeechEnabled,
   isVoiceSupported,
   onToggleListening,
+  onCancelListening,
+  onStopListening,
   onSendMessage,
+  onPageSelect,
   onClearChat,
   onQuickAction,
   hasOutline,
@@ -86,15 +111,28 @@ export function AIChatPanel({
   onPrevStep,
   onToggleAutoplay,
   onExitStepper,
+  onStartStepper,
   onDragStart,
   onTouchStart,
   pdfDocument,
   activeVisualPages,
   toggleVisualPage,
   referencedPages,
+  onRemoveReferencedPage,
+  isEmbeddingIndexing,
+  embeddingIndexedCount,
+  embeddingTotalCount,
+  sessions,
+  currentSessionId,
+  onNewSession,
+  onSwitchSession,
+  onDeleteSession,
+  onRenameSession,
 }: Readonly<AIChatPanelProps>) {
   const scrollRef = useAiChatScroll({ messages, isLoading, isListening })
   const waveContainerRef = useAudioAnalyser(isOpen && isListening)
+  const [showQuotaStatus, setShowQuotaStatus] = useState(false)
+
   const {
     showSuggestions,
     suggestions,
@@ -138,7 +176,8 @@ export function AIChatPanel({
     footerContent = (
       <AIChatListeningPanel
         waveContainerRef={waveContainerRef}
-        onToggleListening={onToggleListening}
+        onCancel={onCancelListening}
+        onStop={onStopListening}
       />
     )
   } else {
@@ -164,9 +203,12 @@ export function AIChatPanel({
         activeVisualPages={activeVisualPages}
         toggleVisualPage={toggleVisualPage}
         referencedPages={referencedPages}
+        onRemoveReferencedPage={onRemoveReferencedPage}
       />
     )
   }
+
+  const activeAiInfo = getActiveAiInfo()
 
   return (
     <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
@@ -174,35 +216,162 @@ export function AIChatPanel({
         <AIChatHeader
           isLoading={isLoading}
           isStepping={isStepping}
-          speechEnabled={speechEnabled}
-          onSpeechEnabledChange={setSpeechEnabled}
+          showQuotaStatus={showQuotaStatus}
+          onToggleQuotaStatus={() => setShowQuotaStatus(!showQuotaStatus)}
           onClearChat={onClearChat}
           onClose={onClose}
           onMouseDown={onDragStart}
           onTouchStart={onTouchStart}
+          sessions={sessions}
+          currentSessionId={currentSessionId}
+          onNewSession={onNewSession}
+          onSwitchSession={onSwitchSession}
+          onDeleteSession={onDeleteSession}
+          onRenameSession={onRenameSession}
         />
 
-        <AIChatMessages
-          messages={messages}
-          isLoading={isLoading}
-          scrollRef={scrollRef}
-        />
+        {showQuotaStatus ? (
+          // Dedicated Quota & Info Screen
+          <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
+            <div className="min-h-0 flex-1">
+              <ScrollArea className="h-full">
+                <div className="p-4 flex flex-col gap-5 select-none">
+                  
+                  {/* PDF Indexing status */}
+                  <Field className="w-full">
+                    <FieldLabel className="flex w-full items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <span>Document Indexing Progress</span>
+                      <span>
+                        {embeddingIndexedCount} / {embeddingTotalCount} ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
+                      </span>
+                    </FieldLabel>
+                    <Progress
+                      value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
+                      className="mt-1.5 h-1.5 bg-muted rounded-none"
+                    />
+                  </Field>
 
-        {speechError && (
-          <div className="border-y border-destructive/20 bg-destructive/15 px-3 py-2 text-[10px] leading-normal font-semibold text-destructive select-none">
-            {speechError}
+                  {/* Active Model */}
+                  <div className="border border-border bg-card p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                      Active AI Model
+                    </div>
+                    <div className="font-mono text-xs text-foreground font-semibold">
+                      {activeAiInfo.model}
+                    </div>
+                    <div className="text-[9px] text-muted-foreground mt-0.5">
+                      Key in use: {activeAiInfo.keyName}
+                    </div>
+                  </div>
+
+                  {/* API Keys Burn Rate */}
+                  <div className="flex flex-col gap-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      API Keys Burn Rates
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      {getApiKeysStatus().map((status) => {
+                        const embedRpmPct = Math.min(100, (status.embedding.rpmUsed / 100) * 100)
+                        const embedTpmPct = Math.min(100, (status.embedding.tpmUsed / 30000) * 100)
+                        const genRpmPct = Math.min(100, (status.generation.rpmUsed / 15) * 100)
+                        const genTpmPct = Math.min(100, (status.generation.tpmUsed / 250000) * 100)
+
+                        return (
+                          <div key={status.keyIndex} className="border border-border bg-card p-3 font-mono text-[10px] text-muted-foreground flex flex-col gap-2">
+                            <div className="font-bold text-foreground border-b border-border/40 pb-1 flex justify-between">
+                              <span>{status.keyName}</span>
+                              {status.keyName === activeAiInfo.keyName && (
+                                <span className="text-[8px] bg-primary/10 text-primary px-1.5 py-0.5 uppercase tracking-wider font-semibold font-sans">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                              <div className="flex flex-col">
+                                <span className="text-[8px] uppercase tracking-wide text-muted-foreground/80">Embedding RPM</span>
+                                <span className="text-foreground font-semibold">{status.embedding.rpmUsed} / 100 ({Math.round(embedRpmPct)}%)</span>
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="text-[8px] uppercase tracking-wide text-muted-foreground/80">Embedding TPM</span>
+                                <span className="text-foreground font-semibold">{status.embedding.tpmUsed} / 30K ({Math.round(embedTpmPct)}%)</span>
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="text-[8px] uppercase tracking-wide text-muted-foreground/80">Generation RPM</span>
+                                <span className="text-foreground font-semibold">{status.generation.rpmUsed} / 15 ({Math.round(genRpmPct)}%)</span>
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="text-[8px] uppercase tracking-wide text-muted-foreground/80">Generation TPM</span>
+                                <span className="text-foreground font-semibold">{status.generation.tpmUsed} / 250K ({Math.round(genTpmPct)}%)</span>
+                              </div>
+                            </div>
+                            <div className="text-[9px] text-muted-foreground/80 border-t border-border/40 pt-1.5 mt-1 flex justify-between">
+                              <span>Embed RPD: {status.embedding.rpdUsed} / 1K</span>
+                              <span>Gen RPD: {status.generation.rpdUsed} / 500</span>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </ScrollArea>
+            </div>
+
+            {/* Back Button */}
+            <div className="p-3 border-t border-border bg-card">
+              <Button
+                variant="outline"
+                className="w-full rounded-none font-semibold text-xs py-4"
+                onClick={() => setShowQuotaStatus(false)}
+              >
+                Back to Chat
+              </Button>
+            </div>
           </div>
-        )}
+        ) : (
+          // Default Chat Screen
+          <>
+            {isEmbeddingIndexing && (
+              <Field className="w-full border-b border-border bg-muted/20 p-3 select-none">
+                <FieldLabel htmlFor="embedding-progress" className="flex w-full items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span>Indexing PDF Pages</span>
+                  <span>
+                    {embeddingIndexedCount} / {embeddingTotalCount} ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
+                  </span>
+                </FieldLabel>
+                <Progress
+                  value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
+                  id="embedding-progress"
+                  className="mt-1 h-1 bg-muted/60"
+                />
+              </Field>
+            )}
 
-        {!isStepping && (
-          <AIChatQuickActions
-            isLoading={isLoading}
-            hasOutline={hasOutline}
-            onQuickAction={onQuickAction}
-          />
-        )}
+            <AIChatMessages
+              messages={messages}
+              isLoading={isLoading}
+              scrollRef={scrollRef}
+              onPageSelect={onPageSelect}
+              onStartStepper={onStartStepper}
+            />
 
-        {footerContent}
+            {speechError && (
+              <div className="border-y border-destructive/20 bg-destructive/15 px-3 py-2 text-[10px] leading-normal font-semibold text-destructive select-none">
+                {speechError}
+              </div>
+            )}
+
+            {!isStepping && (
+              <AIChatQuickActions
+                isLoading={isLoading}
+                hasOutline={hasOutline}
+                onQuickAction={onQuickAction}
+              />
+            )}
+
+            {footerContent}
+          </>
+        )}
       </div>
     </div>
   )

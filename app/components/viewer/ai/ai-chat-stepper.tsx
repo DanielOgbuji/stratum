@@ -1,6 +1,7 @@
 import { CaretLeftIcon, CaretRightIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
+import { FormattedText } from "~/components/ui/formatted-text"
 
 interface AIChatStepperProps {
   steps: Step[]
@@ -32,12 +33,12 @@ export function AIChatStepper({
         />
       </div>
 
-      <div className="border-b border-border bg-muted/20 p-3 text-xs leading-normal text-muted-foreground italic select-none">
+      <div className="max-h-40 overflow-y-auto border-b border-border bg-muted/20 p-3 text-xs leading-normal text-muted-foreground">
         <div className="mb-1 text-[9px] font-semibold tracking-wider text-muted-foreground uppercase select-none">
           Step {currentStepIndex + 1} of {steps.length} (Page{" "}
           {steps[currentStepIndex]?.page}):
         </div>
-        <div>{steps[currentStepIndex]?.explanation}</div>
+        <FormattedText content={steps[currentStepIndex]?.explanation ?? ""} className="italic" />
       </div>
 
       <div className="flex items-center gap-1.5 p-3">

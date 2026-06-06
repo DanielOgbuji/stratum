@@ -170,7 +170,7 @@ export default function Home() {
               width: aiLayout.size.width,
               height: aiLayout.size.height,
             }}
-            className="z-30 flex flex-col border border-border bg-popover/75 backdrop-blur-xs shadow-2xl pointer-events-auto select-none overflow-hidden"
+            className="z-30 flex flex-col border border-border bg-popover/85 backdrop-blur-xs shadow-2xl pointer-events-auto select-none overflow-hidden"
           >
             {/* Edge Resizers */}
             <button

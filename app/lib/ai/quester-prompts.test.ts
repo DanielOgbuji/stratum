@@ -6,6 +6,7 @@ import {
   buildPlannerPrompt,
   buildAnswerSystemInstruction,
   createGeminiContents,
+  sanitizeJsonString,
 } from "./quester-prompts"
 
 describe("quester-prompts", () => {
@@ -60,11 +61,11 @@ describe("quester-prompts", () => {
   })
 
   describe("normalizePagesToFetch", () => {
-    it("deduplicates, filters, and slices to maximum 10 pages", () => {
+    it("deduplicates, filters, and slices to maximum 15 pages", () => {
       const pages = [1, 2, 2, 5, 25, 0, 10, 11, 12, 13, 14, 15, 16, 17]
       const result = normalizePagesToFetch(pages, 20)
-      expect(result).toEqual([1, 2, 5, 10, 11, 12, 13, 14, 15, 16])
-      expect(result.length).toBeLessThanOrEqual(10)
+      expect(result).toEqual([1, 2, 5, 10, 11, 12, 13, 14, 15, 16, 17])
+      expect(result.length).toBeLessThanOrEqual(15)
     })
   })
 
@@ -110,6 +111,29 @@ describe("quester-prompts", () => {
         { role: "model", parts: [{ text: "hello" }] },
         { role: "user", parts: [{ text: "next message" }] },
       ])
+    })
+  })
+
+  describe("sanitizeJsonString", () => {
+    it("escapes LaTeX commands while preserving JSON structure", () => {
+      const input = `{"text": "Equation is \\\\alpha and \\\\frac{1}{2} and \\\\theta and \\\\newline but also \\alpha, \\frac{1}{2}, \\theta, and \\newline"}`
+      const sanitized = sanitizeJsonString(input)
+      const parsed = JSON.parse(sanitized)
+      expect(parsed.text).toBe("Equation is \\alpha and \\frac{1}{2} and \\theta and \\newline but also \\alpha, \\frac{1}{2}, \\theta, and \\newline")
+    })
+
+    it("escapes bad symbols like \\$ and \\{ in json", () => {
+      const input = `{"text": "Symbols: \\$ and \\{"}`
+      const sanitized = sanitizeJsonString(input)
+      const parsed = JSON.parse(sanitized)
+      expect(parsed.text).toBe("Symbols: \\$ and \\{")
+    })
+
+    it("does not escape JSON control characters like \\n followed immediately by letters (e.g., \\nKey)", () => {
+      const input = `{"text": "Line one.\\nKey concepts include:"}`
+      const sanitized = sanitizeJsonString(input)
+      const parsed = JSON.parse(sanitized)
+      expect(parsed.text).toBe("Line one.\nKey concepts include:")
     })
   })
 })

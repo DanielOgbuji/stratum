@@ -1,22 +1,24 @@
 import type { RefObject } from "react"
-import { XIcon } from "@phosphor-icons/react"
+import { XIcon, PaperPlaneRightIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 
 const WAVE_BARS = Array.from({ length: 20 }, (_, i) => `wave-bar-${i}`)
 
 interface AIChatListeningPanelProps {
   waveContainerRef: RefObject<HTMLDivElement | null>
-  onToggleListening: () => void
+  onCancel: () => void
+  onStop: () => void
 }
 
 export function AIChatListeningPanel({
   waveContainerRef,
-  onToggleListening,
+  onCancel,
+  onStop,
 }: Readonly<AIChatListeningPanelProps>) {
   return (
     <div className="flex h-fit flex-col justify-between border-t border-border bg-card p-3">
       <div className="flex w-full items-start justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 mt-1">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-none bg-destructive opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-none bg-destructive" />
@@ -25,16 +27,28 @@ export function AIChatListeningPanel({
             Listening...
           </span>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onToggleListening}
-          className="h-6 w-6 rounded-none border border-transparent bg-muted text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          title="Cancel Voice Input"
-        >
-          <XIcon className="size-4" />
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onCancel}
+            className="h-6 w-6 rounded-none border border-border text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            title="Cancel Voice Input"
+          >
+            <XIcon className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="icon"
+            onClick={onStop}
+            className="h-6 w-6 rounded-none bg-primary text-primary-foreground hover:bg-primary/90"
+            title="Transcribe and Send"
+          >
+            <PaperPlaneRightIcon className="size-3.5" />
+          </Button>
+        </div>
       </div>
 
       <div

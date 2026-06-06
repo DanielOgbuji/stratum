@@ -14,6 +14,7 @@ export interface AIChatMessage {
   steps?: Step[]
   model?: string
   keyName?: string
+  sources?: { page: number; hasImage: boolean }[]
 }
 
 export type AIQuickAction = "page" | "outline"

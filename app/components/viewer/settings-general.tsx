@@ -24,7 +24,7 @@ export interface SettingsTabProps {
   onChange: (options: Partial<ViewerOptions>) => void
 }
 
-export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
+export function SettingsGeneral({ options, onChange }: Readonly<SettingsTabProps>) {
   const {
     fileInputRef,
     handleBackgroundImageChange,
@@ -185,7 +185,7 @@ export function SettingsGeneral({ options, onChange }: SettingsTabProps) {
           value={options.zoomRatio}
           valueLabel={`${options.zoomRatio.toFixed(1)}x`}
           min={1.1}
-          max={3.0}
+          max={3}
           step={0.1}
           onValueChange={(zoomRatio) => onChange({ zoomRatio })}
         />

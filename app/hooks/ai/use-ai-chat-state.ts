@@ -3,6 +3,8 @@ import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
 } from "~/hooks/use-stratum-viewer"
+import type { ChatSession, Step } from "~/lib/db"
+import { db } from "~/lib/db"
 import { useSpeech } from "~/hooks/use-speech"
 import { usePdfText } from "~/hooks/use-pdf-text"
 import { useAiHistoryDb } from "~/hooks/ai/use-ai-history-db"
@@ -19,13 +21,10 @@ import {
   createGeminiContents,
   normalizePagesToFetch,
   parsePinnedPageMentions,
+  sanitizeJsonString,
 } from "~/lib/ai/quester-prompts"
 
-export interface Step {
-  page: number
-  highlight: string
-  explanation: string
-}
+export type { Step }
 
 interface Message {
   role: "user" | "model"
@@ -34,6 +33,7 @@ interface Message {
   steps?: Step[]
   model?: string
   keyName?: string
+  sources?: { page: number; hasImage: boolean }[]
 }
 
 interface UseAiChatStateProps {
@@ -53,6 +53,8 @@ export function useAiChatState({
   onPageSelect,
   documentFingerprint,
 }: UseAiChatStateProps) {
+  const [sessions, setSessions] = useState<ChatSession[]>([])
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [inputText, setInputText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -61,10 +63,12 @@ export function useAiChatState({
   const [activeVisualPages, setActiveVisualPages] = useState<number[]>([])
   const [referencedPages, setReferencedPages] = useState<number[]>([])
 
-  const { isIndexing: isEmbeddingIndexing, searchVectors } = usePdfEmbeddings(
-    pdfDocument,
-    documentFingerprint
-  )
+  const {
+    isIndexing: isEmbeddingIndexing,
+    indexedCount: embeddingIndexedCount,
+    totalCount: embeddingTotalCount,
+    searchVectors,
+  } = usePdfEmbeddings(pdfDocument, documentFingerprint)
 
   const toggleVisualPage = useCallback((pageNum: number) => {
     setActiveVisualPages((prev) =>
@@ -72,6 +76,10 @@ export function useAiChatState({
         ? prev.filter((p) => p !== pageNum)
         : [...prev, pageNum]
     )
+  }, [])
+
+  const removeReferencedPage = useCallback((pageNum: number) => {
+    setReferencedPages((prev) => prev.filter((p) => p !== pageNum))
   }, [])
 
   // Stepper & Autoplay states
@@ -101,7 +109,15 @@ export function useAiChatState({
     undefined
   )
 
-  const { loadHistory, saveMessage, clearHistory } = useAiHistoryDb()
+  const {
+    loadHistory,
+    saveMessage,
+    clearSessionHistory,
+    loadSessions,
+    createSession,
+    deleteSession,
+    renameSession,
+  } = useAiHistoryDb()
   const { extractPageText, searchPages } = usePdfText(pdfDocument)
 
   // Speech Handlers
@@ -190,9 +206,72 @@ export function useAiChatState({
     }
   }, [stopSpeaking])
 
-  // Load chat log history when document changes
+  const startStepper = useCallback((messageSteps: Step[]) => {
+    if (!messageSteps || messageSteps.length === 0) return
+    setIsAutoplayActive(false)
+    stopSpeaking()
+    setIsSpeakingActive(false)
+    setSteps(messageSteps)
+    setCurrentStepIndex(0)
+    setAutoplayProgress(0)
+    setIsPageTurning(false)
+    lastNavigatedStepIndexRef.current = null
+    lastSpokenStepIndexRef.current = null
+    if (pageTurnTimeoutRef.current) {
+      clearTimeout(pageTurnTimeoutRef.current)
+      pageTurnTimeoutRef.current = null
+    }
+    setIsAutoplayActive(true)
+  }, [stopSpeaking])
+
+  const createNewSession = useCallback(async () => {
+    if (!documentFingerprint) return
+    const title = `Chat Session ${sessions.length + 1}`
+    const newSess = await createSession(documentFingerprint, title)
+    setSessions((prev) => [newSess, ...prev])
+    setCurrentSessionId(newSess.id)
+    exitStepper()
+  }, [documentFingerprint, sessions.length, createSession, exitStepper])
+
+  const switchSession = useCallback((sessionId: string) => {
+    setCurrentSessionId(sessionId)
+    exitStepper()
+  }, [exitStepper])
+
+  const deleteSessionHandler = useCallback(async (sessionId: string) => {
+    await deleteSession(sessionId)
+    setSessions((prev) => {
+      const nextSessions = prev.filter((s) => s.id !== sessionId)
+      if (currentSessionId === sessionId) {
+        if (nextSessions.length > 0) {
+          setCurrentSessionId(nextSessions[0].id)
+        } else {
+          if (documentFingerprint) {
+            createSession(documentFingerprint, "Chat Session 1").then((newSess) => {
+              setSessions([newSess])
+              setCurrentSessionId(newSess.id)
+            })
+          }
+        }
+      }
+      return nextSessions
+    })
+    exitStepper()
+  }, [currentSessionId, deleteSession, documentFingerprint, createSession, exitStepper])
+
+  const renameSessionHandler = useCallback(async (sessionId: string, title: string) => {
+    if (!title.trim()) return
+    await renameSession(sessionId, title)
+    setSessions((prev) =>
+      prev.map((s) => (s.id === sessionId ? { ...s, title, updatedAt: Date.now() } : s))
+    )
+  }, [renameSession])
+
+  // Load sessions and migrate legacy chat logs
   useEffect(() => {
     if (!documentFingerprint) {
+      setSessions([])
+      setCurrentSessionId(null)
       setMessages([
         {
           role: "model",
@@ -204,7 +283,44 @@ export function useAiChatState({
       return
     }
 
-    loadHistory(documentFingerprint).then((history) => {
+    const initSessions = async () => {
+      try {
+        const legacyRecords = await db.chatHistory
+          .where("documentId")
+          .equals(documentFingerprint)
+          .toArray()
+        const unassigned = legacyRecords.filter((m) => !m.sessionId)
+        if (unassigned.length > 0) {
+          for (const msg of unassigned) {
+            if (msg.id !== undefined) {
+              await db.chatHistory.update(msg.id, { sessionId: documentFingerprint })
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Migration failed:", err)
+      }
+
+      const existingSessions = await loadSessions(documentFingerprint)
+      let activeSession: ChatSession
+      if (existingSessions.length === 0) {
+        activeSession = await createSession(documentFingerprint, "Chat Session 1", documentFingerprint)
+        setSessions([activeSession])
+      } else {
+        activeSession = existingSessions[0]
+        setSessions(existingSessions)
+      }
+      setCurrentSessionId(activeSession.id)
+    }
+
+    initSessions()
+  }, [documentFingerprint, loadSessions, createSession])
+
+  // Load message logs when active session changes
+  useEffect(() => {
+    if (!currentSessionId) return
+
+    loadHistory(currentSessionId).then((history) => {
       if (history.length > 0) {
         setMessages(
           history.map((h) => ({
@@ -213,6 +329,8 @@ export function useAiChatState({
             timestamp: new Date(h.timestamp),
             model: h.model,
             keyName: h.keyName,
+            sources: h.sources,
+            steps: h.steps,
           }))
         )
       } else {
@@ -226,7 +344,7 @@ export function useAiChatState({
         ])
       }
     })
-  }, [documentFingerprint, loadHistory])
+  }, [currentSessionId, loadHistory])
 
   // Handles sending message to proxy route
   const sendMessage = useCallback(
@@ -238,7 +356,9 @@ export function useAiChatState({
       exitStepper()
 
       // Save user message to IndexedDB and state
-      await saveMessage(documentFingerprint, "user", text)
+      if (currentSessionId) {
+        await saveMessage(documentFingerprint, currentSessionId, "user", text)
+      }
       const userMessage: Message = {
         role: "user",
         content: text,
@@ -256,7 +376,7 @@ export function useAiChatState({
         )
 
         // 2. Retrieval Planner Step
-        let pagesToFetch: number[] = []
+        let plannerPages: number[] = []
         try {
           const plannerPrompt = buildPlannerPrompt({
             text,
@@ -290,7 +410,7 @@ export function useAiChatState({
               pagesToFetch?: number[]
             }
             if (Array.isArray(parsedPlanner.pagesToFetch)) {
-              pagesToFetch = parsedPlanner.pagesToFetch
+              plannerPages = parsedPlanner.pagesToFetch
             }
           }
         } catch (err) {
@@ -298,18 +418,26 @@ export function useAiChatState({
             "Gemini planner failed, falling back to keyword search:",
             err
           )
-          pagesToFetch = await searchPages(text)
+          plannerPages = await searchPages(text)
         }
 
-        // Merge automatic retrieval results with explicitly pinned page lists and semantic search
+        // Prioritized Merge: 1. Pinned Pages -> 2. Semantic Vector Pages -> 3. Planner Pages
         const semanticPages = await searchVectors(text)
+        const pagesToFetch: number[] = []
+
+        mergedPinnedPages.forEach((p) => {
+          if (!pagesToFetch.includes(p)) {
+            pagesToFetch.push(p)
+          }
+        })
+
         semanticPages.forEach((p) => {
           if (!pagesToFetch.includes(p)) {
             pagesToFetch.push(p)
           }
         })
 
-        mergedPinnedPages.forEach((p) => {
+        plannerPages.forEach((p) => {
           if (!pagesToFetch.includes(p)) {
             pagesToFetch.push(p)
           }
@@ -413,7 +541,7 @@ export function useAiChatState({
         }
         const textResponse =
           data.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-        let responseJson = JSON.parse(textResponse) as {
+        let responseJson = JSON.parse(sanitizeJsonString(textResponse)) as {
           text: string
           steps?: Step[]
           requestImage?: { page: number; reason: string }
@@ -477,9 +605,9 @@ export function useAiChatState({
                 const retryData = (await retryResponse.json()) as {
                   candidates?: { content?: { parts?: { text?: string }[] } }[]
                 }
-                const retryTextResponse =
+                 const retryTextResponse =
                   retryData.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-                responseJson = JSON.parse(retryTextResponse) as {
+                responseJson = JSON.parse(sanitizeJsonString(retryTextResponse)) as {
                   text: string
                   steps?: Step[]
                 }
@@ -492,13 +620,23 @@ export function useAiChatState({
 
         // 5. Save model reply to DB and state
         const activeAiInfo = getActiveAiInfo()
-        await saveMessage(
-          documentFingerprint,
-          "model",
-          responseJson.text,
-          activeAiInfo.model,
-          activeAiInfo.keyName
-        )
+        const sources = uniquePages.map((pageNum) => ({
+          page: pageNum,
+          hasImage: pagesToCapture.includes(pageNum),
+        }))
+
+        if (currentSessionId) {
+          await saveMessage(
+            documentFingerprint,
+            currentSessionId,
+            "model",
+            responseJson.text,
+            activeAiInfo.model,
+            activeAiInfo.keyName,
+            sources,
+            responseJson.steps
+          )
+        }
         const aiMessage: Message = {
           role: "model",
           content: responseJson.text || "I was unable to answer that.",
@@ -506,6 +644,7 @@ export function useAiChatState({
           steps: responseJson.steps,
           model: activeAiInfo.model,
           keyName: activeAiInfo.keyName,
+          sources,
         }
         setMessages((prev) => [...prev, aiMessage])
 
@@ -682,8 +821,8 @@ export function useAiChatState({
 
   // Clear chat log
   const clearChat = useCallback(async () => {
-    if (!documentFingerprint) return
-    await clearHistory(documentFingerprint)
+    if (!currentSessionId) return
+    await clearSessionHistory(currentSessionId)
     exitStepper()
     stopSpeaking()
     stopListening()
@@ -695,8 +834,8 @@ export function useAiChatState({
       },
     ])
   }, [
-    documentFingerprint,
-    clearHistory,
+    currentSessionId,
+    clearSessionHistory,
     stopSpeaking,
     stopListening,
     exitStepper,
@@ -750,6 +889,13 @@ export function useAiChatState({
     activeHighlight,
     stopSpeaking,
     stopListening,
+    // Session states and actions
+    sessions,
+    currentSessionId,
+    createNewSession,
+    switchSession,
+    deleteSession: deleteSessionHandler,
+    renameSession: renameSessionHandler,
     // Stepper exports
     pinnedPages,
     togglePinPage,
@@ -761,10 +907,14 @@ export function useAiChatState({
     prevStep,
     toggleAutoplay,
     exitStepper,
+    startStepper,
     // Visual Context & Embedding indexer
     activeVisualPages,
     toggleVisualPage,
     referencedPages,
     isEmbeddingIndexing,
+    embeddingIndexedCount,
+    embeddingTotalCount,
+    removeReferencedPage,
   }
 }
