@@ -1,4 +1,4 @@
-import { TrashIcon, XIcon } from "@phosphor-icons/react"
+import { TrashIcon, XIcon, PlusIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 
 interface AIChatHeaderProps {
@@ -6,6 +6,7 @@ interface AIChatHeaderProps {
   isStepping: boolean
   onClearChat: () => void
   onClose: () => void
+  onNewSession?: () => void
   onMouseDown?: (e: React.MouseEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
 }
@@ -15,6 +16,7 @@ export function AIChatHeader({
   isStepping,
   onClearChat,
   onClose,
+  onNewSession,
   onMouseDown,
   onTouchStart,
 }: Readonly<AIChatHeaderProps>) {
@@ -39,6 +41,18 @@ export function AIChatHeader({
       </div>
 
       <div className="relative z-10 flex items-center gap-1.5">
+        {onNewSession && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-none bg-muted text-muted-foreground hover:text-foreground"
+            onClick={onNewSession}
+            disabled={isLoading}
+            title="Start New Chat Session"
+          >
+            <PlusIcon className="size-4" />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"

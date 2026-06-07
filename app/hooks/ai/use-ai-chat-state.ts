@@ -22,9 +22,21 @@ import {
   normalizePagesToFetch,
   parsePinnedPageMentions,
   sanitizeJsonString,
+  filterOutlineTree,
 } from "~/lib/ai/quester-prompts"
 
 export type { Step }
+
+function isMathQuery(text: string): boolean {
+  const mathKeywords = [
+    "equation", "formula", "math", "solve", "calculus", "theorem", "integral", "derivative",
+    "matrix", "vector", "function", "variable", "sum", "fraction", "algebra"
+  ]
+  const textLower = text.toLowerCase()
+  const hasKeyword = mathKeywords.some((keyword) => textLower.includes(keyword))
+  const hasMathSymbol = /[\^\\+\-*\/=_]/.test(text)
+  return hasKeyword || hasMathSymbol
+}
 
 interface Message {
   role: "user" | "model"
@@ -409,13 +421,25 @@ export function useAiChatState({
           new Set([...pinnedPages, ...typedPinnedPages])
         )
 
+        // 1. Run local semantic search first
+        const semanticPages = await searchVectors(text)
+
+        // Check if indexing is sufficiently progressed (>= 50%) to use outline filtering
+        const isFullyIndexed =
+          (embeddingIndexedCount / (embeddingTotalCount || 1)) >= 0.5
+
+        const filteredOutline = isFullyIndexed
+          ? filterOutlineTree(outline, semanticPages)
+          : outline
+
         // 2. Retrieval Planner Step
         let plannerPages: number[] = []
         try {
           const plannerPrompt = buildPlannerPrompt({
             text,
             currentPage,
-            outline,
+            outline: filteredOutline,
+            semanticMatches: isFullyIndexed ? semanticPages : [],
           })
 
           const plannerResponse = await fetchGeminiContent({
@@ -456,7 +480,6 @@ export function useAiChatState({
         }
 
         // Prioritized Merge: 1. Pinned Pages -> 2. Semantic Vector Pages -> 3. Planner Pages
-        const semanticPages = await searchVectors(text)
         const pagesToFetch: number[] = []
 
         mergedPinnedPages.forEach((p) => {
@@ -502,8 +525,14 @@ export function useAiChatState({
         }
 
         // Render screenshots of the current page and explicitly enabled pages
+        // If query is math-related, auto-capture all retrieved context pages
+        const isMath = isMathQuery(text)
         const pagesToCapture = Array.from(
-          new Set([currentPage, ...activeVisualPages])
+          new Set([
+            currentPage,
+            ...activeVisualPages,
+            ...(isMath ? uniquePages : []),
+          ])
         )
         const visualParts = await Promise.all(
           pagesToCapture.map(async (pageNum) => {
@@ -545,7 +574,7 @@ export function useAiChatState({
         const systemInstruction = buildAnswerSystemInstruction({
           currentPage,
           pageCount,
-          outline,
+          outline: filteredOutline,
           contextText,
         })
 

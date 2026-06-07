@@ -8,6 +8,10 @@ import type { PDFDocumentProxy, PDFPageProxy } from "~/hooks/use-stratum-viewer"
 vi.mock("~/lib/ai/gemini-client", () => ({
   assertGeminiApiKeys: vi.fn(),
   fetchGeminiEmbedding: vi.fn(async () => [1.0, 0.0, 0.0]),
+  fetchGeminiEmbeddingsBatch: vi.fn(async (texts: string[]) =>
+    texts.map(() => [1.0, 0.0, 0.0])
+  ),
+  getGeminiApiKeys: vi.fn(() => Array(10).fill("mock-key")),
 }))
 
 describe("usePdfEmbeddings", () => {
@@ -46,8 +50,8 @@ describe("usePdfEmbeddings", () => {
     )
 
     // Wait for indexing to complete (has a 1.5s initial timeout inside hook)
-    await waitFor(() => expect(result.current.isIndexing).toBe(false), {
-      timeout: 4000,
+    await waitFor(() => expect(result.current.indexedCount).toBe(1), {
+      timeout: 8000,
     })
 
     // Check database

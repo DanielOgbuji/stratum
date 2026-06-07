@@ -7,6 +7,7 @@ import {
   buildAnswerSystemInstruction,
   createGeminiContents,
   sanitizeJsonString,
+  filterOutlineForPrompt,
 } from "./quester-prompts"
 
 describe("quester-prompts", () => {
@@ -93,9 +94,61 @@ describe("quester-prompts", () => {
         outline: [],
         contextText: "Some context",
       })
-      expect(instruction).toContain("DETAILED & MULTI-STEP RESPONSE MANDATE")
+      expect(instruction).toContain("DETAILED, CONNECTED MULTI-STEP RESPONSE MANDATE")
       expect(instruction).toContain("semantic depth")
-      expect(instruction).toContain("roundabout trips")
+      expect(instruction).toContain("LOGICAL AND SELF-CONTAINED HIGHLIGHTS")
+    })
+  })
+
+  describe("filterOutlineTree & filterOutlineForPrompt", () => {
+    const outline = [
+      {
+        title: "Chapter 1",
+        pageNumber: 1,
+        items: [
+          {
+            title: "Section 1.1",
+            pageNumber: 5,
+            items: [],
+          },
+          {
+            title: "Section 1.2",
+            pageNumber: 10,
+            items: [],
+          },
+        ],
+      },
+      {
+        title: "Chapter 2",
+        pageNumber: 20,
+        items: [
+          {
+            title: "Section 2.1",
+            pageNumber: 25,
+            items: [],
+          },
+        ],
+      },
+    ]
+
+    it("keeps only chapters and close matches", () => {
+      const result = filterOutlineForPrompt(outline, [10])
+      expect(result).toEqual([
+        { title: "Chapter 1", page: 1 },
+        { title: "Section 1.2", page: 10 },
+        { title: "Chapter 2", page: 20 },
+      ])
+    })
+
+    it("returns full outline if semanticMatches is empty or not provided", () => {
+      const resultEmpty = filterOutlineForPrompt(outline, [])
+      expect(resultEmpty).toEqual([
+        { title: "Chapter 1", page: 1 },
+        { title: "Section 1.1", page: 5 },
+        { title: "Section 1.2", page: 10 },
+        { title: "Chapter 2", page: 20 },
+        { title: "Section 2.1", page: 25 },
+      ])
     })
   })
 
@@ -134,6 +187,13 @@ describe("quester-prompts", () => {
       const sanitized = sanitizeJsonString(input)
       const parsed = JSON.parse(sanitized)
       expect(parsed.text).toBe("Line one.\nKey concepts include:")
+    })
+
+    it("escapes newly supported LaTeX math symbols correctly (e.g., \\transpose, \\beta, \\tfrac, \\rho)", () => {
+      const input = `{"text": "Math: \\transpose and \\beta and \\tfrac{a}{b} and \\rho"}`
+      const sanitized = sanitizeJsonString(input)
+      const parsed = JSON.parse(sanitized)
+      expect(parsed.text).toBe("Math: \\transpose and \\beta and \\tfrac{a}{b} and \\rho")
     })
   })
 })
