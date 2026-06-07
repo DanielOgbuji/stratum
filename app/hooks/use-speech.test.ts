@@ -245,4 +245,80 @@ describe("useSpeech", () => {
     expect(mockFetch).not.toHaveBeenCalled()
     expect(mockAudioPlay).toHaveBeenCalled()
   })
+
+  it("updates isSpeakingLoading and speakingText states during speech lifecycle", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    let resolveFetch: any
+    const fetchPromise = new Promise((resolve) => {
+      resolveFetch = resolve
+    })
+
+    window.fetch = vi.fn().mockImplementation(() => fetchPromise.then(() => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
+      })
+    })))
+
+    const { result } = renderHook(() => useSpeech())
+
+    let speakPromise: Promise<void>
+    act(() => {
+      speakPromise = result.current.speak("Loading state test: $x+y=z$")
+    })
+
+    // States should be loading
+    expect(result.current.isSpeakingLoading).toBe(true)
+    expect(result.current.speakingText).toBe("Loading state test: $x+y=z$")
+
+    // Resolve API fetch
+    await act(async () => {
+      resolveFetch()
+      await speakPromise
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    // States should be reset
+    expect(result.current.isSpeakingLoading).toBe(false)
+    expect(result.current.speakingText).toBe(null)
+  })
+
+  it("cancels previous concurrent speak calls to prevent overlapping playback", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    const fetches: any[] = []
+    window.fetch = vi.fn().mockImplementation(() => {
+      let resolveFetch: any
+      const p = new Promise((resolve) => { resolveFetch = resolve })
+      fetches.push({ p, resolveFetch })
+      return p.then(() => ({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
+        })
+      }))
+    })
+
+    const { result } = renderHook(() => useSpeech())
+
+    let speakPromise1: Promise<void>
+    let speakPromise2: Promise<void>
+
+    act(() => {
+      speakPromise1 = result.current.speak("First formula: $a+b=c$")
+    })
+    act(() => {
+      speakPromise2 = result.current.speak("Second formula: $x+y=z$")
+    })
+
+    // Resolve both fetches
+    await act(async () => {
+      fetches[0].resolveFetch()
+      fetches[1].resolveFetch()
+      await speakPromise1
+      await speakPromise2
+    })
+
+    // First speak call should have been aborted due to counter mismatch, so audio should have been played only once (for the second request)
+    expect(mockAudioPlay).toHaveBeenCalledTimes(1)
+  })
 })

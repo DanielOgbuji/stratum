@@ -154,6 +154,8 @@ export function useAiChatState({
     speak,
     stopSpeaking,
     preload,
+    isSpeakingLoading,
+    speakingText,
   } = useSpeech({
     onResult: handleVoiceResult,
     onSpeakEnd: handleSpeakEnd,
@@ -972,6 +974,8 @@ export function useAiChatState({
     speak,
     stopSpeaking,
     stopListening,
+    isSpeakingLoading,
+    speakingText,
     // Session states and actions
     sessions,
     currentSessionId,

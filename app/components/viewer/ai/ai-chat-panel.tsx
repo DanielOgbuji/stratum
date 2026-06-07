@@ -146,6 +146,8 @@ interface AIChatPanelProps {
   onStopListening: () => void
   onSendMessage: (text: string) => void
   onSpeak?: (text: string) => void
+  isSpeakingLoading?: boolean
+  speakingText?: string | null
   onPageSelect: (page: number) => void
   onClearChat: () => void
   onQuickAction: (type: AIQuickAction) => void
@@ -201,6 +203,8 @@ export function AIChatPanel({
   onStopListening,
   onSendMessage,
   onSpeak,
+  isSpeakingLoading,
+  speakingText,
   onPageSelect,
   onClearChat,
   onQuickAction,
@@ -383,6 +387,8 @@ export function AIChatPanel({
               onPageSelect={onPageSelect}
               onStartStepper={onStartStepper}
               onSpeak={onSpeak}
+              isSpeakingLoading={isSpeakingLoading}
+              speakingText={speakingText}
             />
 
             {speechError && (

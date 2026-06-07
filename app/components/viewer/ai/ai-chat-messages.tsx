@@ -13,6 +13,8 @@ interface AIChatMessagesProps {
   onPageSelect?: (page: number) => void
   onStartStepper?: (steps: Step[]) => void
   onSpeak?: (text: string) => void
+  isSpeakingLoading?: boolean
+  speakingText?: string | null
 }
 
 function CopyButton({ text }: Readonly<{ text: string }>) {
@@ -44,16 +46,21 @@ function CopyButton({ text }: Readonly<{ text: string }>) {
   )
 }
 
-function SpeakButton({ text, onSpeak }: Readonly<{ text: string; onSpeak?: (text: string) => void }>) {
+function SpeakButton({ text, onSpeak, isLoading }: Readonly<{ text: string; onSpeak?: (text: string) => void; isLoading: boolean }>) {
   if (!onSpeak) return null
   return (
     <button
       type="button"
       onClick={() => onSpeak(text)}
-      className="inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
-      title="Speak Message"
+      disabled={isLoading}
+      className={`inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none ${isLoading ? "text-primary cursor-wait" : "text-muted-foreground"}`}
+      title={isLoading ? "Loading Audio..." : "Speak Message"}
     >
-      <SpeakerHighIcon className="size-3" />
+      {isLoading ? (
+        <CircleNotchIcon className="size-3 animate-spin text-primary" />
+      ) : (
+        <SpeakerHighIcon className="size-3" />
+      )}
     </button>
   )
 }
@@ -65,6 +72,8 @@ export function AIChatMessages({
   onPageSelect,
   onStartStepper,
   onSpeak,
+  isSpeakingLoading = false,
+  speakingText = null,
 }: Readonly<AIChatMessagesProps>) {
   return (
     <div className="min-h-0 flex-1">
@@ -97,7 +106,7 @@ export function AIChatMessages({
                 </span>
                 
                 <CopyButton text={message.content} />
-                <SpeakButton text={message.content} onSpeak={onSpeak} />
+                <SpeakButton text={message.content} onSpeak={onSpeak} isLoading={speakingText === message.content && isSpeakingLoading} />
 
                 {message.role === "model" && message.steps && message.steps.length > 0 && (
                   <>
