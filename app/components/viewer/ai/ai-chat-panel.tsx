@@ -412,8 +412,8 @@ export function AIChatPanel({
                       variant="outline"
                       size="sm"
                       className="h-6 px-2.5 rounded-none text-[9px] font-bold flex items-center gap-1 border-primary/20 text-sidebar-primary hover:bg-primary/5 cursor-pointer"
-                      onClick={async () => {
-                        await onNewSession()
+                      onClick={() => {
+                        onNewSession()
                         setActiveTab("chat")
                       }}
                     >
