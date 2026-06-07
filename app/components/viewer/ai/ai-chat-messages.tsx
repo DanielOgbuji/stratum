@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react"
-import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon, SpeakerHighIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon, SpeakerHighIcon, SpeakerXIcon } from "@phosphor-icons/react"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "~/components/ui/popover"
 import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
@@ -14,6 +14,7 @@ interface AIChatMessagesProps {
   onStartStepper?: (steps: Step[]) => void
   onSpeak?: (text: string) => void
   isSpeakingLoading?: boolean
+  isSpeaking?: boolean
   speakingText?: string | null
 }
 
@@ -46,18 +47,31 @@ function CopyButton({ text }: Readonly<{ text: string }>) {
   )
 }
 
-function SpeakButton({ text, onSpeak, isLoading }: Readonly<{ text: string; onSpeak?: (text: string) => void; isLoading: boolean }>) {
+function SpeakButton({
+  text,
+  onSpeak,
+  isLoading,
+  isSpeaking,
+}: Readonly<{
+  text: string
+  onSpeak?: (text: string) => void
+  isLoading: boolean
+  isSpeaking: boolean
+}>) {
   if (!onSpeak) return null
   return (
     <button
       type="button"
       onClick={() => onSpeak(text)}
-      disabled={isLoading}
-      className={`inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none ${isLoading ? "text-primary cursor-wait" : "text-muted-foreground"}`}
-      title={isLoading ? "Loading Audio..." : "Speak Message"}
+      className={`inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none ${
+        isLoading ? "text-primary cursor-wait" : isSpeaking ? "text-primary" : "text-muted-foreground"
+      }`}
+      title={isLoading ? "Loading Audio..." : isSpeaking ? "Stop Playing" : "Speak Message"}
     >
       {isLoading ? (
         <CircleNotchIcon className="size-3 animate-spin text-primary" />
+      ) : isSpeaking ? (
+        <SpeakerXIcon className="size-3" />
       ) : (
         <SpeakerHighIcon className="size-3" />
       )}
@@ -73,6 +87,7 @@ export function AIChatMessages({
   onStartStepper,
   onSpeak,
   isSpeakingLoading = false,
+  isSpeaking = false,
   speakingText = null,
 }: Readonly<AIChatMessagesProps>) {
   return (
@@ -106,7 +121,14 @@ export function AIChatMessages({
                 </span>
                 
                 <CopyButton text={message.content} />
-                <SpeakButton text={message.content} onSpeak={onSpeak} isLoading={speakingText === message.content && isSpeakingLoading} />
+                {message.role === "model" && (
+                  <SpeakButton
+                    text={message.content}
+                    onSpeak={onSpeak}
+                    isLoading={speakingText === message.content && isSpeakingLoading}
+                    isSpeaking={speakingText === message.content && isSpeaking}
+                  />
+                )}
 
                 {message.role === "model" && message.steps && message.steps.length > 0 && (
                   <>

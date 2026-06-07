@@ -147,6 +147,7 @@ interface AIChatPanelProps {
   onSendMessage: (text: string) => void
   onSpeak?: (text: string) => void
   isSpeakingLoading?: boolean
+  isSpeaking?: boolean
   speakingText?: string | null
   onPageSelect: (page: number) => void
   onClearChat: () => void
@@ -204,6 +205,7 @@ export function AIChatPanel({
   onSendMessage,
   onSpeak,
   isSpeakingLoading,
+  isSpeaking,
   speakingText,
   onPageSelect,
   onClearChat,
@@ -388,6 +390,7 @@ export function AIChatPanel({
               onStartStepper={onStartStepper}
               onSpeak={onSpeak}
               isSpeakingLoading={isSpeakingLoading}
+              isSpeaking={isSpeaking}
               speakingText={speakingText}
             />
 

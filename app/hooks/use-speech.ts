@@ -170,6 +170,7 @@ export function useSpeech(options?: UseSpeechOptions) {
   const [transcript, setTranscript] = useState("")
   const [speechError, setSpeechError] = useState<string | null>(null)
   const [isSpeakingLoading, setIsSpeakingLoading] = useState(false)
+  const [isSpeaking, setIsSpeaking] = useState(false)
   const [speakingText, setSpeakingText] = useState<string | null>(null)
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -369,7 +370,7 @@ export function useSpeech(options?: UseSpeechOptions) {
     }
   }, [])
 
-  const speakLocalFallback = useCallback((cleanText: string) => {
+  const speakLocalFallback = useCallback((cleanText: string, currentRequestId?: number) => {
     if (typeof window === "undefined" || !window.speechSynthesis) {
       console.warn("Speech synthesis is not supported in this browser.")
       return
@@ -388,9 +389,27 @@ export function useSpeech(options?: UseSpeechOptions) {
       utterance.voice = preferredVoice
     }
 
+    utterance.onstart = () => {
+      if (!currentRequestId || currentRequestId === speakRequestRef.current) {
+        setIsSpeakingLoading(false)
+        setIsSpeaking(true)
+      }
+    }
+
     utterance.onend = () => {
+      if (!currentRequestId || currentRequestId === speakRequestRef.current) {
+        setIsSpeaking(false)
+        setSpeakingText(null)
+      }
       if (optionsRef.current?.onSpeakEnd) {
         optionsRef.current.onSpeakEnd()
+      }
+    }
+
+    utterance.onerror = () => {
+      if (!currentRequestId || currentRequestId === speakRequestRef.current) {
+        setIsSpeaking(false)
+        setSpeakingText(null)
       }
     }
 
@@ -477,13 +496,12 @@ export function useSpeech(options?: UseSpeechOptions) {
   }, [addWavHeader])
 
   const speak = useCallback(async (text: string) => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel()
+    if (speakingText === text) {
+      stopSpeaking()
+      return
     }
-    if (audioRef.current) {
-      audioRef.current.pause()
-      audioRef.current = null
-    }
+
+    stopSpeaking()
 
     const cleanText = text
       .replace(/\$/g, "")
@@ -499,11 +517,13 @@ export function useSpeech(options?: UseSpeechOptions) {
 
     const currentRequestId = ++speakRequestRef.current
     setIsSpeakingLoading(true)
+    setIsSpeaking(false)
     setSpeakingText(text)
 
-    const clearLoading = () => {
+    const clearAllSpeechStates = () => {
       if (currentRequestId === speakRequestRef.current) {
         setIsSpeakingLoading(false)
+        setIsSpeaking(false)
         setSpeakingText(null)
       }
     }
@@ -515,9 +535,12 @@ export function useSpeech(options?: UseSpeechOptions) {
         const audio = new Audio(audioUrl)
         audioRef.current = audio
 
+        setIsSpeakingLoading(false)
+        setIsSpeaking(true)
+
         audio.onended = () => {
           audioRef.current = null
-          clearLoading()
+          clearAllSpeechStates()
           if (optionsRef.current?.onSpeakEnd) {
             optionsRef.current.onSpeakEnd()
           }
@@ -525,16 +548,16 @@ export function useSpeech(options?: UseSpeechOptions) {
 
         audio.onerror = (e) => {
           console.warn("Cached audio playback error, falling back to local speech synthesis:", e)
-          clearLoading()
-          speakLocalFallback(cleanText)
+          clearAllSpeechStates()
+          speakLocalFallback(cleanText, currentRequestId)
         }
 
         await audio.play()
         return
       } catch (err) {
         console.warn("Cached playback failed, falling back to local speech synthesis:", err)
-        clearLoading()
-        speakLocalFallback(cleanText)
+        clearAllSpeechStates()
+        speakLocalFallback(cleanText, currentRequestId)
         return
       }
     }
@@ -548,8 +571,7 @@ export function useSpeech(options?: UseSpeechOptions) {
       )
 
     if (!useAi) {
-      clearLoading()
-      speakLocalFallback(cleanText)
+      speakLocalFallback(cleanText, currentRequestId)
       return
     }
 
@@ -568,9 +590,12 @@ export function useSpeech(options?: UseSpeechOptions) {
       const audio = new Audio(audioUrl)
       audioRef.current = audio
 
+      setIsSpeakingLoading(false)
+      setIsSpeaking(true)
+
       audio.onended = () => {
         audioRef.current = null
-        clearLoading()
+        clearAllSpeechStates()
         if (optionsRef.current?.onSpeakEnd) {
           optionsRef.current.onSpeakEnd()
         }
@@ -578,8 +603,8 @@ export function useSpeech(options?: UseSpeechOptions) {
 
       audio.onerror = (e) => {
         console.warn("Audio playback error, falling back to local speech synthesis:", e)
-        clearLoading()
-        speakLocalFallback(cleanText)
+        clearAllSpeechStates()
+        speakLocalFallback(cleanText, currentRequestId)
       }
 
       await audio.play()
@@ -588,14 +613,15 @@ export function useSpeech(options?: UseSpeechOptions) {
         return
       }
       console.warn("Gemini speech synthesis failed, falling back to local speech synthesis:", err)
-      clearLoading()
-      speakLocalFallback(cleanText)
+      clearAllSpeechStates()
+      speakLocalFallback(cleanText, currentRequestId)
     }
-  }, [speakLocalFallback, addWavHeader])
+  }, [speakLocalFallback, addWavHeader, speakingText])
 
   const stopSpeaking = useCallback(() => {
     speakRequestRef.current++
     setIsSpeakingLoading(false)
+    setIsSpeaking(false)
     setSpeakingText(null)
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel()
@@ -618,6 +644,7 @@ export function useSpeech(options?: UseSpeechOptions) {
     stopSpeaking,
     preload,
     isSpeakingLoading,
+    isSpeaking,
     speakingText,
   }
 }

@@ -26,7 +26,12 @@ describe("useSpeech", () => {
     }
   }
 
-  const mockSpeak = vi.fn()
+  const mockSpeak = vi.fn().mockImplementation((utterance: any) => {
+    if (utterance.onstart) utterance.onstart()
+    setTimeout(() => {
+      if (utterance.onend) utterance.onend()
+    }, 10)
+  })
   const mockCancel = vi.fn()
   const mockGetVoices = vi.fn().mockReturnValue([
     { name: "Google US English Natural", lang: "en-US" }
@@ -41,12 +46,11 @@ describe("useSpeech", () => {
   class MockSpeechSynthesisUtterance {
     text: string = ""
     voice: any = null
+    onstart: (() => void) | null = null
     onend: (() => void) | null = null
+    onerror: (() => void) | null = null
     constructor(text: string) {
       this.text = text
-      setTimeout(() => {
-        if (this.onend) this.onend()
-      }, 10)
     }
   }
 
@@ -320,5 +324,64 @@ describe("useSpeech", () => {
 
     // First speak call should have been aborted due to counter mismatch, so audio should have been played only once (for the second request)
     expect(mockAudioPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it("differentiates between loading and speaking states", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    let resolveFetch: any
+    const fetchPromise = new Promise((resolve) => {
+      resolveFetch = resolve
+    })
+
+    window.fetch = vi.fn().mockImplementation(() => fetchPromise.then(() => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
+      })
+    })))
+
+    const { result } = renderHook(() => useSpeech())
+
+    let speakPromise: Promise<void>
+    act(() => {
+      speakPromise = result.current.speak("Formula text: $a+b=c$")
+    })
+
+    // Assert it is loading, NOT speaking/playing yet
+    expect(result.current.isSpeakingLoading).toBe(true)
+    expect(result.current.isSpeaking).toBe(false)
+    expect(result.current.speakingText).toBe("Formula text: $a+b=c$")
+
+    // Resolve API fetch
+    await act(async () => {
+      resolveFetch()
+      await speakPromise
+    })
+
+    // Assert it is speaking/playing, NOT loading anymore
+    expect(result.current.isSpeakingLoading).toBe(false)
+    expect(result.current.isSpeaking).toBe(true)
+    expect(result.current.speakingText).toBe("Formula text: $a+b=c$")
+  })
+
+  it("pauses/stops playback when speak is called on the already speaking text", async () => {
+    const { result } = renderHook(() => useSpeech())
+
+    // Direct plain text -> local speech fallback immediately transitions to speaking/playing
+    act(() => {
+      result.current.speak("Plain text to speak")
+    })
+
+    expect(result.current.isSpeaking).toBe(true)
+    expect(result.current.speakingText).toBe("Plain text to speak")
+
+    // Toggle by speaking same text again
+    act(() => {
+      result.current.speak("Plain text to speak")
+    })
+
+    // Should stop playing and clear states
+    expect(result.current.isSpeaking).toBe(false)
+    expect(result.current.speakingText).toBe(null)
   })
 })
