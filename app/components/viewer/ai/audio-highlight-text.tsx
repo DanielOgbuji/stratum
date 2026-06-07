@@ -8,6 +8,55 @@ interface AudioHighlightTextProps {
   className?: string
 }
 
+// Math-safe sentence splitter. Does not split inside $...$ or $$...$$ formulas.
+function splitSentencesSafely(text: string): string[] {
+  const sentences: string[] = []
+  let current = ""
+  let insideMathInline = false
+  let insideMathBlock = false
+  let i = 0
+
+  while (i < text.length) {
+    if (text.startsWith("$$", i)) {
+      insideMathBlock = !insideMathBlock
+      current += "$$"
+      i += 2
+      continue
+    }
+    if (text[i] === "$") {
+      insideMathInline = !insideMathInline
+      current += "$"
+      i++
+      continue
+    }
+
+    const char = text[i]
+    current += char
+
+    // Split on punctuation only outside of math blocks
+    if (!insideMathBlock && !insideMathInline && /[.!?]/.test(char)) {
+      const next = text[i + 1]
+      if (!next || /\s/.test(next)) {
+        i++
+        while (i < text.length && /\s/.test(text[i])) {
+          current += text[i]
+          i++
+        }
+        sentences.push(current)
+        current = ""
+        continue
+      }
+    }
+    i++
+  }
+
+  if (current.trim()) {
+    sentences.push(current)
+  }
+
+  return sentences
+}
+
 export const AudioHighlightText = React.memo(function AudioHighlightText({
   content,
   speakingText,
@@ -30,18 +79,10 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
       .trim()
   }, [content])
 
-  // Split both clean and rich content into sentences
-  const splitIntoSentences = (text: string) => {
-    if (!text) return []
-    const matches = text.match(/[^.!?]+[.!?]*\s*/g)
-    return matches || [text]
-  }
-
-  const cleanSentences = useMemo(() => splitIntoSentences(cleanContent), [cleanContent])
+  const cleanSentences = useMemo(() => splitSentencesSafely(cleanContent), [cleanContent])
   const richSentences = useMemo(() => {
     if (!content) return []
-    const matches = content.match(/[^.!?]+[.!?]*\s*/g)
-    return matches || [content]
+    return splitSentencesSafely(content)
   }, [content])
 
   const activeIndex = useMemo(() => {
@@ -56,7 +97,6 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
         return i
       }
     }
-    // Fallback if index exceeds the clean content length
     if (speakingCharIndex >= currentCharCount && cleanSentences.length > 0) {
       return cleanSentences.length - 1
     }
@@ -68,16 +108,14 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
   }
 
   const renderedSentences = richSentences.map((sentence, idx) => {
-    // If rich and clean sentence counts mismatched, fall back to simple highlighting of the active index
-    // or if they are equal, they map 1-to-1 perfectly.
     const isActive = idx === activeIndex
     const isPast = idx < activeIndex
 
-    let colorClass = "text-muted-foreground/40 transition-colors duration-300 inline"
+    let colorClass = "text-muted-foreground/45 font-normal transition-colors duration-300 inline"
     if (isActive) {
       colorClass = "text-foreground font-semibold transition-colors duration-300 inline"
     } else if (isPast) {
-      colorClass = "text-foreground/90 font-medium transition-colors duration-300 inline"
+      colorClass = "text-muted-foreground/80 font-normal transition-colors duration-300 inline"
     }
 
     return (

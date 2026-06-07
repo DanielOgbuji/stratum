@@ -181,7 +181,13 @@ export function createGeminiContents(
 
 export function sanitizeJsonString(jsonString: string): string {
   if (!jsonString) return jsonString
-  return jsonString
+  const start = jsonString.indexOf("{")
+  const end = jsonString.lastIndexOf("}")
+  let cleanStr = jsonString
+  if (start !== -1 && end !== -1 && end > start) {
+    cleanStr = jsonString.substring(start, end + 1)
+  }
+  return cleanStr
     // 1. Escape LaTeX commands (e.g. \frac, \theta, \alpha) which would otherwise be treated as invalid escapes or bad control chars (like \f, \t)
     .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1) => {
       const firstChar = p1[0]
