@@ -352,10 +352,9 @@ function findMatchingTextSubItem(items: PdfTextItem[], query: string) {
         for (let i = 0; i <= N - K; i++) {
           const windowQuery = cleanWords.slice(i, i + K).join("")
           if (windowQuery.length >= 4) {
-            let winIdx = normalizedFullText.indexOf(windowQuery)
-            while (winIdx !== -1) {
+            const winIdx = normalizedFullText.indexOf(windowQuery)
+            if (winIdx !== -1) {
               addMatchRange(winIdx, winIdx + windowQuery.length)
-              winIdx = normalizedFullText.indexOf(windowQuery, winIdx + 1)
             }
           }
         }

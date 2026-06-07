@@ -62,6 +62,7 @@ interface UnifiedPagePillProps {
   isImageSelected: boolean
   onRemovePage: () => void
   onToggleImage: () => void
+  disabled?: boolean
 }
 
 function UnifiedPagePill({
@@ -71,6 +72,7 @@ function UnifiedPagePill({
   isImageSelected,
   onRemovePage,
   onToggleImage,
+  disabled = false,
 }: Readonly<UnifiedPagePillProps>) {
   const { canvasRef, loading, error } = usePDFPageThumbnail(
     pdfDocument,
@@ -89,8 +91,9 @@ function UnifiedPagePill({
       {/* Page Number portion: click to remove page */}
       <button
         type="button"
+        disabled={disabled}
         onClick={onRemovePage}
-        className="flex h-full items-center gap-1 px-1.5 text-foreground hover:bg-destructive/10 hover:text-destructive transition-colors duration-150"
+        className="flex h-full items-center gap-1 px-1.5 text-foreground hover:bg-destructive/10 hover:text-destructive transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50"
         title={`Remove Page ${pageNumber} context`}
       >
         <span>@{pageNumber}</span>
@@ -100,11 +103,12 @@ function UnifiedPagePill({
       {/* Visual/Image portion: click to toggle image selection */}
       <button
         type="button"
-        disabled={isAutoSent}
+        disabled={isAutoSent || disabled}
         onClick={onToggleImage}
         className={cn(
           "flex h-full items-center justify-center transition-colors duration-150 border-l border-border/40 hover:bg-muted/80 text-muted-foreground",
-          (isImageSelected || isAutoSent) && "bg-primary/10 text-sidebar-primary disabled:hover:bg-primary/10"
+          (isImageSelected || isAutoSent) && "bg-primary/10 text-sidebar-primary disabled:hover:bg-primary/10",
+          disabled && "disabled:pointer-events-none disabled:opacity-50"
         )}
         title={titleText}
       >
@@ -218,8 +222,9 @@ export function AIChatComposer({
         {!pinnedPages.includes(currentPage) && (
           <button
             type="button"
+            disabled={isLoading}
             onClick={() => onTogglePinPage(currentPage)}
-            className="cursor-pointer rounded-none border border-border bg-background px-1.5 py-1.25 text-[9px] font-semibold tracking-wide text-muted-foreground transition-colors duration-150 hover:bg-muted"
+            className="cursor-pointer rounded-none border border-border bg-background px-1.5 py-1.25 text-[9px] font-semibold tracking-wide text-muted-foreground transition-colors duration-150 hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
           >
             + @{currentPage} (Current)
           </button>
@@ -237,6 +242,7 @@ export function AIChatComposer({
               pageNumber={pageNum}
               isAutoSent={isAutoSent}
               isImageSelected={isImageSelected}
+              disabled={isLoading}
               onRemovePage={() => {
                 if (isPinned) {
                   onTogglePinPage(pageNum)

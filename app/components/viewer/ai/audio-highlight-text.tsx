@@ -16,38 +16,73 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
 }: Readonly<AudioHighlightTextProps>) {
   const isCurrentSpeech = speakingText === content && speakingCharIndex !== null
 
-  // Split into sentences using a regex that keeps the punctuation in the sentences
-  const sentenceMatches = useMemo(() => {
+  // Clean the text exactly as the speech generator does
+  const cleanContent = useMemo(() => {
+    if (!content) return ""
+    return content
+      .replace(/\$/g, "")
+      .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+      .replace(/\\[a-zA-Z]+/g, " ")
+      .replace(/[\{\}]/g, "")
+      .replace(/_/g, " ")
+      .replace(/[\*\#`\[\]]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  }, [content])
+
+  // Split both clean and rich content into sentences
+  const splitIntoSentences = (text: string) => {
+    if (!text) return []
+    const matches = text.match(/[^.!?]+[.!?]*\s*/g)
+    return matches || [text]
+  }
+
+  const cleanSentences = useMemo(() => splitIntoSentences(cleanContent), [cleanContent])
+  const richSentences = useMemo(() => {
     if (!content) return []
-    // Match sentences ending with . ! or ? including the trailing punctuation
     const matches = content.match(/[^.!?]+[.!?]*\s*/g)
     return matches || [content]
   }, [content])
 
-  if (!isCurrentSpeech || sentenceMatches.length <= 1) {
+  const activeIndex = useMemo(() => {
+    if (!isCurrentSpeech || speakingCharIndex === null) return -1
+
+    let currentCharCount = 0
+    for (let i = 0; i < cleanSentences.length; i++) {
+      const start = currentCharCount
+      currentCharCount += cleanSentences[i].length
+      const end = currentCharCount
+      if (speakingCharIndex >= start && speakingCharIndex < end) {
+        return i
+      }
+    }
+    // Fallback if index exceeds the clean content length
+    if (speakingCharIndex >= currentCharCount && cleanSentences.length > 0) {
+      return cleanSentences.length - 1
+    }
+    return -1
+  }, [isCurrentSpeech, speakingCharIndex, cleanSentences])
+
+  if (!isCurrentSpeech || richSentences.length === 0) {
     return <FormattedText content={content} className={className} />
   }
 
-  // Determine character boundaries for each sentence to map speakingCharIndex
-  let currentCharCount = 0
-  const renderedSentences = sentenceMatches.map((sentence, idx) => {
-    const start = currentCharCount
-    currentCharCount += sentence.length
-    const end = currentCharCount
+  const renderedSentences = richSentences.map((sentence, idx) => {
+    // If rich and clean sentence counts mismatched, fall back to simple highlighting of the active index
+    // or if they are equal, they map 1-to-1 perfectly.
+    const isActive = idx === activeIndex
+    const isPast = idx < activeIndex
 
-    const isActive = speakingCharIndex >= start && speakingCharIndex < end
-    const isPast = speakingCharIndex >= end
-
-    let colorClass = "text-muted-foreground/50 transition-colors duration-300"
+    let colorClass = "text-muted-foreground/40 transition-colors duration-300 inline"
     if (isActive) {
-      colorClass = "text-foreground font-semibold transition-colors duration-300"
+      colorClass = "text-foreground font-semibold transition-colors duration-300 inline"
     } else if (isPast) {
-      colorClass = "text-foreground font-medium transition-colors duration-300"
+      colorClass = "text-foreground/90 font-medium transition-colors duration-300 inline"
     }
 
     return (
       <span key={idx} className={colorClass}>
-        {sentence}
+        <FormattedText content={sentence} className="inline [&_p]:inline [&_div]:inline" />
       </span>
     )
   })
