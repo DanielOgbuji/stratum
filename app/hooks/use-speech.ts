@@ -446,6 +446,19 @@ export function useSpeech(options?: UseSpeechOptions) {
 
     if (!cleanText) return
 
+    const useAi =
+      text.includes("$") ||
+      text.includes("\\") ||
+      /[\^_=<>~]/.test(text) ||
+      ["matrix", "vector", "integral", "derivative", "calculus", "theorem", "fraction", "algebra"].some(k =>
+        text.toLowerCase().includes(k)
+      )
+
+    if (!useAi) {
+      speakLocalFallback(cleanText)
+      return
+    }
+
     try {
       const base64Audio = await synthesizeSpeechWithGemini(cleanText)
       const wavBytes = addWavHeader(base64Audio)

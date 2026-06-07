@@ -138,10 +138,60 @@ describe("useSpeech", () => {
     const { result } = renderHook(() => useSpeech({ onSpeakEnd }))
 
     await act(async () => {
-      await result.current.speak("Hello world")
+      await result.current.speak("Hello world: $x=y$")
     })
 
     // Should play via browser Audio element instead of local speech synthesis fallback
+    expect(mockAudioPlay).toHaveBeenCalled()
+    expect(mockSpeak).not.toHaveBeenCalled()
+  })
+
+  it("routes plain text directly to local speech synthesis without calling Gemini", async () => {
+    const mockFetch = vi.fn()
+    window.fetch = mockFetch
+
+    const { result } = renderHook(() => useSpeech())
+
+    await act(async () => {
+      await result.current.speak("Hello, this is a plain text sentence.")
+    })
+
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(mockSpeak).toHaveBeenCalled()
+    const utterance = mockSpeak.mock.calls[0][0]
+    expect(utterance.text).toBe("Hello, this is a plain text sentence.")
+  })
+
+  it("routes math text to Gemini speech synthesis", async () => {
+    const mockPcmBase64 = "SGVsbG8=" // Base64 for "Hello"
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/l16; rate=24000; channels=1",
+                    data: mockPcmBase64,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    })
+    window.fetch = mockFetch
+
+    const { result } = renderHook(() => useSpeech())
+
+    await act(async () => {
+      await result.current.speak("Let's solve the formula: $x^2 + y^2 = z^2$")
+    })
+
+    expect(mockFetch).toHaveBeenCalled()
     expect(mockAudioPlay).toHaveBeenCalled()
     expect(mockSpeak).not.toHaveBeenCalled()
   })
