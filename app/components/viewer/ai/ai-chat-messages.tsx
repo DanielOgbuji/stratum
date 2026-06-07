@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react"
-import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon, SpeakerHighIcon } from "@phosphor-icons/react"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "~/components/ui/popover"
 import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
@@ -12,6 +12,7 @@ interface AIChatMessagesProps {
   scrollRef: RefObject<HTMLDivElement | null>
   onPageSelect?: (page: number) => void
   onStartStepper?: (steps: Step[]) => void
+  onSpeak?: (text: string) => void
 }
 
 function CopyButton({ text }: Readonly<{ text: string }>) {
@@ -43,12 +44,27 @@ function CopyButton({ text }: Readonly<{ text: string }>) {
   )
 }
 
+function SpeakButton({ text, onSpeak }: Readonly<{ text: string; onSpeak?: (text: string) => void }>) {
+  if (!onSpeak) return null
+  return (
+    <button
+      type="button"
+      onClick={() => onSpeak(text)}
+      className="inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
+      title="Speak Message"
+    >
+      <SpeakerHighIcon className="size-3" />
+    </button>
+  )
+}
+
 export function AIChatMessages({
   messages,
   isLoading,
   scrollRef,
   onPageSelect,
   onStartStepper,
+  onSpeak,
 }: Readonly<AIChatMessagesProps>) {
   return (
     <div className="min-h-0 flex-1">
@@ -81,6 +97,7 @@ export function AIChatMessages({
                 </span>
                 
                 <CopyButton text={message.content} />
+                <SpeakButton text={message.content} onSpeak={onSpeak} />
 
                 {message.role === "model" && message.steps && message.steps.length > 0 && (
                   <>

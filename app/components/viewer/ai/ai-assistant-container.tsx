@@ -60,6 +60,7 @@ export function AIAssistantContainer({
       onCancelListening={() => chat.stopListening(true)}
       onStopListening={() => chat.stopListening(false)}
       onSendMessage={chat.sendMessage}
+      onSpeak={chat.speak}
       onPageSelect={onPageSelect}
       onClearChat={chat.clearChat}
       onQuickAction={chat.quickAction}

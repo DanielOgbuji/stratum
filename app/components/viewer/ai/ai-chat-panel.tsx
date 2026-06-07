@@ -145,6 +145,7 @@ interface AIChatPanelProps {
   onCancelListening: () => void
   onStopListening: () => void
   onSendMessage: (text: string) => void
+  onSpeak?: (text: string) => void
   onPageSelect: (page: number) => void
   onClearChat: () => void
   onQuickAction: (type: AIQuickAction) => void
@@ -199,6 +200,7 @@ export function AIChatPanel({
   onCancelListening,
   onStopListening,
   onSendMessage,
+  onSpeak,
   onPageSelect,
   onClearChat,
   onQuickAction,
@@ -380,6 +382,7 @@ export function AIChatPanel({
               scrollRef={scrollRef}
               onPageSelect={onPageSelect}
               onStartStepper={onStartStepper}
+              onSpeak={onSpeak}
             />
 
             {speechError && (

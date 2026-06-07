@@ -168,6 +168,14 @@ export function useAiChatState({
     }
   }, [steps, preload])
 
+  // Preload audio for the latest model message
+  useEffect(() => {
+    const lastMsg = messages[messages.length - 1]
+    if (lastMsg && lastMsg.role === "model") {
+      preload(lastMsg.content)
+    }
+  }, [messages, preload])
+
   // Pin Page Helpers
   const togglePinPage = useCallback((pageNum: number) => {
     setPinnedPages((prev) => {
@@ -961,6 +969,7 @@ export function useAiChatState({
     clearChat,
     quickAction,
     activeHighlight,
+    speak,
     stopSpeaking,
     stopListening,
     // Session states and actions
