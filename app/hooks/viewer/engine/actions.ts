@@ -1,4 +1,4 @@
-import type { StratumAppInstance } from "~/hooks/stratum-viewer/types"
+import type { StratumAppInstance } from "~/hooks/viewer/engine/types"
 
 export function forceStratumRedraw(appInstance: StratumAppInstance | null) {
   if (appInstance?.viewer) {

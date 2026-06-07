@@ -4,7 +4,7 @@ import type {
   PDFDocumentProxy,
   PDFPageProxy,
   PDFPageRenderTask,
-} from "./use-stratum-viewer"
+} from "~/hooks/use-stratum-viewer"
 import { usePDFPageThumbnail } from "./use-pdf-page-thumbnail"
 
 describe("usePDFPageThumbnail", () => {

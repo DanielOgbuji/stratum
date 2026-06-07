@@ -5,7 +5,7 @@ import {
   forceStratumRedraw,
   gotoPageLabel as gotoStratumPageLabel,
   takeStratumScreenshot,
-} from "~/hooks/stratum-viewer/actions"
+} from "~/hooks/viewer/engine/actions"
 import {
   buildApplicationOptions,
   configureStratumDefaults,
@@ -14,31 +14,31 @@ import {
   getStratumJQuery,
   removeViewerElement,
   resolveViewerSource,
-} from "~/hooks/stratum-viewer/engine-adapter"
+} from "~/hooks/viewer/engine/engine-adapter"
 import {
   getPdfFingerprint,
   isPDFDocumentProxy,
   resolveDocumentOutline,
-} from "~/hooks/stratum-viewer/pdf-document"
+} from "~/hooks/viewer/engine/pdf-document"
 import {
   redrawPdfHighlight,
   wrapPdfDocumentWithHighlight,
   type HighlightRequest,
-} from "~/hooks/stratum-viewer/pdf-highlight"
+} from "~/hooks/viewer/engine/pdf-highlight"
 import {
   syncDynamicViewerOptions,
   syncMockupModeOptions,
-} from "~/hooks/stratum-viewer/dynamic-options"
-import { useStratumKeyboardShortcuts } from "~/hooks/stratum-viewer/use-stratum-keyboard-shortcuts"
-import { useViewerFileData } from "~/hooks/stratum-viewer/use-viewer-file-data"
+} from "~/hooks/viewer/engine/dynamic-options"
+import { useStratumKeyboardShortcuts } from "~/hooks/viewer/engine/use-stratum-keyboard-shortcuts"
+import { useViewerFileData } from "~/hooks/viewer/engine/use-viewer-file-data"
 import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
   StratumAppInstance,
   ViewerOptions,
-} from "~/hooks/stratum-viewer/types"
+} from "~/hooks/viewer/engine/types"
 
-export { DEFAULT_VIEWER_OPTIONS } from "~/hooks/stratum-viewer/types"
+export { DEFAULT_VIEWER_OPTIONS } from "~/hooks/viewer/engine/types"
 export type {
   PDFDocumentProxy,
   PDFOutlineItem,
@@ -54,7 +54,7 @@ export type {
   StratumPage,
   StratumViewer,
   ViewerOptions,
-} from "~/hooks/stratum-viewer/types"
+} from "~/hooks/viewer/engine/types"
 
 export function useStratumViewer(
   containerRef: RefObject<HTMLDivElement | null>,
@@ -370,3 +370,4 @@ export function useStratumViewer(
     },
   }
 }
+

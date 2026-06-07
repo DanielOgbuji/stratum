@@ -3,7 +3,7 @@ import {
   resolvePdfOutline,
   type ResolvedOutlineItem,
 } from "~/lib/pdf-outline"
-import type { PDFDocumentProxy } from "~/hooks/stratum-viewer/types"
+import type { PDFDocumentProxy } from "~/hooks/viewer/engine/types"
 
 export function isPDFDocumentProxy(obj: unknown): obj is PDFDocumentProxy {
   return (

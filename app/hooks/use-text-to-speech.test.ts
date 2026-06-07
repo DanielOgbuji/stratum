@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
-import { useTextToSpeech, resetSpeechQueueForTesting } from "./use-text-to-speech"
+import { useTextToSpeech } from "./use-text-to-speech"
+import { resetSpeechQueueForTesting } from "~/lib/speech/speech-engine"
 import { db } from "~/lib/db"
 
 describe("useTextToSpeech", () => {

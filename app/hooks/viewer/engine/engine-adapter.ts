@@ -3,7 +3,7 @@ import type {
   StratumAppInstance,
   StratumEngine,
   ViewerOptions,
-} from "~/hooks/stratum-viewer/types"
+} from "~/hooks/viewer/engine/types"
 
 type JQueryFactory = (element: unknown) => unknown
 

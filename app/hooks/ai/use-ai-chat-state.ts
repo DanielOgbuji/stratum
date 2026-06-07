@@ -3,13 +3,14 @@ import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
 } from "~/hooks/use-stratum-viewer"
-import type { ChatSession, Step } from "~/lib/db"
-import { db } from "~/lib/db"
+import type { Step } from "~/lib/db"
 import { useSpeechToText } from "~/hooks/use-speech-to-text"
 import { useTextToSpeech } from "~/hooks/use-text-to-speech"
-import { usePdfText } from "~/hooks/use-pdf-text"
+import { usePdfText } from "~/hooks/viewer/use-pdf-text"
 import { useAiHistoryDb } from "~/hooks/ai/use-ai-history-db"
 import { usePdfEmbeddings } from "~/hooks/ai/use-pdf-embeddings"
+import { useChatSessions } from "~/hooks/ai/use-chat-sessions"
+import { renderPageToPng } from "~/hooks/viewer/use-pdf-page-thumbnail"
 import {
   assertGeminiApiKeys,
   fetchGeminiContent,
@@ -63,8 +64,6 @@ export function useAiChatState({
   onPageSelect,
   documentFingerprint,
 }: UseAiChatStateProps) {
-  const [sessions, setSessions] = useState<ChatSession[]>([])
-  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [inputText, setInputText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -94,7 +93,6 @@ export function useAiChatState({
 
   // Stepper & Autoplay states
   const [pinnedPages, setPinnedPages] = useState<number[]>([])
-  const hasInitializedRef = useRef<string | null>(null)
   const sendMessageRef = useRef<((text: string) => Promise<void>) | undefined>(
     undefined
   )
@@ -171,13 +169,22 @@ export function useAiChatState({
   })
 
   const {
+    sessions,
+    currentSessionId,
+    createNewSession,
+    switchSession,
+    deleteSessionHandler,
+    renameSessionHandler,
+  } = useChatSessions({
+    documentFingerprint,
+    messages,
+    onSessionChange: exitStepper,
+  })
+
+  const {
     loadHistory,
     saveMessage,
     clearSessionHistory,
-    loadSessions,
-    createSession,
-    deleteSession,
-    renameSession,
   } = useAiHistoryDb()
   const { extractPageText, searchPages } = usePdfText(pdfDocument)
 
@@ -208,132 +215,6 @@ export function useAiChatState({
       }
     })
   }, [])
-
-
-
-  const createNewSession = useCallback(async () => {
-    if (!documentFingerprint) return
-    
-    // If the current chat session has not been used, don't create a new one
-    if (messages.length <= 1 && currentSessionId) {
-      return
-    }
-
-    const title = `Chat Session ${sessions.length + 1}`
-    const newSess = await createSession(documentFingerprint, title)
-    setSessions((prev) => [newSess, ...prev])
-    setCurrentSessionId(newSess.id)
-    exitStepper()
-  }, [documentFingerprint, sessions.length, messages.length, currentSessionId, createSession, exitStepper])
-
-  const switchSession = useCallback((sessionId: string) => {
-    setCurrentSessionId(sessionId)
-    exitStepper()
-  }, [exitStepper])
-
-  const deleteSessionHandler = useCallback(async (sessionId: string) => {
-    await deleteSession(sessionId)
-    setSessions((prev) => {
-      const nextSessions = prev.filter((s) => s.id !== sessionId)
-      if (currentSessionId === sessionId) {
-        if (nextSessions.length > 0) {
-          setCurrentSessionId(nextSessions[0].id)
-        } else {
-          if (documentFingerprint) {
-            createSession(documentFingerprint, "Chat Session 1").then((newSess) => {
-              setSessions([newSess])
-              setCurrentSessionId(newSess.id)
-            })
-          }
-        }
-      }
-      return nextSessions
-    })
-    exitStepper()
-  }, [currentSessionId, deleteSession, documentFingerprint, createSession, exitStepper])
-
-  const renameSessionHandler = useCallback(async (sessionId: string, title: string) => {
-    if (!title.trim()) return
-    await renameSession(sessionId, title)
-    setSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? { ...s, title, updatedAt: Date.now() } : s))
-    )
-  }, [renameSession])
-
-  // Load sessions and migrate legacy chat logs
-  useEffect(() => {
-    if (!documentFingerprint) {
-      setSessions([])
-      setCurrentSessionId(null)
-      hasInitializedRef.current = null
-      setMessages([
-        {
-          role: "model",
-          content:
-            "Hello! I am Quester, your AI Assistant. Speak or type your question about the document, or ask me to turn pages.",
-          timestamp: new Date(),
-        },
-      ])
-      return
-    }
-
-    if (hasInitializedRef.current === documentFingerprint) {
-      return
-    }
-    hasInitializedRef.current = documentFingerprint
-
-    const initSessions = async () => {
-      try {
-        const legacyRecords = await db.chatHistory
-          .where("documentId")
-          .equals(documentFingerprint)
-          .toArray()
-        const unassigned = legacyRecords.filter((m) => !m.sessionId)
-        if (unassigned.length > 0) {
-          for (const msg of unassigned) {
-            if (msg.id !== undefined) {
-              await db.chatHistory.update(msg.id, { sessionId: documentFingerprint })
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Migration failed:", err)
-      }
-
-      let existingSessions = await loadSessions(documentFingerprint)
-
-      // Clean up empty duplicate "Chat Session 1" sessions that may exist in DB
-      const defaultTitle = "Chat Session 1"
-      const defaultSessions = existingSessions.filter((s) => s.title === defaultTitle)
-      if (defaultSessions.length > 1) {
-        let hasKeptDefault = false
-        for (const sess of existingSessions) {
-          if (sess.title === defaultTitle) {
-            const msgCount = await db.chatHistory.where("sessionId").equals(sess.id).count()
-            const isOfficial = sess.id === documentFingerprint
-            if (isOfficial || msgCount > 0 || !hasKeptDefault) {
-              hasKeptDefault = true
-            } else {
-              await deleteSession(sess.id)
-            }
-          }
-        }
-        existingSessions = await loadSessions(documentFingerprint)
-      }
-
-      let activeSession: ChatSession
-      if (existingSessions.length === 0) {
-        activeSession = await createSession(documentFingerprint, defaultTitle, documentFingerprint)
-        setSessions([activeSession])
-      } else {
-        activeSession = existingSessions[0]
-        setSessions(existingSessions)
-      }
-      setCurrentSessionId(activeSession.id)
-    }
-
-    initSessions()
-  }, [documentFingerprint, loadSessions, createSession, deleteSession])
 
   // Load message logs when active session changes
   useEffect(() => {
@@ -603,6 +484,12 @@ export function useAiChatState({
       exitStepper,
       startStepper,
       handleSpeak,
+      currentSessionId,
+      activeVisualPages,
+      embeddingIndexedCount,
+      embeddingTotalCount,
+      searchVectors,
+      pdfDocument,
     ]
   )
 
@@ -714,3 +601,5 @@ export function useAiChatState({
     removeReferencedPage,
   }
 }
+
+

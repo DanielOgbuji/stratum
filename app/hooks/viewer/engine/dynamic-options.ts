@@ -3,7 +3,7 @@ import type {
   StratumAppInstance,
   StratumViewer,
   ViewerOptions,
-} from "~/hooks/stratum-viewer/types"
+} from "~/hooks/viewer/engine/types"
 
 interface SyncDynamicViewerOptionsParams {
   appInstance: StratumAppInstance
