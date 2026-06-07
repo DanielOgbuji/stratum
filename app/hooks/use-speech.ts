@@ -449,7 +449,7 @@ export function useSpeech(options?: UseSpeechOptions) {
     const useAi =
       text.includes("$") ||
       text.includes("\\") ||
-      /[\^_=<>~]/.test(text) ||
+      /[\^_=<>~]|[\u0370-\u03FF]|[\u2200-\u22FF]/.test(text) ||
       ["matrix", "vector", "integral", "derivative", "calculus", "theorem", "fraction", "algebra"].some(k =>
         text.toLowerCase().includes(k)
       )

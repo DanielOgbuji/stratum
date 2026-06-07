@@ -195,4 +195,25 @@ describe("useSpeech", () => {
     expect(mockAudioPlay).toHaveBeenCalled()
     expect(mockSpeak).not.toHaveBeenCalled()
   })
+
+  it("routes unicode math/Greek symbols to Gemini speech synthesis", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
+      }),
+    })
+    window.fetch = mockFetch
+
+    const { result } = renderHook(() => useSpeech())
+
+    await act(async () => {
+      await result.current.speak("The constant π is roughly 3.14")
+    })
+
+    expect(mockFetch).toHaveBeenCalled()
+    expect(mockAudioPlay).toHaveBeenCalled()
+    expect(mockSpeak).not.toHaveBeenCalled()
+  })
 })
