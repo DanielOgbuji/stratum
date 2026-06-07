@@ -1,6 +1,6 @@
 import { renderHook, act } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
-import { useSpeech } from "./use-speech"
+import { useSpeech, resetSpeechQueueForTesting } from "./use-speech"
 import { db } from "~/lib/db"
 
 describe("useSpeech", () => {
@@ -76,6 +76,7 @@ describe("useSpeech", () => {
 
     vi.stubEnv("VITE_GEMINI_API_KEY", "mock-key")
     vi.clearAllMocks()
+    resetSpeechQueueForTesting()
     await db.speechCache.clear()
   })
 
@@ -236,16 +237,25 @@ describe("useSpeech", () => {
     const { result } = renderHook(() => useSpeech())
 
     // 1. Preload the text
+    act(() => {
+      result.current.preload("This is formula preload: $x+y=z$")
+    })
+
+    // Flush microtasks and wait for queue processor to run and complete fetch
     await act(async () => {
-      await result.current.preload("This is formula preload: $x+y=z$")
+      await new Promise((resolve) => setTimeout(resolve, 50))
     })
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
     mockFetch.mockClear()
 
     // 2. Speak the text (should hit cache)
+    act(() => {
+      result.current.speak("This is formula preload: $x+y=z$")
+    })
+
     await act(async () => {
-      await result.current.speak("This is formula preload: $x+y=z$")
+      await new Promise((resolve) => setTimeout(resolve, 50))
     })
 
     expect(mockFetch).not.toHaveBeenCalled()

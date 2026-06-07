@@ -163,6 +163,121 @@ async function synthesizeSpeechWithGemini(text: string): Promise<string> {
 }
 
 const audioCache = new Map<string, string>()
+const preloadQueue: string[] = []
+let isProcessingQueue = false
+let lastApiCallTime = 0
+const MIN_API_GAP_MS = 21000 // 21 seconds to stay under 3 RPM safely
+
+function addWavHeaderHelper(pcmBase64: string, sampleRate = 24000): Uint8Array {
+  const binaryString = typeof window !== "undefined" ? window.atob(pcmBase64) : Buffer.from(pcmBase64, "base64").toString("binary")
+  const len = binaryString.length
+  const bytes = new Uint8Array(len)
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i)
+  }
+
+  const numChannels = 1
+  const bitsPerSample = 16
+  const blockAlign = (numChannels * bitsPerSample) / 8
+  const byteRate = sampleRate * blockAlign
+  const dataSize = bytes.length
+  
+  const header = new ArrayBuffer(44)
+  const view = new DataView(header)
+
+  const writeString = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i))
+    }
+  }
+
+  writeString(0, "RIFF")
+  view.setUint32(4, 36 + dataSize, true)
+  writeString(8, "WAVE")
+  writeString(12, "fmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, numChannels, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, byteRate, true)
+  view.setUint16(32, blockAlign, true)
+  view.setUint16(34, bitsPerSample, true)
+  writeString(36, "data")
+  view.setUint32(40, dataSize, true)
+
+  const wavBytes = new Uint8Array(44 + dataSize)
+  wavBytes.set(new Uint8Array(header), 0)
+  wavBytes.set(bytes, 44)
+  return wavBytes
+}
+
+async function processPreloadQueue() {
+  if (isProcessingQueue || preloadQueue.length === 0) return
+  isProcessingQueue = true
+
+  try {
+    while (preloadQueue.length > 0) {
+      const cleanText = preloadQueue[0]
+
+      if (audioCache.has(cleanText)) {
+        preloadQueue.shift()
+        continue
+      }
+
+      try {
+        const record = await db.speechCache.get(cleanText)
+        if (record) {
+          const audioUrl = URL.createObjectURL(record.audioData)
+          audioCache.set(cleanText, audioUrl)
+          preloadQueue.shift()
+          continue
+        }
+      } catch (dbErr) {
+        console.warn("Failed to check speechCache DB inside queue processor:", dbErr)
+      }
+
+      const now = Date.now()
+      const timeSinceLastCall = now - lastApiCallTime
+      if (timeSinceLastCall < MIN_API_GAP_MS) {
+        const delay = MIN_API_GAP_MS - timeSinceLastCall
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        continue
+      }
+
+      if (audioCache.has(cleanText)) {
+        preloadQueue.shift()
+        continue
+      }
+
+      try {
+        lastApiCallTime = Date.now()
+        const base64Audio = await synthesizeSpeechWithGemini(cleanText)
+        const wavBytes = addWavHeaderHelper(base64Audio)
+        const blob = new Blob([wavBytes], { type: "audio/wav" })
+        const audioUrl = URL.createObjectURL(blob)
+        audioCache.set(cleanText, audioUrl)
+        
+        try {
+          await db.speechCache.put({ text: cleanText, audioData: blob })
+        } catch (dbErr) {
+          console.warn("Failed to save to speechCache DB inside queue processor:", dbErr)
+        }
+      } catch (err) {
+        console.warn("Queue preload failed for text:", cleanText, err)
+      }
+
+      preloadQueue.shift()
+    }
+  } finally {
+    isProcessingQueue = false
+  }
+}
+
+export function resetSpeechQueueForTesting() {
+  preloadQueue.length = 0
+  isProcessingQueue = false
+  lastApiCallTime = 0
+}
 
 export function useSpeech(options?: UseSpeechOptions) {
   const [isSupported, setIsSupported] = useState(false)
@@ -496,22 +611,12 @@ export function useSpeech(options?: UseSpeechOptions) {
 
     if (!useAi) return
 
-    try {
-      const base64Audio = await synthesizeSpeechWithGemini(cleanText)
-      const wavBytes = addWavHeader(base64Audio)
-      const blob = new Blob([wavBytes], { type: "audio/wav" })
-      const audioUrl = URL.createObjectURL(blob)
-      audioCache.set(cleanText, audioUrl)
-      
-      try {
-        await db.speechCache.put({ text: cleanText, audioData: blob })
-      } catch (dbErr) {
-        console.warn("Failed to save to speechCache DB:", dbErr)
-      }
-    } catch (err) {
-      console.warn("Preload failed for text:", cleanText, err)
+    // Queue text for rate-limited, serial preloading in the background
+    if (!preloadQueue.includes(cleanText)) {
+      preloadQueue.push(cleanText)
+      processPreloadQueue()
     }
-  }, [addWavHeader])
+  }, [])
 
   const speak = useCallback(async (text: string) => {
     if (speakingText === text) {
@@ -532,6 +637,12 @@ export function useSpeech(options?: UseSpeechOptions) {
       .trim()
 
     if (!cleanText) return
+
+    // Remove from preload queue if it is there
+    const queueIdx = preloadQueue.indexOf(cleanText)
+    if (queueIdx !== -1) {
+      preloadQueue.splice(queueIdx, 1)
+    }
 
     const currentRequestId = ++speakRequestRef.current
     setIsSpeakingLoading(true)
@@ -628,6 +739,7 @@ export function useSpeech(options?: UseSpeechOptions) {
     }
 
     try {
+      lastApiCallTime = Date.now() // Track call to coordinate rate limits with preload queue
       const base64Audio = await synthesizeSpeechWithGemini(cleanText)
       
       if (currentRequestId !== speakRequestRef.current) {
