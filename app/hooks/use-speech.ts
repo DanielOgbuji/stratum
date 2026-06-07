@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react"
+import { db } from "~/lib/db"
 
 export interface UseSpeechOptions {
   onResult?: (transcript: string) => void
@@ -474,6 +475,17 @@ export function useSpeech(options?: UseSpeechOptions) {
 
     if (audioCache.has(cleanText)) return
 
+    try {
+      const record = await db.speechCache.get(cleanText)
+      if (record) {
+        const audioUrl = URL.createObjectURL(record.audioData)
+        audioCache.set(cleanText, audioUrl)
+        return
+      }
+    } catch (dbErr) {
+      console.warn("Failed to check speechCache DB:", dbErr)
+    }
+
     const useAi =
       text.includes("$") ||
       text.includes("\\") ||
@@ -490,6 +502,12 @@ export function useSpeech(options?: UseSpeechOptions) {
       const blob = new Blob([wavBytes], { type: "audio/wav" })
       const audioUrl = URL.createObjectURL(blob)
       audioCache.set(cleanText, audioUrl)
+      
+      try {
+        await db.speechCache.put({ text: cleanText, audioData: blob })
+      } catch (dbErr) {
+        console.warn("Failed to save to speechCache DB:", dbErr)
+      }
     } catch (err) {
       console.warn("Preload failed for text:", cleanText, err)
     }
@@ -528,7 +546,7 @@ export function useSpeech(options?: UseSpeechOptions) {
       }
     }
 
-    // Check cache
+    // Check memory cache
     if (audioCache.has(cleanText)) {
       try {
         const audioUrl = audioCache.get(cleanText)!
@@ -562,6 +580,40 @@ export function useSpeech(options?: UseSpeechOptions) {
       }
     }
 
+    // Check IndexedDB cache
+    try {
+      const record = await db.speechCache.get(cleanText)
+      if (record && currentRequestId === speakRequestRef.current) {
+        const audioUrl = URL.createObjectURL(record.audioData)
+        audioCache.set(cleanText, audioUrl)
+
+        const audio = new Audio(audioUrl)
+        audioRef.current = audio
+
+        setIsSpeakingLoading(false)
+        setIsSpeaking(true)
+
+        audio.onended = () => {
+          audioRef.current = null
+          clearAllSpeechStates()
+          if (optionsRef.current?.onSpeakEnd) {
+            optionsRef.current.onSpeakEnd()
+          }
+        }
+
+        audio.onerror = (e) => {
+          console.warn("DB cached audio playback error, falling back to local speech synthesis:", e)
+          clearAllSpeechStates()
+          speakLocalFallback(cleanText, currentRequestId)
+        }
+
+        await audio.play()
+        return
+      }
+    } catch (dbErr) {
+      console.warn("Failed to check speechCache DB:", dbErr)
+    }
+
     const useAi =
       text.includes("$") ||
       text.includes("\\") ||
@@ -585,7 +637,13 @@ export function useSpeech(options?: UseSpeechOptions) {
       const wavBytes = addWavHeader(base64Audio)
       const blob = new Blob([wavBytes], { type: "audio/wav" })
       const audioUrl = URL.createObjectURL(blob)
-      audioCache.set(cleanText, audioUrl) // Save to cache
+      audioCache.set(cleanText, audioUrl) // Save to memory cache
+      
+      try {
+        await db.speechCache.put({ text: cleanText, audioData: blob }) // Save to IndexedDB
+      } catch (dbErr) {
+        console.warn("Failed to save to speechCache DB:", dbErr)
+      }
       
       const audio = new Audio(audioUrl)
       audioRef.current = audio

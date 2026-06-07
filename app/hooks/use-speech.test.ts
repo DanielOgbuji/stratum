@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
 import { useSpeech } from "./use-speech"
+import { db } from "~/lib/db"
 
 describe("useSpeech", () => {
   let originalAudio: any
@@ -54,7 +55,7 @@ describe("useSpeech", () => {
     }
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     if (typeof window !== "undefined") {
       originalAudio = window.Audio
       originalSpeechSynthesis = window.speechSynthesis
@@ -75,6 +76,7 @@ describe("useSpeech", () => {
 
     vi.stubEnv("VITE_GEMINI_API_KEY", "mock-key")
     vi.clearAllMocks()
+    await db.speechCache.clear()
   })
 
   afterEach(() => {
@@ -310,8 +312,17 @@ describe("useSpeech", () => {
     act(() => {
       speakPromise1 = result.current.speak("First formula: $a+b=c$")
     })
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
     act(() => {
       speakPromise2 = result.current.speak("Second formula: $x+y=z$")
+    })
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
     })
 
     // Resolve both fetches
@@ -372,12 +383,20 @@ describe("useSpeech", () => {
       result.current.speak("Plain text to speak")
     })
 
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
     expect(result.current.isSpeaking).toBe(true)
     expect(result.current.speakingText).toBe("Plain text to speak")
 
     // Toggle by speaking same text again
     act(() => {
       result.current.speak("Plain text to speak")
+    })
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
     })
 
     // Should stop playing and clear states

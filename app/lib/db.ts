@@ -47,12 +47,18 @@ export interface VectorCache {
   vector: number[]
 }
 
+export interface SpeechCache {
+  text: string
+  audioData: Blob
+}
+
 class StratumDatabase extends Dexie {
   file!: Table<FileHistory>
   config!: Table<AppConfig>
   chatHistory!: Table<ChatMessage>
   chatSessions!: Table<ChatSession>
   vectorCache!: Table<VectorCache>
+  speechCache!: Table<SpeechCache>
 
   constructor() {
     super("stratum")
@@ -82,7 +88,16 @@ class StratumDatabase extends Dexie {
       chatSessions: "id, documentId",
       vectorCache: "++id, documentId, [documentId+pageNumber]",
     })
+    this.version(6).stores({
+      file: "id, page",
+      config: "key",
+      chatHistory: "++id, documentId, sessionId",
+      chatSessions: "id, documentId",
+      vectorCache: "++id, documentId, [documentId+pageNumber]",
+      speechCache: "text",
+    })
   }
 }
 
 export const db = new StratumDatabase()
+
