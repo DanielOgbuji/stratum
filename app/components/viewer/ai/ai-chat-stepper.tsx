@@ -2,6 +2,7 @@ import { CaretLeftIcon, CaretRightIcon, PauseIcon, PlayIcon, CircleNotchIcon } f
 import { Button } from "~/components/ui/button"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
 import { FormattedText } from "~/components/ui/formatted-text"
+import { AudioHighlightText } from "~/components/viewer/ai/audio-highlight-text"
 
 interface AIChatStepperProps {
   steps: Step[]
@@ -13,6 +14,8 @@ interface AIChatStepperProps {
   onToggleAutoplay: () => void
   onExitStepper: () => void
   isSpeakingLoading?: boolean
+  speakingText?: string | null
+  speakingCharIndex?: number | null
 }
 
 export function AIChatStepper({
@@ -25,6 +28,8 @@ export function AIChatStepper({
   onToggleAutoplay,
   onExitStepper,
   isSpeakingLoading,
+  speakingText = null,
+  speakingCharIndex = null,
 }: Readonly<AIChatStepperProps>) {
   return (
     <div className="flex flex-col border-t border-border bg-card">
@@ -48,7 +53,12 @@ export function AIChatStepper({
             </div>
           )}
         </div>
-        <FormattedText content={steps[currentStepIndex]?.explanation ?? ""} className="italic" />
+        <AudioHighlightText
+          content={steps[currentStepIndex]?.explanation ?? ""}
+          speakingText={speakingText}
+          speakingCharIndex={speakingCharIndex}
+          className="italic"
+        />
       </div>
 
       <div className="flex items-center gap-1.5 p-3">

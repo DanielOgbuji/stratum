@@ -64,6 +64,7 @@ export function AIAssistantContainer({
       isSpeakingLoading={chat.isSpeakingLoading}
       isSpeaking={chat.isSpeaking}
       speakingText={chat.speakingText}
+      speakingCharIndex={chat.speakingCharIndex}
       onPageSelect={onPageSelect}
       onClearChat={chat.clearChat}
       onQuickAction={chat.quickAction}

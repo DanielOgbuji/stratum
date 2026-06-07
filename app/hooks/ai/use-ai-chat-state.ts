@@ -117,14 +117,33 @@ export function useAiChatState({
     onResult: handleVoiceResult,
   })
 
+  const pendingStepsRef = useRef<Step[] | null>(null)
+
   const {
     isSpeakingLoading,
     isSpeaking,
     speakingText,
+    speakingCharIndex,
     preload,
     speak,
     stopSpeaking,
-  } = useTextToSpeech()
+  } = useTextToSpeech({
+    onSpeakEnd: () => {
+      if (pendingStepsRef.current && pendingStepsRef.current.length > 0) {
+        startStepper(pendingStepsRef.current)
+        pendingStepsRef.current = null
+      }
+    },
+  })
+
+  const handleSpeak = useCallback((text: string, messageSteps?: Step[]) => {
+    if (messageSteps && messageSteps.length > 0) {
+      pendingStepsRef.current = messageSteps
+    } else {
+      pendingStepsRef.current = null
+    }
+    speak(text)
+  }, [speak])
 
   const {
     steps,
@@ -543,10 +562,14 @@ export function useAiChatState({
 
         // 6. Initialize Stepper State if steps are returned
         if (responseJson.steps && responseJson.steps.length > 0) {
-          startStepper(responseJson.steps)
+          if (speechEnabled) {
+            handleSpeak(responseJson.text, responseJson.steps)
+          } else {
+            startStepper(responseJson.steps)
+          }
         } else if (speechEnabled) {
           // Fallback to reading the full response text if no steps
-          speak(responseJson.text)
+          handleSpeak(responseJson.text)
         }
       } catch (error) {
         console.error("AI chat failed:", error)
@@ -576,7 +599,7 @@ export function useAiChatState({
       pinnedPages,
       exitStepper,
       startStepper,
-      speak,
+      handleSpeak,
     ]
   )
 
@@ -652,12 +675,13 @@ export function useAiChatState({
     clearChat,
     quickAction,
     activeHighlight,
-    speak,
+    speak: handleSpeak,
     stopSpeaking,
     stopListening,
     isSpeakingLoading,
     isSpeaking,
     speakingText,
+    speakingCharIndex,
     // Session states and actions
     sessions,
     currentSessionId,

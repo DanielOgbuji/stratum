@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } 
 import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
 import { FormattedText } from "~/components/ui/formatted-text"
+import { AudioHighlightText } from "~/components/viewer/ai/audio-highlight-text"
 
 interface AIChatMessagesProps {
   messages: AIChatMessage[]
@@ -12,10 +13,11 @@ interface AIChatMessagesProps {
   scrollRef: RefObject<HTMLDivElement | null>
   onPageSelect?: (page: number) => void
   onStartStepper?: (steps: Step[]) => void
-  onSpeak?: (text: string) => void
+  onSpeak?: (text: string, steps?: Step[]) => void
   isSpeakingLoading?: boolean
   isSpeaking?: boolean
   speakingText?: string | null
+  speakingCharIndex?: number | null
 }
 
 function CopyButton({ text }: Readonly<{ text: string }>) {
@@ -103,6 +105,7 @@ export function AIChatMessages({
   isSpeakingLoading = false,
   isSpeaking = false,
   speakingText = null,
+  speakingCharIndex = null,
 }: Readonly<AIChatMessagesProps>) {
   return (
     <div className="min-h-0 flex-1">
@@ -132,7 +135,15 @@ export function AIChatMessages({
                         : "border-border bg-muted text-foreground"
                   }`}
                 >
-                  <FormattedText content={message.content} />
+                  {message.role === "model" && !isSystemAction ? (
+                    <AudioHighlightText
+                      content={message.content}
+                      speakingText={speakingText}
+                      speakingCharIndex={speakingCharIndex}
+                    />
+                  ) : (
+                    <FormattedText content={message.content} />
+                  )}
                 </div>
                 <span className="text-[10px] text-muted-foreground select-none flex items-center flex-wrap gap-y-1 gap-x-2">
                   <span>
@@ -146,7 +157,7 @@ export function AIChatMessages({
                   {message.role === "model" && !isSystemAction && (
                     <SpeakButton
                       text={message.content}
-                      onSpeak={onSpeak}
+                      onSpeak={(txt) => onSpeak?.(txt, message.steps)}
                       isLoading={speakingText === message.content && isSpeakingLoading}
                       isSpeaking={speakingText === message.content && isSpeaking}
                     />

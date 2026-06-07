@@ -216,6 +216,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
   const [isSpeakingLoading, setIsSpeakingLoading] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speakingText, setSpeakingText] = useState<string | null>(null)
+  const [speakingCharIndex, setSpeakingCharIndex] = useState<number | null>(null)
 
   const optionsRef = useRef(options)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -245,6 +246,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
           setIsSpeakingLoading(false)
           setIsSpeaking(false)
           setSpeakingText(null)
+          setSpeakingCharIndex(null)
         }
         return
       }
@@ -272,6 +274,15 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         if (!currentRequestId || currentRequestId === speakRequestRef.current) {
           setIsSpeakingLoading(false)
           setIsSpeaking(true)
+          setSpeakingCharIndex(0)
+        }
+      }
+
+      utterance.onboundary = (event) => {
+        if (!currentRequestId || currentRequestId === speakRequestRef.current) {
+          if (event.name === "word") {
+            setSpeakingCharIndex(event.charIndex)
+          }
         }
       }
 
@@ -279,6 +290,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         if (!currentRequestId || currentRequestId === speakRequestRef.current) {
           setIsSpeaking(false)
           setSpeakingText(null)
+          setSpeakingCharIndex(null)
         }
         if (optionsRef.current?.onSpeakEnd) {
           optionsRef.current.onSpeakEnd()
@@ -289,6 +301,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         if (!currentRequestId || currentRequestId === speakRequestRef.current) {
           setIsSpeaking(false)
           setSpeakingText(null)
+          setSpeakingCharIndex(null)
         }
       }
 
@@ -350,6 +363,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
     setIsSpeakingLoading(false)
     setIsSpeaking(false)
     setSpeakingText(null)
+    setSpeakingCharIndex(null)
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel()
     }
@@ -395,6 +409,17 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
           setIsSpeakingLoading(false)
           setIsSpeaking(false)
           setSpeakingText(null)
+          setSpeakingCharIndex(null)
+        }
+      }
+
+      const setupAudioProgress = (audio: HTMLAudioElement) => {
+        setSpeakingCharIndex(0)
+        audio.ontimeupdate = () => {
+          if (audio.duration && currentRequestId === speakRequestRef.current) {
+            const index = Math.floor((audio.currentTime / audio.duration) * cleanText.length)
+            setSpeakingCharIndex(index)
+          }
         }
       }
 
@@ -403,6 +428,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
           const audioUrl = audioCache.get(cleanText)!
           const audio = new Audio(audioUrl)
           audioRef.current = audio
+          setupAudioProgress(audio)
 
           setIsSpeakingLoading(false)
           setIsSpeaking(true)
@@ -447,6 +473,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
           const audio = new Audio(audioUrl)
           audioRef.current = audio
+          setupAudioProgress(audio)
 
           setIsSpeakingLoading(false)
           setIsSpeaking(true)
@@ -527,6 +554,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
         const audio = new Audio(audioUrl)
         audioRef.current = audio
+        setupAudioProgress(audio)
 
         setIsSpeakingLoading(false)
         setIsSpeaking(true)
@@ -568,6 +596,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
     isSpeakingLoading,
     isSpeaking,
     speakingText,
+    speakingCharIndex,
     preload,
     speak,
     stopSpeaking,
