@@ -1,0 +1,148 @@
+import { renderHook, act } from "@testing-library/react"
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
+import { useSpeech } from "./use-speech"
+
+describe("useSpeech", () => {
+  let originalAudio: any
+  let originalSpeechSynthesis: any
+  let originalFetch: any
+
+  const mockAudioPlay = vi.fn().mockResolvedValue(undefined)
+  const mockAudioPause = vi.fn()
+
+  class MockAudio {
+    src: string = ""
+    play = mockAudioPlay
+    pause = mockAudioPause
+    onended: (() => void) | null = null
+    onerror: ((e: any) => void) | null = null
+
+    constructor(src?: string) {
+      if (src) this.src = src
+      setTimeout(() => {
+        // Trigger ended to simulate play finished
+        if (this.onended) this.onended()
+      }, 10)
+    }
+  }
+
+  const mockSpeak = vi.fn()
+  const mockCancel = vi.fn()
+  const mockGetVoices = vi.fn().mockReturnValue([
+    { name: "Google US English Natural", lang: "en-US" }
+  ])
+
+  const mockSpeechSynthesis = {
+    speak: mockSpeak,
+    cancel: mockCancel,
+    getVoices: mockGetVoices,
+  }
+
+  class MockSpeechSynthesisUtterance {
+    text: string = ""
+    voice: any = null
+    onend: (() => void) | null = null
+    constructor(text: string) {
+      this.text = text
+      setTimeout(() => {
+        if (this.onend) this.onend()
+      }, 10)
+    }
+  }
+
+  beforeEach(() => {
+    if (typeof window !== "undefined") {
+      originalAudio = window.Audio
+      originalSpeechSynthesis = window.speechSynthesis
+      originalFetch = window.fetch
+
+      window.Audio = MockAudio as any
+      Object.defineProperty(window, "speechSynthesis", {
+        value: mockSpeechSynthesis,
+        configurable: true,
+        writable: true,
+      })
+      Object.defineProperty(window, "SpeechSynthesisUtterance", {
+        value: MockSpeechSynthesisUtterance,
+        configurable: true,
+        writable: true,
+      })
+    }
+
+    vi.stubEnv("VITE_GEMINI_API_KEY", "mock-key")
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    if (typeof window !== "undefined") {
+      window.Audio = originalAudio
+      Object.defineProperty(window, "speechSynthesis", {
+        value: originalSpeechSynthesis,
+        configurable: true,
+        writable: true,
+      })
+      window.fetch = originalFetch
+    }
+    vi.unstubAllEnvs()
+  })
+
+  it("initializes with default status", () => {
+    const { result } = renderHook(() => useSpeech())
+    expect(result.current.isListening).toBe(false)
+    expect(result.current.isTranscribing).toBe(false)
+    expect(result.current.transcript).toBe("")
+    expect(result.current.speechError).toBe(null)
+  })
+
+  it("uses local TTS fallback when API keys/fetching fails", async () => {
+    // Mock fetch to reject or throw error
+    window.fetch = vi.fn().mockRejectedValue(new Error("Network Error"))
+
+    const onSpeakEnd = vi.fn()
+    const { result } = renderHook(() => useSpeech({ onSpeakEnd }))
+
+    await act(async () => {
+      await result.current.speak("Hello this is a math $x=y$ equation")
+    })
+
+    // Assert that local fallback speak was called with cleaned text
+    expect(mockSpeak).toHaveBeenCalled()
+    const utterance = mockSpeak.mock.calls[0][0]
+    expect(utterance.text).toBe("Hello this is a math x=y equation")
+  })
+
+  it("successfully synthesizes speech using Gemini when fetch succeeds", async () => {
+    // Mock successful fetch response from gemini-3.1-flash-tts-preview
+    const mockPcmBase64 = "SGVsbG8=" // Base64 for "Hello"
+    window.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/l16; rate=24000; channels=1",
+                    data: mockPcmBase64,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    })
+
+    const onSpeakEnd = vi.fn()
+    const { result } = renderHook(() => useSpeech({ onSpeakEnd }))
+
+    await act(async () => {
+      await result.current.speak("Hello world")
+    })
+
+    // Should play via browser Audio element instead of local speech synthesis fallback
+    expect(mockAudioPlay).toHaveBeenCalled()
+    expect(mockSpeak).not.toHaveBeenCalled()
+  })
+})

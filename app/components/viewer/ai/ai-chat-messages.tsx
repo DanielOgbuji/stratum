@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react"
-import { CircleNotchIcon, Copy, Check, PlayIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon } from "@phosphor-icons/react"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "~/components/ui/popover"
 import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
@@ -14,7 +14,7 @@ interface AIChatMessagesProps {
   onStartStepper?: (steps: Step[]) => void
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text }: Readonly<{ text: string }>) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = async () => {
@@ -35,9 +35,9 @@ function CopyButton({ text }: { text: string }) {
       title={copied ? "Copied to Clipboard" : "Copy Message Text"}
     >
       {copied ? (
-        <Check className="size-3 text-primary" />
+        <CheckIcon className="size-3 text-primary" />
       ) : (
-        <Copy className="size-3" />
+        <CopyIcon className="size-3" />
       )}
     </button>
   )

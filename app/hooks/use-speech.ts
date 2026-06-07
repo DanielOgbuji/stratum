@@ -83,6 +83,74 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
   throw lastError
 }
 
+async function synthesizeSpeechWithGemini(text: string): Promise<string> {
+  const keys = [
+    import.meta.env.VITE_GEMINI_API_KEY_1,
+    import.meta.env.VITE_GEMINI_API_KEY_2,
+    import.meta.env.VITE_GEMINI_API_KEY_3,
+    import.meta.env.VITE_GEMINI_API_KEY_4,
+    import.meta.env.VITE_GEMINI_API_KEY_5,
+    import.meta.env.VITE_GEMINI_API_KEY,
+  ].filter(Boolean) as string[]
+
+  if (keys.length === 0) {
+    throw new Error("No Gemini API keys found.")
+  }
+
+  const models = [
+    "models/gemini-3.1-flash-tts-preview:generateContent",
+    "models/gemini-2.5-flash-preview-tts:generateContent",
+  ]
+
+  let lastError = new Error("All Gemini API keys and models exhausted for speech synthesis.")
+
+  for (const modelPath of models) {
+    for (const key of keys) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${key}`
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `Read the following text explanation aloud clearly and naturally. Speak only the exact text provided, without any extra meta-commentary, introductory phrases, or markdown characters:\n\n${text}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: "Puck",
+                  },
+                },
+              },
+            },
+          }),
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          const audioPart = data.candidates?.[0]?.content?.parts?.find(
+            (p: any) => p.inlineData && p.inlineData.mimeType.startsWith("audio/")
+          )
+          if (audioPart && audioPart.inlineData && audioPart.inlineData.data) {
+            return audioPart.inlineData.data
+          }
+        }
+      } catch (err: any) {
+        lastError = err
+      }
+    }
+  }
+  throw lastError
+}
+
 export function useSpeech(options?: UseSpeechOptions) {
   const [isSupported, setIsSupported] = useState(false)
   const [isListening, setIsListening] = useState(false)
@@ -96,6 +164,7 @@ export function useSpeech(options?: UseSpeechOptions) {
   const animationFrameIdRef = useRef<number | null>(null)
   const discardRef = useRef(false)
   const optionsRef = useRef(options)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     optionsRef.current = options
@@ -116,6 +185,10 @@ export function useSpeech(options?: UseSpeechOptions) {
       }
       if (typeof window !== "undefined" && window.speechSynthesis) {
         window.speechSynthesis.cancel()
+      }
+      if (audioRef.current) {
+        audioRef.current.pause()
+        audioRef.current = null
       }
     }
   }, [])
@@ -281,25 +354,11 @@ export function useSpeech(options?: UseSpeechOptions) {
     }
   }, [])
 
-  const speak = useCallback((text: string) => {
+  const speakLocalFallback = useCallback((cleanText: string) => {
     if (typeof window === "undefined" || !window.speechSynthesis) {
       console.warn("Speech synthesis is not supported in this browser.")
       return
     }
-
-    window.speechSynthesis.cancel()
-
-    const cleanText = text
-      .replace(/\$/g, "")
-      .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
-      .replace(/\\[a-zA-Z]+/g, " ")
-      .replace(/[\{\}]/g, "")
-      .replace(/_/g, " ")
-      .replace(/[\*\#`\[\]]/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-
-    if (!cleanText) return
 
     const utterance = new SpeechSynthesisUtterance(cleanText)
     
@@ -323,9 +382,106 @@ export function useSpeech(options?: UseSpeechOptions) {
     window.speechSynthesis.speak(utterance)
   }, [])
 
+  const addWavHeader = useCallback((pcmBase64: string, sampleRate = 24000): Uint8Array => {
+    const binaryString = typeof window !== "undefined" ? window.atob(pcmBase64) : Buffer.from(pcmBase64, "base64").toString("binary")
+    const len = binaryString.length
+    const bytes = new Uint8Array(len)
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryString.charCodeAt(i)
+    }
+
+    const numChannels = 1
+    const bitsPerSample = 16
+    const blockAlign = (numChannels * bitsPerSample) / 8
+    const byteRate = sampleRate * blockAlign
+    const dataSize = bytes.length
+    
+    const header = new ArrayBuffer(44)
+    const view = new DataView(header)
+
+    const writeString = (offset: number, str: string) => {
+      for (let i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i))
+      }
+    }
+
+    writeString(0, "RIFF")
+    view.setUint32(4, 36 + dataSize, true)
+    writeString(8, "WAVE")
+    writeString(12, "fmt ")
+    view.setUint32(16, 16, true)
+    view.setUint16(20, 1, true)
+    view.setUint16(22, numChannels, true)
+    view.setUint32(24, sampleRate, true)
+    view.setUint32(28, byteRate, true)
+    view.setUint16(32, blockAlign, true)
+    view.setUint16(34, bitsPerSample, true)
+    writeString(36, "data")
+    view.setUint32(40, dataSize, true)
+
+    const wavBytes = new Uint8Array(44 + dataSize)
+    wavBytes.set(new Uint8Array(header), 0)
+    wavBytes.set(bytes, 44)
+    return wavBytes
+  }, [])
+
+  const speak = useCallback(async (text: string) => {
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel()
+    }
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current = null
+    }
+
+    const cleanText = text
+      .replace(/\$/g, "")
+      .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+      .replace(/\\[a-zA-Z]+/g, " ")
+      .replace(/[\{\}]/g, "")
+      .replace(/_/g, " ")
+      .replace(/[\*\#`\[\]]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+
+    if (!cleanText) return
+
+    try {
+      const base64Audio = await synthesizeSpeechWithGemini(cleanText)
+      const wavBytes = addWavHeader(base64Audio)
+      const blob = new Blob([wavBytes], { type: "audio/wav" })
+      const audioUrl = URL.createObjectURL(blob)
+      const audio = new Audio(audioUrl)
+      audioRef.current = audio
+
+      audio.onended = () => {
+        audioRef.current = null
+        URL.revokeObjectURL(audioUrl)
+        if (optionsRef.current?.onSpeakEnd) {
+          optionsRef.current.onSpeakEnd()
+        }
+      }
+
+      audio.onerror = (e) => {
+        console.warn("Audio playback error, falling back to local speech synthesis:", e)
+        URL.revokeObjectURL(audioUrl)
+        speakLocalFallback(cleanText)
+      }
+
+      await audio.play()
+    } catch (err) {
+      console.warn("Gemini speech synthesis failed, falling back to local speech synthesis:", err)
+      speakLocalFallback(cleanText)
+    }
+  }, [speakLocalFallback, addWavHeader])
+
   const stopSpeaking = useCallback(() => {
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel()
+    }
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current = null
     }
   }, [])
 

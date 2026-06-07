@@ -468,7 +468,7 @@ export function AIChatPanel({
                       Model
                     </div>
                     <div className="flex items-center justify-between">
-                      <div className="font-mono text-xs text-foreground font-semibold capitalize italic">
+                      <div className="font-mono text-xs text-foreground font-medium capitalize italic">
                         {activeAiInfo.model}
                       </div>
                       <div className="font-mono text-[10px] text-sidebar-primary">

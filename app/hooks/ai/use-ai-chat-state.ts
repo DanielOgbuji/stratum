@@ -27,10 +27,10 @@ import {
 
 export type { Step }
 
-function isMathQuery(text: string): boolean {
+export function isMathQuery(text: string): boolean {
   const mathKeywords = [
-    "equation", "formula", "math", "solve", "calculus", "theorem", "integral", "derivative",
-    "matrix", "vector", "function", "variable", "sum", "fraction", "algebra"
+    "equation", "formula", "math", "solve", "calculus", "theorem", "integral", "integrate", "integration",
+    "derivative", "matrix", "vector", "function", "variable", "sum", "fraction", "algebra"
   ]
   const textLower = text.toLowerCase()
   const hasKeyword = mathKeywords.some((keyword) => textLower.includes(keyword))
