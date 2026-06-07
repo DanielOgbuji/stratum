@@ -151,6 +151,8 @@ async function synthesizeSpeechWithGemini(text: string): Promise<string> {
   throw lastError
 }
 
+const audioCache = new Map<string, string>()
+
 export function useSpeech(options?: UseSpeechOptions) {
   const [isSupported, setIsSupported] = useState(false)
   const [isListening, setIsListening] = useState(false)
@@ -425,6 +427,42 @@ export function useSpeech(options?: UseSpeechOptions) {
     return wavBytes
   }, [])
 
+  const preload = useCallback(async (text: string) => {
+    const cleanText = text
+      .replace(/\$/g, "")
+      .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+      .replace(/\\[a-zA-Z]+/g, " ")
+      .replace(/[\{\}]/g, "")
+      .replace(/_/g, " ")
+      .replace(/[\*\#`\[\]]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+
+    if (!cleanText) return
+
+    if (audioCache.has(cleanText)) return
+
+    const useAi =
+      text.includes("$") ||
+      text.includes("\\") ||
+      /[\^_=<>~]|[\u0370-\u03FF]|[\u2200-\u22FF]/.test(text) ||
+      ["matrix", "vector", "integral", "derivative", "calculus", "theorem", "fraction", "algebra"].some(k =>
+        text.toLowerCase().includes(k)
+      )
+
+    if (!useAi) return
+
+    try {
+      const base64Audio = await synthesizeSpeechWithGemini(cleanText)
+      const wavBytes = addWavHeader(base64Audio)
+      const blob = new Blob([wavBytes], { type: "audio/wav" })
+      const audioUrl = URL.createObjectURL(blob)
+      audioCache.set(cleanText, audioUrl)
+    } catch (err) {
+      console.warn("Preload failed for text:", cleanText, err)
+    }
+  }, [addWavHeader])
+
   const speak = useCallback(async (text: string) => {
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel()
@@ -446,6 +484,34 @@ export function useSpeech(options?: UseSpeechOptions) {
 
     if (!cleanText) return
 
+    // Check cache
+    if (audioCache.has(cleanText)) {
+      try {
+        const audioUrl = audioCache.get(cleanText)!
+        const audio = new Audio(audioUrl)
+        audioRef.current = audio
+
+        audio.onended = () => {
+          audioRef.current = null
+          if (optionsRef.current?.onSpeakEnd) {
+            optionsRef.current.onSpeakEnd()
+          }
+        }
+
+        audio.onerror = (e) => {
+          console.warn("Cached audio playback error, falling back to local speech synthesis:", e)
+          speakLocalFallback(cleanText)
+        }
+
+        await audio.play()
+        return
+      } catch (err) {
+        console.warn("Cached playback failed, falling back to local speech synthesis:", err)
+        speakLocalFallback(cleanText)
+        return
+      }
+    }
+
     const useAi =
       text.includes("$") ||
       text.includes("\\") ||
@@ -464,12 +530,13 @@ export function useSpeech(options?: UseSpeechOptions) {
       const wavBytes = addWavHeader(base64Audio)
       const blob = new Blob([wavBytes], { type: "audio/wav" })
       const audioUrl = URL.createObjectURL(blob)
+      audioCache.set(cleanText, audioUrl) // Save to cache
+      
       const audio = new Audio(audioUrl)
       audioRef.current = audio
 
       audio.onended = () => {
         audioRef.current = null
-        URL.revokeObjectURL(audioUrl)
         if (optionsRef.current?.onSpeakEnd) {
           optionsRef.current.onSpeakEnd()
         }
@@ -477,7 +544,6 @@ export function useSpeech(options?: UseSpeechOptions) {
 
       audio.onerror = (e) => {
         console.warn("Audio playback error, falling back to local speech synthesis:", e)
-        URL.revokeObjectURL(audioUrl)
         speakLocalFallback(cleanText)
       }
 
@@ -508,5 +574,6 @@ export function useSpeech(options?: UseSpeechOptions) {
     stopListening,
     speak,
     stopSpeaking,
+    preload,
   }
 }

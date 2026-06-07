@@ -216,4 +216,33 @@ describe("useSpeech", () => {
     expect(mockAudioPlay).toHaveBeenCalled()
     expect(mockSpeak).not.toHaveBeenCalled()
   })
+
+  it("preloads and caches audio, reusing it for subsequent speak calls", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
+      }),
+    })
+    window.fetch = mockFetch
+
+    const { result } = renderHook(() => useSpeech())
+
+    // 1. Preload the text
+    await act(async () => {
+      await result.current.preload("This is formula preload: $x+y=z$")
+    })
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    mockFetch.mockClear()
+
+    // 2. Speak the text (should hit cache)
+    await act(async () => {
+      await result.current.speak("This is formula preload: $x+y=z$")
+    })
+
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(mockAudioPlay).toHaveBeenCalled()
+  })
 })

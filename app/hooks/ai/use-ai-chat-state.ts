@@ -153,10 +153,20 @@ export function useAiChatState({
     stopListening,
     speak,
     stopSpeaking,
+    preload,
   } = useSpeech({
     onResult: handleVoiceResult,
     onSpeakEnd: handleSpeakEnd,
   })
+
+  // Preload audio for all steps to make playback smooth and instant
+  useEffect(() => {
+    if (steps && steps.length > 0) {
+      steps.forEach((step) => {
+        preload(step.explanation)
+      })
+    }
+  }, [steps, preload])
 
   // Pin Page Helpers
   const togglePinPage = useCallback((pageNum: number) => {
