@@ -1,3 +1,5 @@
+import { GeminiKeyCoordinator } from "./gemini-coordinator"
+
 let currentKeyIndex = 0
 
 type GeminiRequestOptions = Omit<RequestInit, "headers" | "body"> & {
@@ -17,6 +19,11 @@ export function getGeminiApiKeys() {
     import.meta.env.VITE_GEMINI_API_KEY_3,
     import.meta.env.VITE_GEMINI_API_KEY_4,
     import.meta.env.VITE_GEMINI_API_KEY_5,
+    import.meta.env.VITE_GEMINI_API_KEY_6,
+    import.meta.env.VITE_GEMINI_API_KEY_7,
+    import.meta.env.VITE_GEMINI_API_KEY_8,
+    import.meta.env.VITE_GEMINI_API_KEY_9,
+    import.meta.env.VITE_GEMINI_API_KEY_10,
     import.meta.env.VITE_GEMINI_API_KEY,
   ].filter(Boolean) as string[]
 }
@@ -26,12 +33,14 @@ export function assertGeminiApiKeys() {
 
   if (keys.length === 0) {
     throw new Error(
-      "No Gemini API keys found. Please set VITE_GEMINI_API_KEY_1..5 or VITE_GEMINI_API_KEY."
+      "No Gemini API keys found. Please set VITE_GEMINI_API_KEY_1..10 or VITE_GEMINI_API_KEY."
     )
   }
 
   return keys
 }
+
+export const geminiCoordinator = new GeminiKeyCoordinator(getGeminiApiKeys())
 
 export let activeModel = GEMINI_MODELS[0]
 
@@ -47,6 +56,11 @@ export function getActiveAiInfo() {
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_3) keyName = "Key 3"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_4) keyName = "Key 4"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_5) keyName = "Key 5"
+  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_6) keyName = "Key 6"
+  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_7) keyName = "Key 7"
+  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_8) keyName = "Key 8"
+  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_9) keyName = "Key 9"
+  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_10) keyName = "Key 10"
   else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY)
     keyName = "Default Key"
 
@@ -106,6 +120,10 @@ function logRequest(keyIndex: number, model: string, tokens: number) {
   saveRequestLogs(logs)
 }
 
+export function logApiRequest(keyIndex: number, model: string, tokens: number) {
+  logRequest(keyIndex, model, tokens)
+}
+
 export interface KeyQuotaStatus {
   keyIndex: number
   keyName: string
@@ -129,6 +147,11 @@ export function getApiKeysStatus(): KeyQuotaStatus[] {
     else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_3) keyName = "Key 3"
     else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_4) keyName = "Key 4"
     else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_5) keyName = "Key 5"
+    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_6) keyName = "Key 6"
+    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_7) keyName = "Key 7"
+    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_8) keyName = "Key 8"
+    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_9) keyName = "Key 9"
+    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_10) keyName = "Key 10"
     else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY) keyName = "Default Key"
 
     const keyLogs = logs.filter((l) => l.keyIndex === keyIdx)
@@ -155,79 +178,80 @@ export function getApiKeysStatus(): KeyQuotaStatus[] {
 export async function fetchGeminiContent(
   options: GeminiRequestOptions
 ): Promise<Response> {
-  const keys = assertGeminiApiKeys()
+  assertGeminiApiKeys()
   const orderedModels = [
     activeModel,
     ...GEMINI_MODELS.filter((m) => m !== activeModel),
   ]
 
+  const bodyText = JSON.stringify(options.body)
+  const estTokens = Math.max(1000, Math.ceil(bodyText.length / 4))
+
   for (const modelPath of orderedModels) {
-    let keyAttempts = 0
+    try {
+      const response = await geminiCoordinator.execute(
+        "chat",
+        estTokens,
+        async (apiKey, keyIndex, keyName, release) => {
+          const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
+          const res = await fetch(url, {
+            ...options,
+            headers: {
+              "Content-Type": "application/json",
+              ...options.headers,
+            },
+            body: JSON.stringify(options.body),
+          })
 
-    while (keyAttempts < keys.length) {
-      const apiKey = keys[currentKeyIndex]
-      const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
+          if (res.ok) {
+            activeModel = modelPath
+            currentKeyIndex = keyIndex
 
-      try {
-        const response = await fetch(url, {
-          ...options,
-          headers: {
-            "Content-Type": "application/json",
-            ...options.headers,
-          },
-          body: JSON.stringify(options.body),
-        })
-
-        if (response.ok) {
-          activeModel = modelPath
-
-          // Track usage details
-          try {
-            const responseClone = response.clone()
-            const data = await responseClone.json()
-            const totalTokens = data.usageMetadata?.totalTokenCount || 1000
-            logRequest(currentKeyIndex, modelPath, totalTokens)
-          } catch {
-            logRequest(currentKeyIndex, modelPath, 1000)
+            let totalTokens = 1000
+            try {
+              const resClone = res.clone()
+              const data = await resClone.json()
+              totalTokens = data.usageMetadata?.totalTokenCount || 1000
+              logRequest(keyIndex, modelPath, totalTokens)
+            } catch {
+              logRequest(keyIndex, modelPath, 1000)
+            }
+            release(totalTokens)
+            return res
           }
 
-          // Successful call: rotate index for round-robin
-          rotateGeminiKey(keys.length)
-          return response
+          const errorText = await res.clone().text()
+          const isModelNotFoundError =
+            res.status === 404 ||
+            (res.status === 400 &&
+              (errorText.includes("not found") ||
+                errorText.includes("not supported")))
+
+          if (isModelNotFoundError) {
+            const err = new Error("MODEL_NOT_FOUND")
+            ;(err as any).isModelNotFound = true
+            throw err
+          }
+
+          if (isQuotaOrKeyError(res, errorText)) {
+            const err = new Error(`Quota limit reached (Status ${res.status})`)
+            ;(err as any).isQuota = true
+            throw err
+          }
+
+          return res
         }
+      )
 
-        const errorText = await response.clone().text()
-        const isModelNotFoundError =
-          response.status === 404 ||
-          (response.status === 400 &&
-            (errorText.includes("not found") ||
-              errorText.includes("not supported")))
-
-        if (isModelNotFoundError) {
-          console.warn(
-            `Model ${modelPath} is not supported or not found. Falling back to next model.`
-          )
-          break
-        }
-
-        if (isQuotaOrKeyError(response, errorText)) {
-          console.warn(
-            `Gemini API key index ${currentKeyIndex} failed (Status ${response.status}) on model ${modelPath}. Rotating to next key.`
-          )
-          rotateGeminiKey(keys.length)
-          keyAttempts++
-          continue
-        }
-
-        return response
-      } catch (error) {
-        console.error(
-          `Network or fetch error with API key index ${currentKeyIndex} on model ${modelPath}:`,
-          error
+      return response
+    } catch (err: any) {
+      if (err.isModelNotFound) {
+        console.warn(
+          `Model ${modelPath} is not supported or not found. Falling back to next model.`
         )
-        rotateGeminiKey(keys.length)
-        keyAttempts++
+        continue
       }
+      throw err
     }
   }
 
@@ -244,19 +268,15 @@ function isQuotaOrKeyError(response: Response, errorText: string) {
   )
 }
 
-function rotateGeminiKey(keyCount: number) {
-  currentKeyIndex = (currentKeyIndex + 1) % keyCount
-}
-
 export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
-  const keys = assertGeminiApiKeys()
-  let keyAttempts = 0
+  assertGeminiApiKeys()
+  const estTokens = Math.ceil(text.length / 4)
 
-  while (keyAttempts < keys.length) {
-    const apiKey = keys[currentKeyIndex]
-    const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:embedContent?key=${apiKey}`
-
-    try {
+  return geminiCoordinator.execute(
+    "embed",
+    estTokens,
+    async (apiKey, keyIndex, keyName, release) => {
+      const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:embedContent?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -274,49 +294,37 @@ export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
         const data = (await response.json()) as {
           embedding: { values: number[] }
         }
-
-        const estTokens = Math.ceil(text.length / 4)
-        logRequest(currentKeyIndex, "models/gemini-embedding-001", estTokens)
-
-        // Successful call: rotate key for round-robin
-        rotateGeminiKey(keys.length)
+        logRequest(keyIndex, "models/gemini-embedding-001", estTokens)
+        currentKeyIndex = keyIndex
+        release(estTokens)
         return data.embedding.values
       }
 
       const errorText = await response.clone().text()
       if (isQuotaOrKeyError(response, errorText)) {
-        console.warn(
-          `Gemini Embedding key index ${currentKeyIndex} failed. Rotating to next key.`
-        )
-        rotateGeminiKey(keys.length)
-        keyAttempts++
-        continue
+        const err = new Error(`Embedding API quota limit reached`)
+        ;(err as any).isQuota = true
+        throw err
       }
       throw new Error(
         `Embedding API error: ${response.statusText}. Details: ${errorText}`
       )
-    } catch (error) {
-      console.error(
-        `Network or fetch error with embedding API key index ${currentKeyIndex}:`,
-        error
-      )
-      rotateGeminiKey(keys.length)
-      keyAttempts++
     }
-  }
-
-  throw new Error("All Gemini API keys exhausted or failed for embeddings.")
+  )
 }
 
 export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<number[][]> {
-  const keys = assertGeminiApiKeys()
-  let keyAttempts = 0
+  assertGeminiApiKeys()
+  const totalEstTokens = texts.reduce(
+    (acc, text) => acc + Math.ceil(text.length / 4),
+    0
+  )
 
-  while (keyAttempts < keys.length) {
-    const apiKey = keys[currentKeyIndex]
-    const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:batchEmbedContents?key=${apiKey}`
-
-    try {
+  return geminiCoordinator.execute(
+    "embed",
+    totalEstTokens,
+    async (apiKey, keyIndex, keyName, release) => {
+      const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:batchEmbedContents?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -336,39 +344,21 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
         const data = (await response.json()) as {
           embeddings: { values: number[] }[]
         }
-
-        const totalEstTokens = texts.reduce(
-          (acc, text) => acc + Math.ceil(text.length / 4),
-          0
-        )
-        logRequest(currentKeyIndex, "models/gemini-embedding-001", totalEstTokens)
-
-        // Successful call: rotate key for round-robin
-        rotateGeminiKey(keys.length)
+        logRequest(keyIndex, "models/gemini-embedding-001", totalEstTokens)
+        currentKeyIndex = keyIndex
+        release(totalEstTokens)
         return data.embeddings.map((emb) => emb.values)
       }
 
       const errorText = await response.clone().text()
       if (isQuotaOrKeyError(response, errorText)) {
-        console.warn(
-          `Gemini Batch Embedding key index ${currentKeyIndex} failed. Rotating to next key.`
-        )
-        rotateGeminiKey(keys.length)
-        keyAttempts++
-        continue
+        const err = new Error(`Batch Embedding API quota limit reached`)
+        ;(err as any).isQuota = true
+        throw err
       }
       throw new Error(
         `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`
       )
-    } catch (error) {
-      console.error(
-        `Network or fetch error with batch embedding API key index ${currentKeyIndex}:`,
-        error
-      )
-      rotateGeminiKey(keys.length)
-      keyAttempts++
     }
-  }
-
-  throw new Error("All Gemini API keys exhausted or failed for batch embeddings.")
+  )
 }

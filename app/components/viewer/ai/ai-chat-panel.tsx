@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { PlusIcon, CheckIcon, PencilIcon, TrashIcon } from "@phosphor-icons/react"
 import { useAudioAnalyser } from "~/hooks/ai/use-audio-analyser"
 import { useAiChatScroll } from "~/hooks/ai/use-ai-chat-scroll"
@@ -245,6 +245,17 @@ export function AIChatPanel({
   const scrollRef = useAiChatScroll({ messages, isLoading, isListening })
   const waveContainerRef = useAudioAnalyser(isOpen && isListening && !isTranscribing)
   const [activeTab, setActiveTab] = useState<"chat" | "history" | "info">("chat")
+  const [apiKeysStatus, setApiKeysStatus] = useState(() => getApiKeysStatus())
+
+  useEffect(() => {
+    if (activeTab !== "info") return
+
+    const timer = setInterval(() => {
+      setApiKeysStatus(getApiKeysStatus())
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [activeTab])
 
   const {
     showSuggestions,
@@ -283,6 +294,7 @@ export function AIChatPanel({
         onPrevStep={onPrevStep}
         onToggleAutoplay={onToggleAutoplay}
         onExitStepper={onExitStepper}
+        isSpeakingLoading={isSpeakingLoading}
       />
     )
   } else if (isListening || isTranscribing) {
@@ -495,7 +507,7 @@ export function AIChatPanel({
                       Burn Rates
                     </div>
                     <div className="flex flex-col gap-3">
-                      {getApiKeysStatus().map((status) => {
+                      {apiKeysStatus.map((status) => {
                         const embedRpmPct = Math.min(100, (status.embedding.rpmUsed / 100) * 100)
                         const embedTpmPct = Math.min(100, (status.embedding.tpmUsed / 30000) * 100)
                         const genRpmPct = Math.min(100, (status.generation.rpmUsed / 15) * 100)

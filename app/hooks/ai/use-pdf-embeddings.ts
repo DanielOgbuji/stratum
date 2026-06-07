@@ -65,10 +65,6 @@ export function usePdfEmbeddings(
         let currentBatchTexts: string[] = []
         let currentBatchLength = 0
 
-        // Dynamically scale delay based on number of keys to safely distribute TPM load
-        const apiKeys = getGeminiApiKeys()
-        const delayMs = Math.max(1200, 6000 / (apiKeys.length || 1))
-
         const flushBatch = async () => {
           if (currentBatchPages.length === 0) return
 
@@ -114,11 +110,6 @@ export function usePdfEmbeddings(
           currentBatchPages = []
           currentBatchTexts = []
           currentBatchLength = 0
-
-          // Delay between API batches to respect TPM
-          if (active) {
-            await new Promise((r) => setTimeout(r, delayMs))
-          }
         }
 
         for (let pageNum = 1; pageNum <= totalPages; pageNum++) {

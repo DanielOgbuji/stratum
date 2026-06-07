@@ -1,4 +1,4 @@
-import { CaretLeftIcon, CaretRightIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react"
+import { CaretLeftIcon, CaretRightIcon, PauseIcon, PlayIcon, CircleNotchIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
 import { FormattedText } from "~/components/ui/formatted-text"
@@ -12,6 +12,7 @@ interface AIChatStepperProps {
   onPrevStep: () => void
   onToggleAutoplay: () => void
   onExitStepper: () => void
+  isSpeakingLoading?: boolean
 }
 
 export function AIChatStepper({
@@ -23,6 +24,7 @@ export function AIChatStepper({
   onPrevStep,
   onToggleAutoplay,
   onExitStepper,
+  isSpeakingLoading,
 }: Readonly<AIChatStepperProps>) {
   return (
     <div className="flex flex-col border-t border-border bg-card">
@@ -34,9 +36,17 @@ export function AIChatStepper({
       </div>
 
       <div className="max-h-40 overflow-y-auto border-b border-border bg-muted/20 p-3 text-xs leading-normal text-muted-foreground">
-        <div className="mb-1 text-[9px] font-semibold tracking-wider text-muted-foreground uppercase select-none">
-          Step {currentStepIndex + 1} of {steps.length} (Page{" "}
-          {steps[currentStepIndex]?.page}):
+        <div className="mb-1 flex items-center justify-between text-[9px] font-semibold tracking-wider text-muted-foreground uppercase select-none">
+          <div>
+            Step {currentStepIndex + 1} of {steps.length} (Page{" "}
+            {steps[currentStepIndex]?.page}):
+          </div>
+          {isSpeakingLoading && (
+            <div className="flex items-center gap-1 text-[9px] text-primary lowercase tracking-normal font-mono animate-pulse">
+              <CircleNotchIcon className="size-3 animate-spin" />
+              loading voice...
+            </div>
+          )}
         </div>
         <FormattedText content={steps[currentStepIndex]?.explanation ?? ""} className="italic" />
       </div>

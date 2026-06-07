@@ -108,62 +108,70 @@ export function AIChatMessages({
     <div className="min-h-0 flex-1">
       <ScrollArea className="h-full p-3">
         <div className="flex flex-col gap-3">
-          {messages.map((message, index) => (
-            <div
-              key={`${message.role}-${message.timestamp.getTime()}-${index}`}
-              className={`flex max-w-[85%] flex-col gap-1 ${
-                message.role === "user"
-                  ? "items-end self-end"
-                  : "items-start self-start"
-              }`}
-            >
+          {messages.map((message, index) => {
+            const isSystemAction =
+              message.role === "model" &&
+              message.content.startsWith("*(") &&
+              message.content.endsWith(")*")
+
+            return (
               <div
-                className={`rounded-none border p-2.5 text-xs ${
+                key={`${message.role}-${message.timestamp.getTime()}-${index}`}
+                className={`flex max-w-[85%] flex-col gap-1 ${
                   message.role === "user"
-                     ? "border-transparent bg-primary text-primary-foreground"
-                     : "border-border bg-muted text-foreground"
+                    ? "items-end self-end"
+                    : "items-start self-start"
                 }`}
               >
-                <FormattedText content={message.content} />
-              </div>
-              <span className="text-[10px] text-muted-foreground select-none flex items-center flex-wrap gap-y-1 gap-x-2">
-                <span>
-                  {message.timestamp.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-                
-                <CopyButton text={message.content} />
-                {message.role === "model" && (
-                  <SpeakButton
-                    text={message.content}
-                    onSpeak={onSpeak}
-                    isLoading={speakingText === message.content && isSpeakingLoading}
-                    isSpeaking={speakingText === message.content && isSpeaking}
-                  />
-                )}
-
-                {message.role === "model" && message.steps && message.steps.length > 0 && (
-                  <>
-                    <span className="text-muted-foreground/60">•</span>
-                    <button
-                      type="button"
-                      onClick={() => onStartStepper?.(message.steps!)}
-                      className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold text-primary"
-                      title="Play Step-by-Step Guide"
-                    >
-                      <PlayIcon className="size-3" />
-                      <span>Play Steps ({message.steps.length})</span>
-                    </button>
-                  </>
-                )}
-
-                {message.role === "model" && (message.model || message.keyName) && (
-                  <span className="text-[9px] text-muted-foreground/60 capitalize">
-                    • {message.model || "Unknown Model"}{message.keyName ? ` (${message.keyName})` : ""}
+                <div
+                  className={`rounded-none border p-2.5 text-xs ${
+                    message.role === "user"
+                      ? "border-transparent bg-primary text-primary-foreground"
+                      : isSystemAction
+                        ? "border-dashed border-border/80 bg-muted/40 text-muted-foreground/80 italic"
+                        : "border-border bg-muted text-foreground"
+                  }`}
+                >
+                  <FormattedText content={message.content} />
+                </div>
+                <span className="text-[10px] text-muted-foreground select-none flex items-center flex-wrap gap-y-1 gap-x-2">
+                  <span>
+                    {message.timestamp.toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </span>
-                )}
+                  
+                  {!isSystemAction && <CopyButton text={message.content} />}
+                  {message.role === "model" && !isSystemAction && (
+                    <SpeakButton
+                      text={message.content}
+                      onSpeak={onSpeak}
+                      isLoading={speakingText === message.content && isSpeakingLoading}
+                      isSpeaking={speakingText === message.content && isSpeaking}
+                    />
+                  )}
+
+                  {message.role === "model" && !isSystemAction && message.steps && message.steps.length > 0 && (
+                    <>
+                      <span className="text-muted-foreground/60">•</span>
+                      <button
+                        type="button"
+                        onClick={() => onStartStepper?.(message.steps!)}
+                        className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold text-primary"
+                        title="Play Step-by-Step Guide"
+                      >
+                        <PlayIcon className="size-3" />
+                        <span>Play Steps ({message.steps.length})</span>
+                      </button>
+                    </>
+                  )}
+
+                  {message.role === "model" && !isSystemAction && (message.model || message.keyName) && (
+                    <span className="text-[9px] text-muted-foreground/60 capitalize">
+                      • {message.model || "Unknown Model"}{message.keyName ? ` (${message.keyName})` : ""}
+                    </span>
+                  )}
                 
                 {message.role === "model" && message.sources && message.sources.length > 0 && (
                   <>
@@ -211,8 +219,9 @@ export function AIChatMessages({
                   </>
                 )}
               </span>
-            </div>
-          ))}
+              </div>
+            )
+          })}
           {isLoading && (
             <div className="flex items-center gap-2 self-start rounded-none border border-border bg-muted p-2.5 text-xs text-muted-foreground">
               <CircleNotchIcon className="size-3.5 animate-spin text-primary" />

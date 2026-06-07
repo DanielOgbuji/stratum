@@ -5,11 +5,11 @@ import type {
 } from "~/hooks/use-stratum-viewer"
 import type { ChatSession, Step } from "~/lib/db"
 import { db } from "~/lib/db"
-import { useSpeech } from "~/hooks/use-speech"
+import { useSpeechToText } from "~/hooks/use-speech-to-text"
+import { useTextToSpeech } from "~/hooks/use-text-to-speech"
 import { usePdfText } from "~/hooks/use-pdf-text"
 import { useAiHistoryDb } from "~/hooks/ai/use-ai-history-db"
 import { usePdfEmbeddings } from "~/hooks/ai/use-pdf-embeddings"
-import { renderPageToPng } from "~/hooks/use-pdf-page-thumbnail"
 import {
   assertGeminiApiKeys,
   fetchGeminiContent,
@@ -17,13 +17,11 @@ import {
 } from "~/lib/ai/gemini-client"
 import {
   buildAnswerSystemInstruction,
-  buildPlannerPrompt,
   createGeminiContents,
-  normalizePagesToFetch,
-  parsePinnedPageMentions,
   sanitizeJsonString,
-  filterOutlineTree,
 } from "~/lib/ai/quester-prompts"
+import { useAiStepper } from "./use-ai-stepper"
+import { gatherChatContext } from "~/lib/ai/chat-context"
 
 export type { Step }
 
@@ -96,31 +94,59 @@ export function useAiChatState({
 
   // Stepper & Autoplay states
   const [pinnedPages, setPinnedPages] = useState<number[]>([])
-  const [steps, setSteps] = useState<Step[]>([])
-  const [currentStepIndex, setCurrentStepIndex] = useState(0)
-  const [isAutoplayActive, setIsAutoplayActive] = useState(false)
-  const [autoplayProgress, setAutoplayProgress] = useState(0)
-  const [isSpeakingActive, setIsSpeakingActive] = useState(false)
-  const [isPageTurning, setIsPageTurning] = useState(false)
-
-  const lastNavigatedStepIndexRef = useRef<number | null>(null)
-  const lastSpokenStepIndexRef = useRef<number | null>(null)
   const hasInitializedRef = useRef<string | null>(null)
-  const pageTurnTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-
-  const stepsRef = useRef<Step[]>([])
-  stepsRef.current = steps
-  const currentStepIndexRef = useRef(currentStepIndex)
-  currentStepIndexRef.current = currentStepIndex
-  const isAutoplayActiveRef = useRef(isAutoplayActive)
-  isAutoplayActiveRef.current = isAutoplayActive
-  const isSpeakingActiveRef = useRef(isSpeakingActive)
-  isSpeakingActiveRef.current = isSpeakingActive
-
-  const progressTimerRef = useRef<NodeJS.Timeout | null>(null)
   const sendMessageRef = useRef<((text: string) => Promise<void>) | undefined>(
     undefined
   )
+
+  // Speech Handlers
+  const handleVoiceResult = useCallback((text: string) => {
+    if (text.trim() && sendMessageRef.current) {
+      sendMessageRef.current(text)
+    }
+  }, [])
+
+  const {
+    isSupported: isVoiceSupported,
+    isListening,
+    isTranscribing,
+    speechError,
+    startListening,
+    stopListening,
+  } = useSpeechToText({
+    onResult: handleVoiceResult,
+  })
+
+  const {
+    isSpeakingLoading,
+    isSpeaking,
+    speakingText,
+    preload,
+    speak,
+    stopSpeaking,
+  } = useTextToSpeech()
+
+  const {
+    steps,
+    currentStepIndex,
+    isAutoplayActive,
+    autoplayProgress,
+    isPageTurning,
+    toggleAutoplay,
+    nextStep,
+    prevStep,
+    exitStepper,
+    startStepper,
+  } = useAiStepper({
+    pageCount,
+    currentPage,
+    onPageSelect,
+    speak,
+    stopSpeaking,
+    isSpeaking,
+    isSpeakingLoading,
+    speechEnabled,
+  })
 
   const {
     loadHistory,
@@ -132,35 +158,6 @@ export function useAiChatState({
     renameSession,
   } = useAiHistoryDb()
   const { extractPageText, searchPages } = usePdfText(pdfDocument)
-
-  // Speech Handlers
-  const handleVoiceResult = useCallback((text: string) => {
-    if (text.trim() && sendMessageRef.current) {
-      sendMessageRef.current(text)
-    }
-  }, [])
-
-  const handleSpeakEnd = useCallback(() => {
-    setIsSpeakingActive(false)
-  }, [])
-
-  const {
-    isSupported: isVoiceSupported,
-    isListening,
-    isTranscribing,
-    speechError,
-    startListening,
-    stopListening,
-    speak,
-    stopSpeaking,
-    preload,
-    isSpeakingLoading,
-    isSpeaking,
-    speakingText,
-  } = useSpeech({
-    onResult: handleVoiceResult,
-    onSpeakEnd: handleSpeakEnd,
-  })
 
   // Preload audio for all steps to make playback smooth and instant
   useEffect(() => {
@@ -190,74 +187,7 @@ export function useAiChatState({
     })
   }, [])
 
-  // Stepper navigation controls
-  const toggleAutoplay = useCallback(() => {
-    setIsAutoplayActive((prev) => {
-      const next = !prev
-      if (!next) {
-        stopSpeaking()
-        setIsSpeakingActive(false)
-      } else {
-        if (steps[currentStepIndex]) {
-          setIsSpeakingActive(true)
-          speak(steps[currentStepIndex].explanation)
-        }
-      }
-      return next
-    })
-  }, [steps, currentStepIndex, speak, stopSpeaking])
 
-  const nextStep = useCallback(() => {
-    setIsAutoplayActive(false)
-    stopSpeaking()
-    setIsSpeakingActive(false)
-    if (currentStepIndex < steps.length - 1) {
-      setCurrentStepIndex((prev) => prev + 1)
-    }
-  }, [currentStepIndex, steps.length, stopSpeaking])
-
-  const prevStep = useCallback(() => {
-    setIsAutoplayActive(false)
-    stopSpeaking()
-    setIsSpeakingActive(false)
-    if (currentStepIndex > 0) {
-      setCurrentStepIndex((prev) => prev - 1)
-    }
-  }, [currentStepIndex, stopSpeaking])
-
-  const exitStepper = useCallback(() => {
-    setIsAutoplayActive(false)
-    stopSpeaking()
-    setIsSpeakingActive(false)
-    setSteps([])
-    setCurrentStepIndex(0)
-    setAutoplayProgress(0)
-    setIsPageTurning(false)
-    lastNavigatedStepIndexRef.current = null
-    lastSpokenStepIndexRef.current = null
-    if (pageTurnTimeoutRef.current) {
-      clearTimeout(pageTurnTimeoutRef.current)
-      pageTurnTimeoutRef.current = null
-    }
-  }, [stopSpeaking])
-
-  const startStepper = useCallback((messageSteps: Step[]) => {
-    if (!messageSteps || messageSteps.length === 0) return
-    setIsAutoplayActive(false)
-    stopSpeaking()
-    setIsSpeakingActive(false)
-    setSteps(messageSteps)
-    setCurrentStepIndex(0)
-    setAutoplayProgress(0)
-    setIsPageTurning(false)
-    lastNavigatedStepIndexRef.current = null
-    lastSpokenStepIndexRef.current = null
-    if (pageTurnTimeoutRef.current) {
-      clearTimeout(pageTurnTimeoutRef.current)
-      pageTurnTimeoutRef.current = null
-    }
-    setIsAutoplayActive(true)
-  }, [stopSpeaking])
 
   const createNewSession = useCallback(async () => {
     if (!documentFingerprint) return
@@ -437,149 +367,28 @@ export function useAiChatState({
 
       try {
         assertGeminiApiKeys()
-        const typedPinnedPages = parsePinnedPageMentions(text, pageCount)
-        const mergedPinnedPages = Array.from(
-          new Set([...pinnedPages, ...typedPinnedPages])
-        )
-
-        // 1. Run local semantic search first
-        const semanticPages = await searchVectors(text)
-
-        // Check if indexing is sufficiently progressed (>= 50%) to use outline filtering
-        const isFullyIndexed =
-          (embeddingIndexedCount / (embeddingTotalCount || 1)) >= 0.5
-
-        const filteredOutline = isFullyIndexed
-          ? filterOutlineTree(outline, semanticPages)
-          : outline
-
-        // 2. Retrieval Planner Step
-        let plannerPages: number[] = []
-        try {
-          const plannerPrompt = buildPlannerPrompt({
-            text,
-            currentPage,
-            outline: filteredOutline,
-            semanticMatches: isFullyIndexed ? semanticPages : [],
-          })
-
-          const plannerResponse = await fetchGeminiContent({
-            method: "POST",
-            body: {
-              contents: [{ role: "user", parts: [{ text: plannerPrompt }] }],
-              systemInstruction: {
-                parts: [
-                  {
-                    text: "You are a retrieval planner. Output valid JSON matching the schema only.",
-                  },
-                ],
-              },
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.1,
-              },
-            },
-          })
-
-          if (plannerResponse.ok) {
-            const plannerData = await plannerResponse.json()
-            const plannerText =
-              plannerData.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-            const parsedPlanner = JSON.parse(plannerText) as {
-              pagesToFetch?: number[]
-            }
-            if (Array.isArray(parsedPlanner.pagesToFetch)) {
-              plannerPages = parsedPlanner.pagesToFetch
-            }
-          }
-        } catch (err) {
-          console.error(
-            "Gemini planner failed, falling back to keyword search:",
-            err
-          )
-          plannerPages = await searchPages(text)
-        }
-
-        // Prioritized Merge: 1. Pinned Pages -> 2. Semantic Vector Pages -> 3. Planner Pages
-        const pagesToFetch: number[] = []
-
-        mergedPinnedPages.forEach((p) => {
-          if (!pagesToFetch.includes(p)) {
-            pagesToFetch.push(p)
-          }
+        const {
+          uniquePages,
+          contextText,
+          visualParts,
+          filteredOutline,
+          pagesToCapture,
+        } = await gatherChatContext({
+          text,
+          currentPage,
+          pageCount,
+          outline,
+          pinnedPages,
+          activeVisualPages,
+          embeddingIndexedCount,
+          embeddingTotalCount,
+          searchVectors,
+          extractPageText,
+          searchPages,
+          pdfDocument,
         })
 
-        semanticPages.forEach((p) => {
-          if (!pagesToFetch.includes(p)) {
-            pagesToFetch.push(p)
-          }
-        })
-
-        plannerPages.forEach((p) => {
-          if (!pagesToFetch.includes(p)) {
-            pagesToFetch.push(p)
-          }
-        })
-
-        setReferencedPages(pagesToFetch)
-
-        // 3. Gather context texts for retrieved pages
-        const uniquePages = normalizePagesToFetch(pagesToFetch, pageCount)
-        const extraContexts = await Promise.all(
-          uniquePages.map(async (pageNum) => {
-            const pageText = await extractPageText(pageNum)
-            if (pageText) {
-              const outlineTitle =
-                outline?.find((o) => o.pageNumber === pageNum)?.title ||
-                `Page ${pageNum}`
-              return `[Page ${pageNum} (TOC Section: "${outlineTitle}")]\n${pageText}`
-            }
-            return null
-          })
-        ).then((results) =>
-          results.filter((res): res is string => res !== null)
-        )
-
-        let contextText = ""
-        if (extraContexts.length > 0) {
-          contextText += extraContexts.join("\n\n")
-        }
-
-        // Render screenshots of the current page and explicitly enabled pages
-        // If query is math-related, auto-capture all retrieved context pages
-        const isMath = isMathQuery(text)
-        const pagesToCapture = Array.from(
-          new Set([
-            currentPage,
-            ...activeVisualPages,
-            ...(isMath ? uniquePages : []),
-          ])
-        )
-        const visualParts = await Promise.all(
-          pagesToCapture.map(async (pageNum) => {
-            try {
-              const dataUrl = await renderPageToPng(pdfDocument!, pageNum)
-              const base64Data = dataUrl.split(",")[1]
-              return {
-                inlineData: {
-                  mimeType: "image/png",
-                  data: base64Data,
-                },
-              }
-            } catch (error) {
-              console.error(
-                `Failed to capture visual for page ${pageNum}:`,
-                error
-              )
-              return null
-            }
-          })
-        ).then((parts) =>
-          parts.filter(
-            (p): p is { inlineData: { mimeType: string; data: string } } =>
-              p !== null
-          )
-        )
+        setReferencedPages(uniquePages)
 
         // Reset manual pinned pages and active visual pages lists after sending query
         setPinnedPages([])
@@ -734,9 +543,7 @@ export function useAiChatState({
 
         // 6. Initialize Stepper State if steps are returned
         if (responseJson.steps && responseJson.steps.length > 0) {
-          setSteps(responseJson.steps)
-          setCurrentStepIndex(0)
-          setIsAutoplayActive(true)
+          startStepper(responseJson.steps)
         } else if (speechEnabled) {
           // Fallback to reading the full response text if no steps
           speak(responseJson.text)
@@ -768,140 +575,13 @@ export function useAiChatState({
       searchPages,
       pinnedPages,
       exitStepper,
+      startStepper,
       speak,
     ]
   )
 
   // Keep sendMessageRef updated for useSpeech callback closure
   sendMessageRef.current = sendMessage
-
-  // Handle countdown progress and autoplay transitions
-  useEffect(() => {
-    if (
-      !isAutoplayActive ||
-      isSpeakingActive ||
-      isPageTurning ||
-      steps.length === 0
-    ) {
-      setAutoplayProgress(0)
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current)
-        progressTimerRef.current = null
-      }
-      return
-    }
-
-    const durationMs = 3000
-    const intervalMs = 100
-    let elapsedMs = 0
-
-    progressTimerRef.current = setInterval(() => {
-      elapsedMs += intervalMs
-      const pct = Math.min(100, (elapsedMs / durationMs) * 100)
-      setAutoplayProgress(pct)
-
-      if (elapsedMs >= durationMs) {
-        clearInterval(progressTimerRef.current!)
-        progressTimerRef.current = null
-
-        // Go to next step
-        if (currentStepIndexRef.current < stepsRef.current.length - 1) {
-          setCurrentStepIndex((prev) => prev + 1)
-        } else {
-          // Autoplay finished!
-          setIsAutoplayActive(false)
-        }
-      }
-    }, intervalMs)
-
-    return () => {
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current)
-        progressTimerRef.current = null
-      }
-    }
-  }, [
-    isAutoplayActive,
-    isSpeakingActive,
-    isPageTurning,
-    steps,
-    currentStepIndex,
-  ])
-
-  // Process and load the active step
-  useEffect(() => {
-    if (steps.length === 0 || !steps[currentStepIndex]) {
-      lastNavigatedStepIndexRef.current = null
-      lastSpokenStepIndexRef.current = null
-      setIsPageTurning(false)
-      if (pageTurnTimeoutRef.current) {
-        clearTimeout(pageTurnTimeoutRef.current)
-        pageTurnTimeoutRef.current = null
-      }
-      return
-    }
-
-    const step = steps[currentStepIndex]
-
-    // 1. Trigger navigation if we haven't navigated for this step yet
-    if (lastNavigatedStepIndexRef.current !== currentStepIndex) {
-      lastNavigatedStepIndexRef.current = currentStepIndex
-      if (step.page >= 1 && step.page <= pageCount) {
-        if (currentPage !== step.page) {
-          setIsPageTurning(true)
-          if (pageTurnTimeoutRef.current) {
-            clearTimeout(pageTurnTimeoutRef.current)
-          }
-          pageTurnTimeoutRef.current = setTimeout(() => {
-            setIsPageTurning(false)
-            pageTurnTimeoutRef.current = null
-          }, 2000)
-          onPageSelect(step.page)
-        } else {
-          setIsPageTurning(false)
-        }
-      }
-    }
-
-    // 2. Check if page turning is complete (currentPage matches target page or turning is false)
-    const isTargetPageReached = currentPage === step.page || !isPageTurning
-
-    if (isTargetPageReached) {
-      if (pageTurnTimeoutRef.current) {
-        clearTimeout(pageTurnTimeoutRef.current)
-        pageTurnTimeoutRef.current = null
-      }
-
-      // If we haven't spoken yet for this step, trigger speech
-      if (lastSpokenStepIndexRef.current !== currentStepIndex) {
-        lastSpokenStepIndexRef.current = currentStepIndex
-        setIsPageTurning(false)
-        if (speechEnabled) {
-          setIsSpeakingActive(true)
-          speak(step.explanation)
-        } else {
-          setIsSpeakingActive(false)
-        }
-      }
-    }
-
-    return () => {
-      // Clean up timeout if hook is unmounted or step changes
-      if (pageTurnTimeoutRef.current) {
-        clearTimeout(pageTurnTimeoutRef.current)
-        pageTurnTimeoutRef.current = null
-      }
-    }
-  }, [
-    currentStepIndex,
-    steps,
-    currentPage,
-    isPageTurning,
-    speechEnabled,
-    speak,
-    onPageSelect,
-    pageCount,
-  ])
 
   // Clear chat log
   const clearChat = useCallback(async () => {

@@ -1,9 +1,9 @@
 import { renderHook, act } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
-import { useSpeech, resetSpeechQueueForTesting } from "./use-speech"
+import { useTextToSpeech, resetSpeechQueueForTesting } from "./use-text-to-speech"
 import { db } from "~/lib/db"
 
-describe("useSpeech", () => {
+describe("useTextToSpeech", () => {
   let originalAudio: any
   let originalSpeechSynthesis: any
   let originalFetch: any
@@ -29,9 +29,6 @@ describe("useSpeech", () => {
 
   const mockSpeak = vi.fn().mockImplementation((utterance: any) => {
     if (utterance.onstart) utterance.onstart()
-    setTimeout(() => {
-      if (utterance.onend) utterance.onend()
-    }, 10)
   })
   const mockCancel = vi.fn()
   const mockGetVoices = vi.fn().mockReturnValue([
@@ -94,11 +91,10 @@ describe("useSpeech", () => {
   })
 
   it("initializes with default status", () => {
-    const { result } = renderHook(() => useSpeech())
-    expect(result.current.isListening).toBe(false)
-    expect(result.current.isTranscribing).toBe(false)
-    expect(result.current.transcript).toBe("")
-    expect(result.current.speechError).toBe(null)
+    const { result } = renderHook(() => useTextToSpeech())
+    expect(result.current.isSpeakingLoading).toBe(false)
+    expect(result.current.isSpeaking).toBe(false)
+    expect(result.current.speakingText).toBe(null)
   })
 
   it("uses local TTS fallback when API keys/fetching fails", async () => {
@@ -106,7 +102,7 @@ describe("useSpeech", () => {
     window.fetch = vi.fn().mockRejectedValue(new Error("Network Error"))
 
     const onSpeakEnd = vi.fn()
-    const { result } = renderHook(() => useSpeech({ onSpeakEnd }))
+    const { result } = renderHook(() => useTextToSpeech({ onSpeakEnd }))
 
     await act(async () => {
       await result.current.speak("Hello this is a math $x=y$ equation")
@@ -142,7 +138,7 @@ describe("useSpeech", () => {
     })
 
     const onSpeakEnd = vi.fn()
-    const { result } = renderHook(() => useSpeech({ onSpeakEnd }))
+    const { result } = renderHook(() => useTextToSpeech({ onSpeakEnd }))
 
     await act(async () => {
       await result.current.speak("Hello world: $x=y$")
@@ -157,7 +153,7 @@ describe("useSpeech", () => {
     const mockFetch = vi.fn()
     window.fetch = mockFetch
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     await act(async () => {
       await result.current.speak("Hello, this is a plain text sentence.")
@@ -192,7 +188,7 @@ describe("useSpeech", () => {
     })
     window.fetch = mockFetch
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     await act(async () => {
       await result.current.speak("Let's solve the formula: $x^2 + y^2 = z^2$")
@@ -213,7 +209,7 @@ describe("useSpeech", () => {
     })
     window.fetch = mockFetch
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     await act(async () => {
       await result.current.speak("The constant π is roughly 3.14")
@@ -234,7 +230,7 @@ describe("useSpeech", () => {
     })
     window.fetch = mockFetch
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     // 1. Preload the text
     act(() => {
@@ -243,7 +239,7 @@ describe("useSpeech", () => {
 
     // Flush microtasks and wait for queue processor to run and complete fetch
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await new Promise((resolve) => setTimeout(resolve, 150))
     })
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
@@ -276,7 +272,7 @@ describe("useSpeech", () => {
       })
     })))
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     let speakPromise: Promise<void>
     act(() => {
@@ -314,7 +310,7 @@ describe("useSpeech", () => {
       }))
     })
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     let speakPromise1: Promise<void>
     let speakPromise2: Promise<void>
@@ -361,7 +357,7 @@ describe("useSpeech", () => {
       })
     })))
 
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     let speakPromise: Promise<void>
     act(() => {
@@ -386,27 +382,19 @@ describe("useSpeech", () => {
   })
 
   it("pauses/stops playback when speak is called on the already speaking text", async () => {
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useTextToSpeech())
 
     // Direct plain text -> local speech fallback immediately transitions to speaking/playing
-    act(() => {
-      result.current.speak("Plain text to speak")
-    })
-
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await result.current.speak("Plain text to speak")
     })
 
     expect(result.current.isSpeaking).toBe(true)
     expect(result.current.speakingText).toBe("Plain text to speak")
 
     // Toggle by speaking same text again
-    act(() => {
-      result.current.speak("Plain text to speak")
-    })
-
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await result.current.speak("Plain text to speak")
     })
 
     // Should stop playing and clear states
