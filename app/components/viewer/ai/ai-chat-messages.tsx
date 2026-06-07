@@ -59,22 +59,36 @@ function SpeakButton({
   isSpeaking: boolean
 }>) {
   if (!onSpeak) return null
+
+  let buttonClass = "inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
+  if (isLoading) {
+    buttonClass = "inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-primary cursor-wait"
+  } else if (isSpeaking) {
+    buttonClass = "inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-primary"
+  }
+
+  let buttonTitle = "Speak Message"
+  if (isLoading) {
+    buttonTitle = "Loading Audio..."
+  } else if (isSpeaking) {
+    buttonTitle = "Stop Playing"
+  }
+
+  let icon = <SpeakerHighIcon className="size-3" />
+  if (isLoading) {
+    icon = <CircleNotchIcon className="size-3 animate-spin text-primary" />
+  } else if (isSpeaking) {
+    icon = <SpeakerXIcon className="size-3" />
+  }
+
   return (
     <button
       type="button"
       onClick={() => onSpeak(text)}
-      className={`inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none ${
-        isLoading ? "text-primary cursor-wait" : isSpeaking ? "text-primary" : "text-muted-foreground"
-      }`}
-      title={isLoading ? "Loading Audio..." : isSpeaking ? "Stop Playing" : "Speak Message"}
+      className={buttonClass}
+      title={buttonTitle}
     >
-      {isLoading ? (
-        <CircleNotchIcon className="size-3 animate-spin text-primary" />
-      ) : isSpeaking ? (
-        <SpeakerXIcon className="size-3" />
-      ) : (
-        <SpeakerHighIcon className="size-3" />
-      )}
+      {icon}
     </button>
   )
 }
