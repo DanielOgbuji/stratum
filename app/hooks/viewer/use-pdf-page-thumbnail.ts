@@ -3,7 +3,7 @@ import type {
   PDFDocumentProxy,
   PDFPageProxy,
   PDFPageRenderTask,
-} from "./use-stratum-viewer"
+} from "~/hooks/use-stratum-viewer"
 
 function cancelRenderTask(
   renderTaskRef: React.RefObject<PDFPageRenderTask | null>

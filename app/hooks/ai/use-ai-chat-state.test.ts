@@ -26,7 +26,7 @@ vi.mock("~/hooks/use-speech", () => ({
   })),
 }))
 
-vi.mock("~/hooks/use-pdf-text", () => ({
+vi.mock("~/hooks/viewer/use-pdf-text", () => ({
   usePdfText: vi.fn(() => ({
     extractPageText: vi.fn(async () => "Mock Page Text"),
     searchPages: vi.fn(async () => []),
@@ -144,3 +144,4 @@ describe("useAiChatState", () => {
     expect(result.current.activeVisualPages).toEqual([])
   })
 })
+

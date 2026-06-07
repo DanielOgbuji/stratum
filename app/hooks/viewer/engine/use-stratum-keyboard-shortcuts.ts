@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { StratumAppInstance } from "~/hooks/stratum-viewer/types"
+import type { StratumAppInstance } from "~/hooks/viewer/engine/types"
 
 interface UseStratumKeyboardShortcutsParams {
   appRef: React.RefObject<StratumAppInstance | null>

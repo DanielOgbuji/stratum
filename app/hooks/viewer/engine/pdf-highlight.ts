@@ -3,7 +3,7 @@ import type {
   PDFDocumentProxy,
   PDFPageRenderParameters,
   StratumAppInstance,
-} from "~/hooks/stratum-viewer/types"
+} from "~/hooks/viewer/engine/types"
 
 export type HighlightRequest = { text: string; page: number } | null
 

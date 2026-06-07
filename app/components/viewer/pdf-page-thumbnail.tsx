@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
-import { usePDFPageThumbnail } from "~/hooks/use-pdf-page-thumbnail"
+import { usePDFPageThumbnail } from "~/hooks/viewer/use-pdf-page-thumbnail"
 import { Spinner } from "~/components/ui/spinner"
 import { cn } from "~/lib/utils"
 
@@ -64,3 +64,4 @@ export function PDFPageThumbnail({
     </button>
   )
 }
+
