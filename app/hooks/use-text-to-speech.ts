@@ -415,6 +415,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
       const setupAudioProgress = (audio: HTMLAudioElement) => {
         setSpeakingCharIndex(0)
+        audio.preload = "auto"
         audio.ontimeupdate = () => {
           if (audio.duration && currentRequestId === speakRequestRef.current) {
             const index = Math.floor((audio.currentTime / audio.duration) * cleanText.length)

@@ -139,11 +139,14 @@ export function useAiChatState({
   const handleSpeak = useCallback((text: string, messageSteps?: Step[]) => {
     if (messageSteps && messageSteps.length > 0) {
       pendingStepsRef.current = messageSteps
+      messageSteps.forEach((step) => {
+        preload(step.explanation)
+      })
     } else {
       pendingStepsRef.current = null
     }
     speak(text)
-  }, [speak])
+  }, [speak, preload])
 
   const {
     steps,

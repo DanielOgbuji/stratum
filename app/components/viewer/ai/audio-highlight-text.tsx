@@ -119,9 +119,12 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
     }
 
     return (
-      <span key={idx} className={colorClass}>
-        <FormattedText content={sentence} className="inline [&_p]:inline [&_div]:inline" />
-      </span>
+      <React.Fragment key={idx}>
+        <span className={colorClass}>
+          <FormattedText content={sentence.trim()} className="inline [&_p]:inline [&_div]:inline" />
+        </span>
+        {idx < richSentences.length - 1 && " "}
+      </React.Fragment>
     )
   })
 
