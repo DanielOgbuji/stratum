@@ -114,48 +114,52 @@ export function usePdfEmbeddings(
           batches.push(extracted.slice(i, i + BATCH_SIZE))
         }
 
-        // 5. Send batches in parallel
-        await Promise.all(
-          batches.map(async (batch) => {
-            if (!active) return
+        // 5. Send batches in parallel with a concurrency limit of 3 to avoid blasting the API keys
+        const EMBED_CONCURRENCY_LIMIT = 3
+        for (let i = 0; i < batches.length; i += EMBED_CONCURRENCY_LIMIT) {
+          if (!active) return
+          const chunk = batches.slice(i, i + EMBED_CONCURRENCY_LIMIT)
 
-            try {
-              // Filter out pages that have actual content to embed
-              const pagesToEmbed = batch.filter((p) => p.text.length > 5)
-              
-              let vectors: number[][] = []
-              if (pagesToEmbed.length > 0) {
-                const textsToEmbed = pagesToEmbed.map((p) => p.text)
-                vectors = await fetchGeminiEmbeddingsBatch(textsToEmbed)
-              }
-
-              if (!active) return
-
-              let vectorIdx = 0
-              const records = batch.map((p) => {
-                const hasVector = p.text.length > 5
-                const vector = hasVector ? vectors[vectorIdx++] : []
-                return {
-                  documentId: documentFingerprint,
-                  pageNumber: p.pageNumber,
-                  text: p.text,
-                  vector,
+          await Promise.all(
+            chunk.map(async (batch) => {
+              try {
+                // Filter out pages that have actual content to embed
+                const pagesToEmbed = batch.filter((p) => p.text.length > 5)
+                
+                let vectors: number[][] = []
+                if (pagesToEmbed.length > 0) {
+                  const textsToEmbed = pagesToEmbed.map((p) => p.text)
+                  vectors = await fetchGeminiEmbeddingsBatch(textsToEmbed)
                 }
-              })
 
-              await db.vectorCache.bulkPut(records)
-              
-              if (active) {
-                setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
+                if (!active) return
+
+                let vectorIdx = 0
+                const records = batch.map((p) => {
+                  const hasVector = p.text.length > 5
+                  const vector = hasVector ? vectors[vectorIdx++] : []
+                  return {
+                    documentId: documentFingerprint,
+                    pageNumber: p.pageNumber,
+                    text: p.text,
+                    vector,
+                  }
+                })
+
+                await db.vectorCache.bulkPut(records)
+                
+                if (active) {
+                  setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
+                }
+              } catch (error) {
+                console.error("Failed to process embedding batch:", error)
+                if (active) {
+                  setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
+                }
               }
-            } catch (error) {
-              console.error("Failed to process embedding batch:", error)
-              if (active) {
-                setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
-              }
-            }
-          })
-        )
+            })
+          )
+        }
 
         if (active) {
           setIsIndexing(false)
