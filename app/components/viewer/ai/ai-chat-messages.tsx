@@ -117,6 +117,13 @@ export function AIChatMessages({
               message.content.startsWith("*(") &&
               message.content.endsWith(")*")
 
+            let messageStyle = "border-border bg-muted text-foreground"
+            if (message.role === "user") {
+              messageStyle = "border-transparent bg-primary text-primary-foreground"
+            } else if (isSystemAction) {
+              messageStyle = "border-dashed border-border/80 bg-muted/40 text-muted-foreground/80 italic"
+            }
+
             return (
               <div
                 key={`${message.role}-${message.timestamp.getTime()}-${index}`}
@@ -127,13 +134,7 @@ export function AIChatMessages({
                 }`}
               >
                 <div
-                  className={`rounded-none border p-2.5 text-xs ${
-                    message.role === "user"
-                      ? "border-transparent bg-primary text-primary-foreground"
-                      : isSystemAction
-                        ? "border-dashed border-border/80 bg-muted/40 text-muted-foreground/80 italic"
-                        : "border-border bg-muted text-foreground"
-                  }`}
+                  className={`rounded-none border p-2.5 text-xs ${messageStyle}`}
                 >
                   {message.role === "model" && !isSystemAction ? (
                     <AudioHighlightText
