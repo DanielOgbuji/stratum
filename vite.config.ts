@@ -6,7 +6,7 @@ import tsconfigPaths from "vite-tsconfig-paths"
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter(), tsconfigPaths()],
   build: {
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -17,11 +17,11 @@ export default defineConfig({
             if (id.includes("pdfjs-dist")) {
               return "vendor-pdfjs"
             }
-            if (id.includes("@phosphor-icons")) {
-              return "vendor-icons"
-            }
             if (id.includes("katex")) {
               return "vendor-katex"
+            }
+            if (id.includes("@phosphor-icons")) {
+              return "vendor-icons"
             }
             if (
               id.includes("react-markdown") ||
@@ -37,10 +37,6 @@ export default defineConfig({
             ) {
               return "vendor-markdown"
             }
-            if (id.includes("react") || id.includes("scheduler")) {
-              return "vendor-react"
-            }
-            return "vendor-helpers"
           }
         },
       },
