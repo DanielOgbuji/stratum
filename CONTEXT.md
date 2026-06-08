@@ -42,6 +42,16 @@ _Avoid_: Screen capture, video recorder.
 The interactive side panel containing the parsed document table of contents (outline) and rendering-controlled thumbnail previews.
 _Avoid_: Thumbnail grid, outline list.
 
+### AI & Sound
+
+**AI Assistant**:
+The toolbar-integrated contextual assistant powered by Gemini for document interrogation and page highlight navigation.
+_Avoid_: Chat widget, chat bot, prompt panel.
+
+**Sound Effects**:
+The optional audio feedback system simulating realistic physical page turns.
+_Avoid_: Page sounds, audio feedback.
+
 ## Example Dialogue
 
 **Developer**: "Should the **Viewer Progress** be synced to the cloud, or is local storage enough?"

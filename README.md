@@ -7,6 +7,7 @@ High-fidelity, interactive 3D document viewer featuring WebGL page-turning rende
 - **3D Flipbook Viewer**: Interactive three-dimensional simulation of documents using Three.js / WebGL.
 - **AI Assistant**: Toolbar-integrated contextual assistant powered by Gemini for document interrogation.
 - **Customization Settings**: Controls for Cover Color, Sheets Color, Spine Binding, and Mockup Mode camera adjustments.
+- **Sound Effects**: Audio feedback simulating physical page-turning sheets.
 - **Capture**: Automated canvas recording to produce WebM/MP4 video files from WebGL animations.
 - **Document Navigation**: Interactive sidebar displaying parsed outline structure and dynamic thumbnail previews.
 
