@@ -62,11 +62,11 @@ function SpeakButton({
 }>) {
   if (!onSpeak) return null
 
-  let buttonClass = "inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
+  let buttonClass = "inline-flex items-center justify-center hover:text-sidebar-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
   if (isLoading) {
-    buttonClass = "inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-primary cursor-wait"
+    buttonClass = "inline-flex items-center justify-center hover:text-sidebar-primary transition-colors cursor-pointer focus-visible:outline-none text-sidebar-primary cursor-wait"
   } else if (isSpeaking) {
-    buttonClass = "inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-primary"
+    buttonClass = "inline-flex items-center justify-center hover:text-sidebar-primary transition-colors cursor-pointer focus-visible:outline-none text-sidebar-primary"
   }
 
   let buttonTitle = "Speak Message"
@@ -170,7 +170,7 @@ export function AIChatMessages({
                       <button
                         type="button"
                         onClick={() => onStartStepper?.(message.steps!)}
-                        className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold text-primary"
+                        className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-[9px] font-semibold text-sidebar-primary"
                         title="Play Step-by-Step Guide"
                       >
                         <PlayIcon className="size-3" />
@@ -218,9 +218,9 @@ export function AIChatMessages({
                               </button>
                               <span className="text-[7.5px] uppercase font-sans tracking-wide">
                                 {src.hasImage ? (
-                                  <span className="bg-primary/10 text-primary px-1 py-0.25 font-semibold">Text + Image</span>
+                                  <span className="bg-primary/10 text-primary px-1 py-px font-semibold">Text + Image</span>
                                 ) : (
-                                  <span className="bg-muted text-muted-foreground px-1 py-0.25 font-medium">Text Only</span>
+                                  <span className="bg-muted text-muted-foreground px-1 py-px font-medium">Text Only</span>
                                 )}
                               </span>
                             </div>
