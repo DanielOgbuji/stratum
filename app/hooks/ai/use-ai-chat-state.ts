@@ -341,77 +341,154 @@ export function useAiChatState({
           text: string
           steps?: Step[]
           requestImage?: { page: number; reason: string }
+          requestPages?: { pages: number[]; reason: string }
         }
 
-        // Auto-request images and retry
-        if (responseJson.requestImage && responseJson.requestImage.page) {
-          const requestedPage = responseJson.requestImage.page
-          if (
-            !pagesToCapture.includes(requestedPage) &&
-            requestedPage >= 1 &&
-            requestedPage <= pageCount
-          ) {
-            // Log status message to the UI chat
-            setMessages((prev) => [
-              ...prev,
-              {
-                role: "model",
-                content: `*(Quester requested page ${requestedPage} image for visual inspection: "${responseJson.requestImage?.reason}". Rendering page...)*`,
-                timestamp: new Date(),
-              },
-            ])
+        // Auto-request images/pages and retry
+        let retryCount = 0
+        const maxRetries = 2
+        let currentSystemInstruction = systemInstruction
+        const currentVisualParts = [...visualParts]
+        let currentContextText = contextText
 
-            try {
-              // Capture requested page screenshot
-              const requestedDataUrl = await renderPageToPng(
-                pdfDocument!,
-                requestedPage
-              )
-              const requestedBase64 = requestedDataUrl.split(",")[1]
-              const newVisualPart = {
-                inlineData: {
-                  mimeType: "image/png",
-                  data: requestedBase64,
-                },
-              }
+        while (retryCount < maxRetries) {
+          let needRetry = false
+          let statusMessage = ""
 
-              // Append new visual context to retry contents
-              const retryVisualParts = [...visualParts, newVisualPart]
-              const retryContents = createGeminiContents(messages, text)
-              const lastRetryContent = retryContents[retryContents.length - 1]
-              if (lastRetryContent && lastRetryContent.role === "user") {
-                lastRetryContent.parts.push(...retryVisualParts)
-              }
-
-              const retryResponse = await fetchGeminiContent({
-                method: "POST",
-                body: {
-                  contents: retryContents,
-                  systemInstruction: {
-                    parts: [{ text: systemInstruction }],
-                  },
-                  generationConfig: {
-                    responseMimeType: "application/json",
-                    temperature: 0.4,
-                  },
-                },
-              })
-
-              if (retryResponse.ok) {
-                const retryData = (await retryResponse.json()) as {
-                  candidates?: { content?: { parts?: { text?: string }[] } }[]
-                }
-                 const retryTextResponse =
-                  retryData.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-                responseJson = JSON.parse(sanitizeJsonString(retryTextResponse)) as {
-                  text: string
-                  steps?: Step[]
-                }
-              }
-            } catch (err) {
-              console.error("Visual auto-retry failed:", err)
+          // 1. Check if we need to request pages
+          let newPages: number[] = []
+          if (responseJson.requestPages && Array.isArray(responseJson.requestPages.pages)) {
+            newPages = responseJson.requestPages.pages.filter(
+              (p) => p >= 1 && p <= pageCount && !uniquePages.includes(p)
+            )
+            if (newPages.length > 0) {
+              needRetry = true
+              statusMessage += `*(Quester requested page(s) ${newPages.join(", ")} text for context: "${responseJson.requestPages.reason}". Fetching text...)*\n`
             }
           }
+
+          // 2. Check if we need to request images
+          let newImagePages: number[] = []
+          if (responseJson.requestImage && responseJson.requestImage.page) {
+            const requestedPage = responseJson.requestImage.page
+            if (
+              !pagesToCapture.includes(requestedPage) &&
+              requestedPage >= 1 &&
+              requestedPage <= pageCount
+            ) {
+              newImagePages.push(requestedPage)
+              needRetry = true
+              statusMessage += `*(Quester requested page ${requestedPage} image for visual inspection: "${responseJson.requestImage.reason}". Rendering page...)*\n`
+            }
+          }
+
+          if (!needRetry) {
+            break
+          }
+
+          // Log status message to the UI chat
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "model",
+              content: statusMessage.trim(),
+              timestamp: new Date(),
+            },
+          ])
+
+          try {
+            // Fetch text contents if requested
+            if (newPages.length > 0) {
+              const newContexts = await Promise.all(
+                newPages.map(async (pageNum) => {
+                  const pageText = await extractPageText(pageNum)
+                  if (pageText) {
+                    const outlineTitle =
+                      outline?.find((o) => o.pageNumber === pageNum)?.title || `Page ${pageNum}`
+                    return `[Page ${pageNum} (TOC Section: "${outlineTitle}")]\n${pageText}`
+                  }
+                  return null
+                })
+              ).then((results) => results.filter((res): res is string => res !== null))
+
+              uniquePages.push(...newPages)
+              currentContextText = currentContextText
+                ? `${currentContextText}\n\n${newContexts.join("\n\n")}`
+                : newContexts.join("\n\n")
+
+              // Update referencedPages so UI displays them
+              setReferencedPages([...uniquePages])
+
+              // Rebuild system instruction with updated context text
+              currentSystemInstruction = buildAnswerSystemInstruction({
+                currentPage,
+                pageCount,
+                outline: filteredOutline,
+                contextText: currentContextText,
+              })
+            }
+
+            // Render screenshots if requested
+            if (newImagePages.length > 0) {
+              for (const requestedPage of newImagePages) {
+                const requestedDataUrl = await renderPageToPng(
+                  pdfDocument!,
+                  requestedPage
+                )
+                const requestedBase64 = requestedDataUrl.split(",")[1]
+                const newVisualPart = {
+                  inlineData: {
+                    mimeType: "image/png",
+                    data: requestedBase64,
+                  },
+                }
+                currentVisualParts.push(newVisualPart)
+                pagesToCapture.push(requestedPage)
+              }
+            }
+
+            // Append new visual/context to retry contents
+            const retryContents = createGeminiContents(messages, text)
+            const lastRetryContent = retryContents[retryContents.length - 1]
+            if (lastRetryContent && lastRetryContent.role === "user") {
+              lastRetryContent.parts.push(...currentVisualParts)
+            }
+
+            const retryResponse = await fetchGeminiContent({
+              method: "POST",
+              body: {
+                contents: retryContents,
+                systemInstruction: {
+                  parts: [{ text: currentSystemInstruction }],
+                },
+                generationConfig: {
+                  responseMimeType: "application/json",
+                  temperature: 0.4,
+                },
+              },
+            })
+
+            if (retryResponse.ok) {
+              const retryData = (await retryResponse.json()) as {
+                candidates?: { content?: { parts?: { text?: string }[] } }[]
+              }
+              const retryTextResponse =
+                retryData.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
+              responseJson = JSON.parse(sanitizeJsonString(retryTextResponse)) as {
+                text: string
+                steps?: Step[]
+                requestImage?: { page: number; reason: string }
+                requestPages?: { pages: number[]; reason: string }
+              }
+            } else {
+              break
+            }
+          } catch (err) {
+            console.error("Auto-retry failed:", err)
+            break
+          }
+
+          retryCount++
         }
 
         // 5. Save model reply to DB and state
