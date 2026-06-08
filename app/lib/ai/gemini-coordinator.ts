@@ -44,7 +44,7 @@ export class GeminiKeyCoordinator {
       case "chat":
         return { rpm: 15, tpm: 1000000 }
       case "embed":
-        return { rpm: 1500, tpm: 30000 }
+        return { rpm: 15, tpm: 1000000 } // Free tier limit is 15 RPM, TPM is 1M
       case "speech":
         return { rpm: 3, tpm: 50000 }
     }
