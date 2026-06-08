@@ -13,6 +13,7 @@ interface KeyTracker {
   key: string
   requests: Record<GeminiModality, number[]>
   tokens: Record<GeminiModality, UsageRecord[]>
+  blockedUntil: Record<GeminiModality, number>
 }
 
 export class GeminiKeyCoordinator {
@@ -32,6 +33,7 @@ export class GeminiKeyCoordinator {
         key,
         requests: { chat: [], embed: [], speech: [] },
         tokens: { chat: [], embed: [], speech: [] },
+        blockedUntil: { chat: 0, embed: 0, speech: 0 },
       }
     })
   }
@@ -57,6 +59,10 @@ export class GeminiKeyCoordinator {
 
   // Find wait time for a specific key and modality
   private getWaitTime(tracker: KeyTracker, modality: GeminiModality, estimatedTokens: number, now: number): number {
+    if (tracker.blockedUntil[modality] > now) {
+      return tracker.blockedUntil[modality] - now
+    }
+
     this.cleanStaleRecords(tracker, modality, now)
     const { rpm, tpm } = this.getLimits(modality)
 
@@ -192,13 +198,24 @@ export class GeminiKeyCoordinator {
           errorStr.includes("rate limit") ||
           errorStr.includes("503") ||
           errorStr.includes("unavailable") ||
-          errorStr.includes("high demand")
+          errorStr.includes("high demand") ||
+          (modality === "embed" && errorStr.includes("bad request")) // API returns 400 bad request for quota on embedding
 
-        if (isRateLimit && attempts < maxRetries - 1) {
-          const delay = baseDelayMs * Math.pow(2, attempts)
-          console.warn(`Key ${keyName} rate limited on ${modality}. Retrying in ${delay}ms...`, err)
-          await new Promise((r) => setTimeout(r, delay))
-          attempts++
+        if (isRateLimit) {
+          // Penalize the key: block it for 60 seconds from being selected
+          const tracker = this.trackers[keyIndex]
+          if (tracker) {
+            tracker.blockedUntil[modality] = Date.now() + 60000
+          }
+
+          if (attempts < maxRetries - 1) {
+            const delay = baseDelayMs * Math.pow(2, attempts)
+            console.warn(`Key ${keyName} rate limited on ${modality}. Retrying in ${delay}ms...`, err)
+            await new Promise((r) => setTimeout(r, delay))
+            attempts++
+          } else {
+            throw err
+          }
         } else {
           throw err
         }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { GeminiKeyCoordinator } from "./gemini-coordinator"
 
 describe("GeminiKeyCoordinator", () => {
@@ -6,6 +6,10 @@ describe("GeminiKeyCoordinator", () => {
 
   beforeEach(() => {
     vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it("should initialize with trackers matching keys count", async () => {
@@ -86,5 +90,38 @@ describe("GeminiKeyCoordinator", () => {
 
     expect(result).toBe("SUCCESS")
     expect(failingFunc).toHaveBeenCalledTimes(3)
+  })
+
+  it("should penalize and block rate-limited keys, routing to healthy ones", async () => {
+    const coordinator = new GeminiKeyCoordinator(["KEY_A", "KEY_B"])
+    
+    const fnA = vi.fn().mockRejectedValueOnce(new Error("429 Resource exhausted"))
+    const fnB = vi.fn().mockResolvedValue("SUCCESS_B")
+
+    // First call uses KEY_A, fails, and gets blocked
+    await expect(coordinator.execute("chat", 1000, fnA, 1)).rejects.toThrow()
+
+    // Second call should choose KEY_B because KEY_A is blocked
+    const result = await coordinator.execute("chat", 1000, fnB, 1)
+    expect(result).toBe("SUCCESS_B")
+    expect(fnA).toHaveBeenCalledTimes(1)
+    expect(fnB).toHaveBeenCalledTimes(1)
+  })
+
+  it("should recognize 400 Bad Request as rate limit during embed", async () => {
+    vi.useRealTimers()
+    const coordinator = new GeminiKeyCoordinator(["KEY_A", "KEY_B"])
+    let attempt = 0
+    const fn = vi.fn().mockImplementation(async (key) => {
+      attempt++
+      if (attempt === 1) {
+        throw new Error("400 Bad Request (Quota limit reached)")
+      }
+      return "SUCCESS"
+    })
+
+    const result = await coordinator.execute("embed", 1000, fn, 2, 100)
+    expect(result).toBe("SUCCESS")
+    expect(fn).toHaveBeenCalledTimes(2)
   })
 })
