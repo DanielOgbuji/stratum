@@ -61,93 +61,101 @@ export function usePdfEmbeddings(
         await new Promise((r) => setTimeout(r, 1500))
         if (!active) return
 
-        let currentBatchPages: number[] = []
-        let currentBatchTexts: string[] = []
-        let currentBatchLength = 0
+        // 2. Determine missing pages
+        const missingPages: number[] = []
+        for (let p = 1; p <= totalPages; p++) {
+          if (!cachedPageNumbers.has(p)) {
+            missingPages.push(p)
+          }
+        }
 
-        const flushBatch = async () => {
-          if (currentBatchPages.length === 0) return
+        if (missingPages.length === 0) {
+          setIsIndexing(false)
+          return
+        }
 
-          try {
-            // Filter out pages that actually have content to embed
-            const pagesToEmbedIndices = currentBatchTexts
-              .map((text, idx) => (text.length > 5 ? idx : -1))
-              .filter((idx) => idx !== -1)
+        // 3. Extract text in concurrent chunks of 10 pages to prevent OOM
+        const extracted: { pageNumber: number; text: string }[] = []
+        const CONCURRENCY_LIMIT = 10
 
-            let vectors: number[][] = []
-            if (pagesToEmbedIndices.length > 0) {
-              const textsToEmbed = pagesToEmbedIndices.map((idx) => currentBatchTexts[idx])
-              vectors = await fetchGeminiEmbeddingsBatch(textsToEmbed)
-            }
-
-            if (!active) return
-
-            // Map embeddings back to pages
-            let vectorIdx = 0
-            const records = currentBatchPages.map((pageNum, idx) => {
-              const text = currentBatchTexts[idx]
-              const hasVector = text.length > 5
-              const vector = hasVector ? vectors[vectorIdx++] : [] // empty array for short pages to mark them as cached
-              return {
-                documentId: documentFingerprint,
-                pageNumber: pageNum,
-                text,
-                vector,
+        for (let i = 0; i < missingPages.length; i += CONCURRENCY_LIMIT) {
+          if (!active) return
+          const chunk = missingPages.slice(i, i + CONCURRENCY_LIMIT)
+          
+          const chunkResults = await Promise.all(
+            chunk.map(async (pageNum) => {
+              try {
+                const page = await pdfDocument.getPage(pageNum)
+                const textContent = await page.getTextContent()
+                const text = textContent.items
+                  .map((item) => {
+                    const textItem = item as { str?: string }
+                    return textItem.str || ""
+                  })
+                  .join(" ")
+                  .trim()
+                return { pageNumber: pageNum, text }
+              } catch (err) {
+                console.error(`Failed to read text for page ${pageNum}:`, err)
+                return { pageNumber: pageNum, text: "" }
               }
             })
+          )
 
-            // Save using bulkPut to cleanly resolve conflicts
-            await db.vectorCache.bulkPut(records)
-
-            setIndexedCount((prev) => prev + currentBatchPages.length)
-          } catch (error) {
-            console.error("Failed to process embedding batch:", error)
-            // Increment progress to prevent loop blocking on persistent errors
-            setIndexedCount((prev) => prev + currentBatchPages.length)
-          }
-
-          // Reset batch
-          currentBatchPages = []
-          currentBatchTexts = []
-          currentBatchLength = 0
+          extracted.push(...chunkResults)
         }
 
-        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-          if (!active) break
+        if (!active) return
 
-          if (cachedPageNumbers.has(pageNum)) {
-            continue
-          }
+        // 4. Batch extracted text into chunks of 20 pages for embedding
+        const BATCH_SIZE = 20
+        const batches: { pageNumber: number; text: string }[][] = []
+        for (let i = 0; i < extracted.length; i += BATCH_SIZE) {
+          batches.push(extracted.slice(i, i + BATCH_SIZE))
+        }
 
-          try {
-            const page = await pdfDocument.getPage(pageNum)
-            const textContent = await page.getTextContent()
-            const text = textContent.items
-              .map((item) => {
-                const textItem = item as { str?: string }
-                return textItem.str || ""
+        // 5. Send batches in parallel
+        await Promise.all(
+          batches.map(async (batch) => {
+            if (!active) return
+
+            try {
+              // Filter out pages that have actual content to embed
+              const pagesToEmbed = batch.filter((p) => p.text.length > 5)
+              
+              let vectors: number[][] = []
+              if (pagesToEmbed.length > 0) {
+                const textsToEmbed = pagesToEmbed.map((p) => p.text)
+                vectors = await fetchGeminiEmbeddingsBatch(textsToEmbed)
+              }
+
+              if (!active) return
+
+              let vectorIdx = 0
+              const records = batch.map((p) => {
+                const hasVector = p.text.length > 5
+                const vector = hasVector ? vectors[vectorIdx++] : []
+                return {
+                  documentId: documentFingerprint,
+                  pageNumber: p.pageNumber,
+                  text: p.text,
+                  vector,
+                }
               })
-              .join(" ")
-              .trim()
 
-            currentBatchPages.push(pageNum)
-            currentBatchTexts.push(text)
-            currentBatchLength += text.length
-
-            // Flush if smaller, safer limits reached to avoid exceeding 30K TPM
-            if (currentBatchPages.length >= 5 || currentBatchLength >= 10000) {
-              await flushBatch()
+              await db.vectorCache.bulkPut(records)
+              
+              if (active) {
+                setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
+              }
+            } catch (error) {
+              console.error("Failed to process embedding batch:", error)
+              if (active) {
+                setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
+              }
             }
-          } catch (error) {
-            console.error(`Failed to read text for page ${pageNum}:`, error)
-            setIndexedCount((prev) => prev + 1)
-          }
-        }
-
-        // Flush remaining
-        if (active && currentBatchPages.length > 0) {
-          await flushBatch()
-        }
+          })
+        )
 
         if (active) {
           setIsIndexing(false)
