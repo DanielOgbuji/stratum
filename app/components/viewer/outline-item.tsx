@@ -1,8 +1,7 @@
-import { Fragment } from "react"
+import { Fragment, useCallback } from "react"
 import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react"
 import { cn } from "~/lib/utils"
 import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
-import { useOutlineItem } from "~/hooks/viewer/use-outline-item"
 
 export interface OutlineItemsProps {
   items: ResolvedOutlineItem[]
@@ -28,20 +27,28 @@ export function OutlineItem({
   currentPage,
   depth = 0,
 }: OutlineItemProps) {
-  const {
-    hasChildren,
-    isExpanded,
-    pageNumber,
-    hasPage,
-    handleToggle,
-    handleSelect,
-  } = useOutlineItem({
-    item,
-    itemKey,
-    expandedItems,
-    onToggleItem,
-    onPageSelect,
-  })
+  const hasChildren = item.items.length > 0
+  const isExpanded = expandedItems.has(itemKey)
+  const pageNumber = item.pageNumber
+  const hasPage = typeof pageNumber === "number"
+
+  const handleToggle = useCallback(
+    (event: React.SyntheticEvent) => {
+      event.stopPropagation()
+      onToggleItem(itemKey)
+    },
+    [itemKey, onToggleItem]
+  )
+
+  const handleSelect = useCallback(() => {
+    if (hasPage) {
+      onPageSelect(pageNumber)
+      return
+    }
+    if (hasChildren) {
+      onToggleItem(itemKey)
+    }
+  }, [hasChildren, hasPage, itemKey, onPageSelect, onToggleItem, pageNumber])
 
   return (
     <Fragment>

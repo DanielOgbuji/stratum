@@ -5,6 +5,7 @@ import { DropZone } from "~/components/viewer/drop-zone"
 import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
 import { AIAssistantContainer } from "~/components/viewer/ai/ai-assistant-container"
+import { FloatingStepper } from "~/components/viewer/ai/floating-stepper"
 import { PageTurnControls } from "~/components/viewer/page-turn-controls"
 import { ViewerHeader } from "~/components/viewer/viewer-header"
 import {
@@ -61,6 +62,7 @@ export default function Home() {
     lastPage,
     zoomIn,
     zoomOut,
+    chat,
   } = useHomeViewer()
 
   if (!isLoaded) {
@@ -161,7 +163,7 @@ export default function Home() {
           </div>
         </div>
 
-        {pdfDocument && isAiOpen && aiLayout.initialized && (
+        {pdfDocument && isAiOpen && aiLayout.initialized && chat.steps.length === 0 && (
           <div
             style={{
               position: "absolute",
@@ -197,6 +199,7 @@ export default function Home() {
               <ArrowsOutSimpleIcon className="h-3 w-3 rotate-90 sr-only" />
             </button>
             <AIAssistantContainer
+              chat={chat}
               pdfDocument={pdfDocument}
               currentPage={currentPage}
               pageCount={pageCount}
@@ -209,6 +212,23 @@ export default function Home() {
               onTouchStart={aiLayout.handleDragStart}
             />
           </div>
+        )}
+
+        {chat.steps.length > 0 && (
+          <FloatingStepper
+            steps={chat.steps}
+            currentStepIndex={chat.currentStepIndex}
+            isAutoplayActive={chat.isAutoplayActive}
+            autoplayProgress={chat.autoplayProgress}
+            onNextStep={chat.nextStep}
+            onPrevStep={chat.prevStep}
+            onToggleAutoplay={chat.toggleAutoplay}
+            onExitStepper={chat.exitStepper}
+            isSpeakingLoading={chat.isSpeakingLoading}
+            speakingText={chat.speakingText}
+            speakingCharIndex={chat.speakingCharIndex}
+            coords={chat.highlightCoords}
+          />
         )}
 
         <FullScreenDropOverlay onFileSelect={openDocument} />

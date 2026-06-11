@@ -1,4 +1,10 @@
 import { GeminiKeyCoordinator } from "./gemini-coordinator"
+import {
+  getGeminiApiKeys,
+  assertGeminiApiKeys,
+  resolveKeyName,
+} from "./gemini-keys"
+import { tryModels } from "./try-models"
 
 let currentKeyIndex = 0
 
@@ -12,33 +18,7 @@ export const GEMINI_MODELS = [
   "models/gemini-2.5-flash-lite:generateContent",
 ]
 
-export function getGeminiApiKeys() {
-  return [
-    import.meta.env.VITE_GEMINI_API_KEY_1,
-    import.meta.env.VITE_GEMINI_API_KEY_2,
-    import.meta.env.VITE_GEMINI_API_KEY_3,
-    import.meta.env.VITE_GEMINI_API_KEY_4,
-    import.meta.env.VITE_GEMINI_API_KEY_5,
-    import.meta.env.VITE_GEMINI_API_KEY_6,
-    import.meta.env.VITE_GEMINI_API_KEY_7,
-    import.meta.env.VITE_GEMINI_API_KEY_8,
-    import.meta.env.VITE_GEMINI_API_KEY_9,
-    import.meta.env.VITE_GEMINI_API_KEY_10,
-    import.meta.env.VITE_GEMINI_API_KEY,
-  ].filter(Boolean) as string[]
-}
-
-export function assertGeminiApiKeys() {
-  const keys = getGeminiApiKeys()
-
-  if (keys.length === 0) {
-    throw new Error(
-      "No Gemini API keys found. Please set VITE_GEMINI_API_KEY_1..10 or VITE_GEMINI_API_KEY."
-    )
-  }
-
-  return keys
-}
+export { getGeminiApiKeys, assertGeminiApiKeys }
 
 export const geminiCoordinator = new GeminiKeyCoordinator(getGeminiApiKeys())
 
@@ -48,25 +28,9 @@ export function getActiveAiInfo() {
   const keys = getGeminiApiKeys()
   if (keys.length === 0) return { model: "None", keyName: "None" }
 
-  const apiKey = keys[currentKeyIndex]
-  let keyName = `Key ${currentKeyIndex + 1}`
-
-  if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_1) keyName = "Key 1"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_2) keyName = "Key 2"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_3) keyName = "Key 3"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_4) keyName = "Key 4"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_5) keyName = "Key 5"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_6) keyName = "Key 6"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_7) keyName = "Key 7"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_8) keyName = "Key 8"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_9) keyName = "Key 9"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_10) keyName = "Key 10"
-  else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY)
-    keyName = "Default Key"
-
   return {
     model: activeModel.replace("models/", "").replace(":generateContent", ""),
-    keyName,
+    keyName: resolveKeyName(keys[currentKeyIndex], currentKeyIndex),
   }
 }
 
@@ -139,21 +103,8 @@ export function getApiKeysStatus(): KeyQuotaStatus[] {
   const oneMinuteAgo = now - 60 * 1000
   const oneDayAgo = now - 24 * 60 * 60 * 1000
 
-  return keys.map((_, keyIdx) => {
-    let keyName = `Key ${keyIdx + 1}`
-    const apiKey = keys[keyIdx]
-    if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_1) keyName = "Key 1"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_2) keyName = "Key 2"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_3) keyName = "Key 3"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_4) keyName = "Key 4"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_5) keyName = "Key 5"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_6) keyName = "Key 6"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_7) keyName = "Key 7"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_8) keyName = "Key 8"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_9) keyName = "Key 9"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY_10) keyName = "Key 10"
-    else if (apiKey === import.meta.env.VITE_GEMINI_API_KEY) keyName = "Default Key"
-
+  return keys.map((apiKey, keyIdx) => {
+    const keyName = resolveKeyName(apiKey, keyIdx)
     const keyLogs = logs.filter((l) => l.keyIndex === keyIdx)
     const embedLogs = keyLogs.filter((l) => l.model.includes("embedding"))
     const genLogs = keyLogs.filter((l) => !l.model.includes("embedding"))
@@ -187,75 +138,57 @@ export async function fetchGeminiContent(
   const bodyText = JSON.stringify(options.body)
   const estTokens = Math.max(1000, Math.ceil(bodyText.length / 4))
 
-  for (const modelPath of orderedModels) {
-    try {
-      const response = await geminiCoordinator.execute(
-        "chat",
-        estTokens,
-        async (apiKey, keyIndex, keyName, release) => {
-          const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
-          const res = await fetch(url, {
-            ...options,
-            headers: {
-              "Content-Type": "application/json",
-              ...options.headers,
-            },
-            body: JSON.stringify(options.body),
-          })
+  return tryModels(orderedModels, async (modelPath) =>
+    geminiCoordinator.execute("chat", estTokens, async (apiKey, keyIndex, keyName, release) => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...options.headers,
+        },
+        body: JSON.stringify(options.body),
+      })
 
-          if (res.ok) {
-            activeModel = modelPath
-            currentKeyIndex = keyIndex
+      if (res.ok) {
+        activeModel = modelPath
+        currentKeyIndex = keyIndex
 
-            let totalTokens = 1000
-            try {
-              const resClone = res.clone()
-              const data = await resClone.json()
-              totalTokens = data.usageMetadata?.totalTokenCount || 1000
-              logRequest(keyIndex, modelPath, totalTokens)
-            } catch {
-              logRequest(keyIndex, modelPath, 1000)
-            }
-            release(totalTokens)
-            return res
-          }
-
-          const errorText = await res.clone().text()
-          const isModelNotFoundError =
-            res.status === 404 ||
-            (res.status === 400 &&
-              (errorText.includes("not found") ||
-                errorText.includes("not supported")))
-
-          if (isModelNotFoundError) {
-            const err = new Error("MODEL_NOT_FOUND")
-            ;(err as any).isModelNotFound = true
-            throw err
-          }
-
-          if (isQuotaOrKeyError(res, errorText)) {
-            const err = new Error(`Quota limit reached (Status ${res.status})`)
-            ;(err as any).isQuota = true
-            throw err
-          }
-
-          return res
+        let totalTokens = 1000
+        try {
+          const resClone = res.clone()
+          const data = await resClone.json()
+          totalTokens = data.usageMetadata?.totalTokenCount || 1000
+          logRequest(keyIndex, modelPath, totalTokens)
+        } catch {
+          logRequest(keyIndex, modelPath, 1000)
         }
-      )
-
-      return response
-    } catch (err: any) {
-      if (err.isModelNotFound) {
-        console.warn(
-          `Model ${modelPath} is not supported or not found. Falling back to next model.`
-        )
-        continue
+        release(totalTokens)
+        return res
       }
-      throw err
-    }
-  }
 
-  throw new Error("All Gemini API keys and models exhausted or failed.")
+      const errorText = await res.clone().text()
+      const isModelNotFoundError =
+        res.status === 404 ||
+        (res.status === 400 &&
+          (errorText.includes("not found") ||
+            errorText.includes("not supported")))
+
+      if (isModelNotFoundError) {
+        const err = new Error("MODEL_NOT_FOUND")
+        ;(err as any).isModelNotFound = true
+        throw err
+      }
+
+      if (isQuotaOrKeyError(res, errorText)) {
+        const err = new Error(`Quota limit reached (Status ${res.status})`)
+        ;(err as any).isQuota = true
+        throw err
+      }
+
+      return res
+    })
+  , "models")
 }
 
 function isQuotaOrKeyError(response: Response, errorText: string) {

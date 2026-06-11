@@ -1,5 +1,6 @@
+import { useState, useEffect } from "react"
 import { UploadSimple } from "@phosphor-icons/react"
-import { useFullscreenDropOverlay } from "~/hooks/viewer/use-fullscreen-drop-overlay"
+import { getFirstPdfFile } from "~/lib/pdf-file"
 
 export interface FullScreenDropOverlayProps {
   onFileSelect: (file: File) => void
@@ -8,7 +9,50 @@ export interface FullScreenDropOverlayProps {
 export function FullScreenDropOverlay({
   onFileSelect,
 }: FullScreenDropOverlayProps) {
-  const showOverlay = useFullscreenDropOverlay({ onFileSelect })
+  const [showOverlay, setShowOverlay] = useState(false)
+
+  useEffect(() => {
+    const handleDragEnter = (event: DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.dataTransfer?.types.includes("Files")) {
+        setShowOverlay(true)
+      }
+    }
+
+    const handleDragOver = (event: DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+
+    const handleDragLeave = (event: DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.clientX === 0 && event.clientY === 0) {
+        setShowOverlay(false)
+      }
+    }
+
+    const handleDrop = (event: DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      setShowOverlay(false)
+      const file = getFirstPdfFile(event.dataTransfer?.files)
+      if (file) onFileSelect(file)
+    }
+
+    window.addEventListener("dragenter", handleDragEnter)
+    window.addEventListener("dragover", handleDragOver)
+    window.addEventListener("dragleave", handleDragLeave)
+    window.addEventListener("drop", handleDrop)
+
+    return () => {
+      window.removeEventListener("dragenter", handleDragEnter)
+      window.removeEventListener("dragover", handleDragOver)
+      window.removeEventListener("dragleave", handleDragLeave)
+      window.removeEventListener("drop", handleDrop)
+    }
+  }, [onFileSelect])
 
   if (!showOverlay) return null
 

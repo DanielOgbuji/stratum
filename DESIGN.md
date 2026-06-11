@@ -69,6 +69,29 @@ The interface must behave like a prestigious gallery catalogue—spacious, typog
 ### File Drop Zone
 - **Layout**: Spacious dashed border, large serif header, centered instruction text, clear font scaling.
 
+### AI Assistant Panel
+- **Layout**: Draggable, resizable floating panel with three tabs: Chat, History (session management), API Info (key burn rates).
+- **Drag Handle**: Title bar only (data-drag-handle attribute); buttons/inputs suppress drag.
+- **Composer**: Text input with page pill tokens, suggestion dropdowns, mic button, send button.
+- **Stepper Footer**: Replaces composer when stepper is active; shows step counter, explanation text, prev/next/autoplay controls.
+
+### Floating Stepper
+- **Layout**: Absolute-positioned card anchored to highlighted text on the flipbook canvas.
+- **Behavior**: Appears when Quester returns steps; contains highlight text snippet and nav controls.
+- **Autoplay Progress**: Countdown bar between auto-advancing steps.
+
+### Document Navigation Sheet
+- **Layout**: Slide-out panel triggered from toolbar, containing two tabs: Table of Contents (outline tree) and Page Thumbnails.
+- **Tab selection**: Automatically prefers Contents tab when outline exists, otherwise Thumbnails.
+
+### Recording Modal
+- **Layout**: Centered dialog showing playback of the recorded canvas loop video.
+- **Controls**: Close to dismiss; resets recording state for a new capture.
+
+### Fullscreen Drop Overlay
+- **Layout**: Full-viewport overlay triggered when a file is dragged onto the app while in full-screen mode.
+- **Content**: Dashed border with "Drop PDF anywhere" prompt, consistent with drop-zone styling.
+
 ## Do's and Don'ts
 
 ### Do

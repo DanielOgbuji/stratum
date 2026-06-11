@@ -71,6 +71,27 @@ describe("useViewerSession", () => {
       expect(await db.config.get("last_file")).toBeUndefined()
     })
   })
+
+  it("stores StoredFileMeta instead of raw File object", async () => {
+    await resetDatabase()
+    const { result } = renderHook(() => useViewerSession())
+
+    await waitFor(() => expect(result.current.isLoaded).toBe(true))
+
+    act(() => {
+      result.current.openDocument(new File(["data"], "test.pdf", { type: "application/pdf" }))
+    })
+
+    await waitFor(async () => {
+      const record = await db.config.get("last_file")
+      expect(record).toBeDefined()
+    })
+
+    const stored = (await db.config.get("last_file"))!.value as Record<string, unknown>
+    expect(stored).not.toBeInstanceOf(File)
+    expect(stored).toMatchObject({ name: "test.pdf", lastModified: expect.any(Number) })
+    expect(typeof stored.size).toBe("number")
+  })
 })
 
 async function resetDatabase() {

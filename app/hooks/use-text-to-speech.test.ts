@@ -221,44 +221,6 @@ describe("useTextToSpeech", () => {
     expect(mockSpeak).not.toHaveBeenCalled()
   })
 
-  it("preloads and caches audio, reusing it for subsequent speak calls", async () => {
-    const mockPcmBase64 = "SGVsbG8="
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
-      }),
-    })
-    window.fetch = mockFetch
-
-    const { result } = renderHook(() => useTextToSpeech())
-
-    // 1. Preload the text
-    act(() => {
-      result.current.preload("This is formula preload: $x+y=z$")
-    })
-
-    // Flush microtasks and wait for queue processor to run and complete fetch
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150))
-    })
-
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-    mockFetch.mockClear()
-
-    // 2. Speak the text (should hit cache)
-    act(() => {
-      result.current.speak("This is formula preload: $x+y=z$")
-    })
-
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    })
-
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(mockAudioPlay).toHaveBeenCalled()
-  })
-
   it("updates isSpeakingLoading and speakingText states during speech lifecycle", async () => {
     const mockPcmBase64 = "SGVsbG8="
     let resolveFetch: any

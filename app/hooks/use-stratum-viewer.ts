@@ -1,20 +1,12 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useViewerRecorder } from "~/hooks/use-viewer-recorder"
 import { useViewerSessionProgress } from "~/hooks/use-viewer-session-progress"
+import { createEngine } from "~/lib/stratum-engine"
 import {
   forceStratumRedraw,
   gotoPageLabel as gotoStratumPageLabel,
   takeStratumScreenshot,
 } from "~/hooks/viewer/engine/actions"
-import {
-  buildApplicationOptions,
-  configureStratumDefaults,
-  createViewerElement,
-  getActiveStratumEngine,
-  getStratumJQuery,
-  removeViewerElement,
-  resolveViewerSource,
-} from "~/hooks/viewer/engine/engine-adapter"
 import {
   getPdfFingerprint,
   isPDFDocumentProxy,
@@ -75,6 +67,7 @@ export function useStratumViewer(
   const [zoomBounds, setZoomBounds] = useState({ min: 1, max: 1 })
 
   const appRef = useRef<StratumAppInstance | null>(null)
+  const engineSessionRef = useRef<{ destroy: () => void } | null>(null)
   const highlightRef = useRef<HighlightRequest>(null)
   const fileData = useViewerFileData({ source, setLoading })
   const { loadProgress, saveProgress } = useViewerSessionProgress()
@@ -156,80 +149,64 @@ export function useStratumViewer(
   }, [containerRef, options.backgroundColor])
 
   useEffect(() => {
-    setOutline(null)
-
     if (!containerRef.current || !source) {
       resetViewerState()
       return
     }
 
-    const sourceConfig = resolveViewerSource(source, fileData)
-    if (!sourceConfig) {
-      return
-    }
-
-    const activeStratum = getActiveStratumEngine()
-    const jQuery = getStratumJQuery(activeStratum)
-    if (!activeStratum || !jQuery) {
-      console.error("Stratum engine or jQuery not loaded")
-      return
-    }
-
     let active = true
-    let appInstance: StratumAppInstance
 
     setLoading(true)
-    configureStratumDefaults(activeStratum, options)
 
-    const viewerElement = createViewerElement(containerRef.current)
-    const jqueryElement = jQuery(viewerElement)
+    createEngine({
+      container: containerRef.current,
+      source,
+      fileData,
+      options,
+      onDocumentLoad: (instance) => {
+        wrapActivePdfDocument(instance)
+        handleDocumentLoad(instance)
+      },
+      onReady: (instance) => {
+        if (!active) return
+        appRef.current = instance
+        setApp(instance)
+        setIsReady(true)
+        setLoading(false)
+        setPageCount(instance.pageCount)
+        setIsRTL(instance.isRTL)
+        syncZoomState(instance)
 
-    appInstance = new activeStratum.Application(
-      buildApplicationOptions({
-        engine: activeStratum,
-        jqueryElement,
-        source: sourceConfig.resolvedSource,
-        pdfParameters: sourceConfig.pdfParameters,
-        options,
-        onDocumentLoad: (instance) => {
-          const loadedApp = instance || appInstance
-          wrapActivePdfDocument(loadedApp)
-          handleDocumentLoad(loadedApp)
-        },
-        onReady: (instance) => {
-          const readyApp = instance || appInstance
-          appRef.current = readyApp
-          setApp(readyApp)
-          setIsReady(true)
-          setLoading(false)
-          setPageCount(readyApp.pageCount)
-          setIsRTL(readyApp.isRTL)
-          syncZoomState(readyApp)
+        if (typeof instance.getCurrentLabel === "function") {
+          setCurrentPageLabel(String(instance.getCurrentLabel()))
+        }
 
-          if (typeof readyApp.getCurrentLabel === "function") {
-            setCurrentPageLabel(String(readyApp.getCurrentLabel()))
-          }
-
-          const wrappedPdfDoc = wrapActivePdfDocument(readyApp)
-          if (wrappedPdfDoc) {
-            resolveDocumentOutline(wrappedPdfDoc)
-              .then((resolvedOutline) => {
-                if (active) setOutline(resolvedOutline)
-              })
-              .catch((error: Error) => {
-                console.error("Failed to resolve PDF outline:", error)
-              })
-          }
-        },
-        onPageChanged: (instance) => {
-          handlePageChanged(instance || appInstance)
-        },
-      })
-    )
+        const wrappedPdfDoc = wrapActivePdfDocument(instance)
+        if (wrappedPdfDoc) {
+          resolveDocumentOutline(wrappedPdfDoc)
+            .then((resolvedOutline) => {
+              if (active) setOutline(resolvedOutline)
+            })
+            .catch((error: Error) => {
+              console.error("Failed to resolve PDF outline:", error)
+            })
+        }
+      },
+      onPageChanged: (instance) => {
+        handlePageChanged(instance)
+      },
+    }).then((session) => {
+      if (!active && session) {
+        session.destroy()
+        return
+      }
+      engineSessionRef.current = session
+    })
 
     return () => {
       active = false
-      removeViewerElement(viewerElement)
+      engineSessionRef.current?.destroy()
+      engineSessionRef.current = null
       resetViewerState()
     }
 

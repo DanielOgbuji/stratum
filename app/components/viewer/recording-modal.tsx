@@ -9,7 +9,7 @@ import {
 import { Button } from "~/components/ui/button"
 import { Spinner } from "~/components/ui/spinner"
 import { FileArrowDown, ArrowsClockwise } from "@phosphor-icons/react"
-import { useRecordingModal } from "~/hooks/viewer/use-recording-modal"
+import { useCallback } from "react"
 import type { RecordingStatus } from "~/hooks/use-stratum-viewer"
 
 interface RecordingModalProps {
@@ -23,8 +23,24 @@ export function RecordingModal({
   videoUrl,
   onClose,
 }: RecordingModalProps) {
-  const { isOpen, handleOpenChange, handleDownload, title, description } =
-    useRecordingModal({ status, videoUrl, onClose })
+  const handleOpenChange = useCallback(
+    (open: boolean) => { if (!open) onClose() },
+    [onClose]
+  )
+  const handleDownload = useCallback(() => {
+    if (!videoUrl) return
+    const anchor = document.createElement("a")
+    anchor.href = videoUrl
+    anchor.download = `stratum-flipbook-${Date.now()}.mp4`
+    anchor.click()
+  }, [videoUrl])
+  const isOpen = status !== "idle"
+  const title = status === "preparing" ? "Preparing flipbook"
+    : status === "recording" ? "Recording active"
+    : status === "finished" ? "Video ready" : ""
+  const description = status === "preparing" ? "Generating textures and caching page renders..."
+    : status === "recording" ? "Do not close the page. The flipbook is rendering animation frames..."
+    : status === "finished" ? "Your MP4 video has been compiled successfully." : ""
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>

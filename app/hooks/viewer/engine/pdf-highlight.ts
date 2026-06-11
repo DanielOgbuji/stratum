@@ -5,7 +5,21 @@ import type {
   StratumAppInstance,
 } from "~/hooks/viewer/engine/types"
 
-export type HighlightRequest = { text: string; page: number } | null
+export interface HighlightRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type HighlightRequest = {
+  text: string
+  page: number
+  onRectsResolved?: (
+    rects: HighlightRect[],
+    canvas: HTMLCanvasElement
+  ) => void
+} | null
 
 interface PdfTextItem {
   str?: string
@@ -62,9 +76,11 @@ export function wrapPdfDocumentWithHighlight(
               renderParams.viewport as unknown as PdfViewportWithConversion
             const context = renderParams.canvasContext
 
+            const rects: HighlightRect[] = []
             context.save()
             matchedItems.forEach((item) => {
               const rect = getViewportRect(item, viewport)
+              rects.push(rect)
               context.fillStyle = "rgba(234, 179, 8, 0.3)"
               context.fillRect(
                 rect.x - 2,
@@ -82,6 +98,10 @@ export function wrapPdfDocumentWithHighlight(
               )
             })
             context.restore()
+
+            if (highlight.onRectsResolved) {
+              highlight.onRectsResolved(rects, context.canvas)
+            }
           } catch (error) {
             console.error("Error drawing highlights:", error)
           }

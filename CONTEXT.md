@@ -44,13 +44,27 @@ _Avoid_: Thumbnail grid, outline list.
 
 ### AI & Sound
 
-**AI Assistant**:
-The toolbar-integrated contextual assistant powered by Gemini for document interrogation and page highlight navigation.
+**AI Assistant (Quester)**:
+The toolbar-integrated contextual assistant powered by Gemini for document interrogation and page highlight navigation. Internally code-named Quester. Supports chat, text-to-speech, speech-to-text, semantic page search, and math-aware (LaTeX) responses.
 _Avoid_: Chat widget, chat bot, prompt panel.
+
+**Stepper**:
+A step-by-step guided navigation mode that auto-turns pages and speaks explanations for each highlight. Supports manual advance, autoplay with progress bar, and exit. Steps are returned by Quester as structured JSON with page number, highlight text, and explanation.
+_Avoid_: Autoplay mode, page guide, tutorial.
 
 **Sound Effects**:
 The optional audio feedback system simulating realistic physical page turns.
 _Avoid_: Page sounds, audio feedback.
+
+### Session & Storage
+
+**Viewer Session**:
+The persisted configuration state (cover color, sheets color, 3D mode, padding, zoom, etc.) and the last opened document file, stored in IndexedDB via Dexie. Restored automatically on app load.
+_Avoid_: App state, preferences, config.
+
+**Chat Session**:
+A named conversation within a document, containing user and AI messages, persisted to IndexedDB. Supports create, switch, rename, and delete. Multiple sessions per document.
+_Avoid_: Conversation history, chat log.
 
 ## Example Dialogue
 

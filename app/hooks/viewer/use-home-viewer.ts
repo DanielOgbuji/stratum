@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useStratumViewer } from "~/hooks/use-stratum-viewer"
 import { useViewerSession } from "~/hooks/use-viewer-session"
+import { useAiAssistantSession } from "~/hooks/ai/use-ai-assistant-session"
 
 type HighlightRequest = { text: string; page: number } | null
 
@@ -17,6 +18,16 @@ export function useHomeViewer() {
     session.options,
     highlight
   )
+
+  const chat = useAiAssistantSession({
+    pdfDocument: viewer.pdfDocument,
+    currentPage: viewer.currentPage,
+    pageCount: viewer.pageCount,
+    outline: viewer.outline,
+    onPageSelect: viewer.gotoPage,
+    isOpen: isAiOpen,
+    onHighlightChange: setHighlight,
+  })
 
   React.useEffect(() => {
     if (
@@ -70,5 +81,6 @@ export function useHomeViewer() {
     isToolbarHidden: session.options.controlsPosition === "hidden",
     showToolbar,
     closeSettings,
+    chat,
   }
 }

@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { db } from "~/lib/db"
 import {
-  audioCache,
   preloadQueue,
   preload,
   addWavHeaderHelper,
+  cleanSpeechText,
+  shouldUseGeminiTts,
+  resolveCachedAudio,
+  storeCachedAudio,
   synthesizeSpeechWithGemini,
 } from "~/lib/speech/speech-engine"
 
@@ -134,16 +136,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
       stopSpeaking()
 
-      const cleanText = text
-        .replace(/\$/g, "")
-        .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
-        .replace(/\\[a-zA-Z]+/g, " ")
-        .replace(/[\{\}]/g, "")
-        .replace(/_/g, " ")
-        .replace(/[\*\#`\[\]]/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-
+      const cleanText = cleanSpeechText(text)
       if (!cleanText) return
 
       const queueIdx = preloadQueue.indexOf(cleanText)
@@ -176,113 +169,46 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         }
       }
 
-      if (audioCache.has(cleanText)) {
-        try {
-          const audioUrl = audioCache.get(cleanText)!
-          const audio = new Audio(audioUrl)
-          audioRef.current = audio
-          setupAudioProgress(audio)
+      const playFromUrl = async (audioUrl: string): Promise<boolean> => {
+        const audio = new Audio(audioUrl)
+        audioRef.current = audio
+        setupAudioProgress(audio)
+        setIsSpeakingLoading(false)
+        setIsSpeaking(true)
 
-          setIsSpeakingLoading(false)
-          setIsSpeaking(true)
-
+        return new Promise((resolve) => {
           audio.onended = () => {
             audioRef.current = null
             clearAllSpeechStates()
             if (optionsRef.current?.onSpeakEnd) {
               optionsRef.current.onSpeakEnd()
             }
+            resolve(true)
           }
 
-          audio.onerror = (e) => {
-            console.warn(
-              "Cached audio playback error, falling back to local speech synthesis:",
-              e
-            )
+          audio.onerror = () => {
             clearAllSpeechStates()
             speakLocalFallback(cleanText, currentRequestId)
+            resolve(false)
           }
 
-          await audio.play()
-          return
-        } catch (err: any) {
-          if (currentRequestId === speakRequestRef.current && err.name !== "AbortError") {
-            console.warn(
-              "Cached playback failed, falling back to local speech synthesis:",
-              err
-            )
-            clearAllSpeechStates()
-            speakLocalFallback(cleanText, currentRequestId)
-          }
-          return
-        }
-      }
-
-      try {
-        const record = await db.speechCache.get(cleanText)
-        if (record && currentRequestId === speakRequestRef.current) {
-          const audioUrl = URL.createObjectURL(record.audioData)
-          audioCache.set(cleanText, audioUrl)
-
-          const audio = new Audio(audioUrl)
-          audioRef.current = audio
-          setupAudioProgress(audio)
-
-          setIsSpeakingLoading(false)
-          setIsSpeaking(true)
-
-          audio.onended = () => {
-            audioRef.current = null
-            clearAllSpeechStates()
-            if (optionsRef.current?.onSpeakEnd) {
-              optionsRef.current.onSpeakEnd()
-            }
-          }
-
-          audio.onerror = (e) => {
-            console.warn(
-              "DB cached audio playback error, falling back to local speech synthesis:",
-              e
-            )
-            clearAllSpeechStates()
-            speakLocalFallback(cleanText, currentRequestId)
-          }
-
-          try {
-            await audio.play()
-          } catch (err: any) {
-            if (currentRequestId === speakRequestRef.current && err.name !== "AbortError") {
-              console.warn(
-                "DB cached audio playback error, falling back to local speech synthesis:",
-                err
-              )
+          audio.play().catch((err: any) => {
+            if (err.name !== "AbortError") {
               clearAllSpeechStates()
               speakLocalFallback(cleanText, currentRequestId)
             }
-            return
-          }
-          return
-        }
-      } catch (dbErr) {
-        console.warn("Failed to check speechCache DB:", dbErr)
+            resolve(false)
+          })
+        })
       }
 
-      const useAi =
-        text.includes("$") ||
-        text.includes("\\") ||
-        /[\^_=<>~]|[\u0370-\u03FF]|[\u2200-\u22FF]/.test(text) ||
-        [
-          "matrix",
-          "vector",
-          "integral",
-          "derivative",
-          "calculus",
-          "theorem",
-          "fraction",
-          "algebra",
-        ].some((k) => text.toLowerCase().includes(k))
+      const cached = await resolveCachedAudio(cleanText)
+      if (cached && currentRequestId === speakRequestRef.current) {
+        await playFromUrl(cached.url)
+        return
+      }
 
-      if (!useAi) {
+      if (!shouldUseGeminiTts(text)) {
         speakLocalFallback(cleanText, currentRequestId)
         return
       }
@@ -296,14 +222,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
         const wavBytes = addWavHeaderHelper(base64Audio)
         const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" })
-        const audioUrl = URL.createObjectURL(blob)
-        audioCache.set(cleanText, audioUrl)
-
-        try {
-          await db.speechCache.put({ text: cleanText, audioData: blob })
-        } catch (dbErr) {
-          console.warn("Failed to save to speechCache DB:", dbErr)
-        }
+        const audioUrl = await storeCachedAudio(cleanText, blob)
 
         const audio = new Audio(audioUrl)
         audioRef.current = audio

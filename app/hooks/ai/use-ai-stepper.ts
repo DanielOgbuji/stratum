@@ -118,7 +118,7 @@ export function useAiStepper({
       return
     }
 
-    const durationMs = 3000
+    const durationMs = 2000
     const intervalMs = 100
     let elapsedMs = 0
 

@@ -1,5 +1,5 @@
+import { useState, useMemo, useCallback, useEffect } from "react"
 import { Input } from "~/components/ui/input"
-import { usePageForm } from "~/hooks/viewer/use-page-form"
 import { cn } from "~/lib/utils"
 
 export interface PageFormProps {
@@ -11,6 +11,13 @@ export interface PageFormProps {
   onPageLabelChange?: (label: string) => void
 }
 
+function getInputWidth(pageCount: number) {
+  const digits = (pageCount || 0).toString().length
+  if (digits >= 4) return "w-14"
+  if (digits >= 3) return "w-11"
+  return "w-9"
+}
+
 export function PageForm({
   currentPage,
   currentPageLabel,
@@ -19,13 +26,41 @@ export function PageForm({
   onPageChange,
   onPageLabelChange,
 }: Readonly<PageFormProps>) {
-  const { inputValue, inputWidth, handleInputChange, handleSubmit, commit } =
-    usePageForm({
-      currentPage,
-      pageCount,
-      onPageChange,
-      onPageLabelChange,
-    })
+  const [inputValue, setInputValue] = useState(String(currentPage))
+  const inputWidth = useMemo(() => getInputWidth(pageCount), [pageCount])
+
+  useEffect(() => {
+    setInputValue(String(currentPage))
+  }, [currentPage])
+
+  const commit = useCallback(() => {
+    const trimmed = inputValue.trim()
+    const asNumber = Number.parseInt(trimmed, 10)
+    if (!Number.isNaN(asNumber) && asNumber >= 1 && asNumber <= pageCount) {
+      onPageChange(asNumber)
+      return
+    }
+    if (onPageLabelChange && trimmed) {
+      onPageLabelChange(trimmed)
+      return
+    }
+    setInputValue(String(currentPage))
+  }, [currentPage, inputValue, onPageChange, onPageLabelChange, pageCount])
+
+  const handleSubmit = useCallback(
+    (event: React.SubmitEvent<HTMLFormElement>) => {
+      event.preventDefault()
+      commit()
+    },
+    [commit]
+  )
+
+  const handleInputChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      setInputValue(event.target.value)
+    },
+    []
+  )
 
   return (
     <form

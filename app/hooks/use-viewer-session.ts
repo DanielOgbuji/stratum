@@ -7,6 +7,12 @@ import { db } from "~/lib/db"
 
 export type ViewerSource = File | string | null
 
+interface StoredFileMeta {
+  name: string
+  lastModified: number
+  size: number
+}
+
 function saveConfig(key: string, value: unknown) {
   db.config.put({ key, value }).catch((err: Error) => {
     console.error(`Failed to save config key ${key} to DB:`, err)
@@ -26,16 +32,10 @@ export function useViewerSession() {
       .toArray()
       .then((configs) => {
         const restoredOptions: Partial<ViewerOptions> = {}
-        let restoredFile: File | null = null
 
         configs.forEach((item) => {
           if (item.key === "settings_active") {
             setIsSettingsOpen(item.value === true || item.value === "true")
-            return
-          }
-
-          if (item.key === "last_file" && item.value instanceof File) {
-            restoredFile = item.value
             return
           }
 
@@ -44,11 +44,6 @@ export function useViewerSession() {
         })
 
         setOptions((prev) => ({ ...prev, ...restoredOptions }))
-
-        if (restoredFile) {
-          setPdfSource(restoredFile)
-        }
-
         setIsLoaded(true)
       })
       .catch((err: Error) => {
@@ -87,7 +82,12 @@ export function useViewerSession() {
 
   const openDocument = React.useCallback((file: File) => {
     setPdfSource(file)
-    saveConfig("last_file", file)
+    const meta: StoredFileMeta = {
+      name: file.name,
+      lastModified: file.lastModified,
+      size: file.size,
+    }
+    saveConfig("last_file", meta)
   }, [])
 
   const closeDocument = React.useCallback(() => {

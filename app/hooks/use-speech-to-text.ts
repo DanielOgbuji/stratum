@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { geminiCoordinator } from "~/lib/ai/gemini-client"
+import { tryModels } from "~/lib/ai/try-models"
 
 export interface UseSpeechToTextOptions {
   onResult?: (transcript: string) => void
@@ -28,83 +29,68 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
 
   const estTokens = 2000
 
-  for (const modelPath of models) {
-    try {
-      const text = await geminiCoordinator.execute(
-        "speech",
-        estTokens,
-        async (apiKey) => {
-          const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
-          const response = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
+  return tryModels(models, async (modelPath) =>
+    geminiCoordinator.execute("speech", estTokens, async (apiKey) => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
                 {
-                  parts: [
-                    {
-                      inlineData: {
-                        mimeType,
-                        data: base64Data,
-                      },
-                    },
-                    {
-                      text: "Transcribe this audio clip verbatim. Do not add any explanation, commentary, markdown, or introduction. Output ONLY the exact transcribed text.",
-                    },
-                  ],
+                  inlineData: {
+                    mimeType,
+                    data: base64Data,
+                  },
+                },
+                {
+                  text: "Transcribe this audio clip verbatim. Do not add any explanation, commentary, markdown, or introduction. Output ONLY the exact transcribed text.",
                 },
               ],
-              generationConfig: {
-                temperature: 0.0,
-              },
-            }),
-          })
+            },
+          ],
+          generationConfig: {
+            temperature: 0.0,
+          },
+        }),
+      })
 
-          if (response.ok) {
-            const data = await response.json()
-            const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || ""
-            return textResult.trim()
-          }
-
-          const errorText = await response.clone().text()
-          const isModelNotFoundError =
-            response.status === 404 ||
-            (response.status === 400 &&
-              (errorText.includes("not found") ||
-                errorText.includes("not supported")))
-
-          if (isModelNotFoundError) {
-            const err = new Error("MODEL_NOT_FOUND")
-            ;(err as any).isModelNotFound = true
-            throw err
-          }
-
-          if (
-            response.status === 429 ||
-            response.status === 403 ||
-            errorText.includes("QUOTA_EXHAUSTED") ||
-            errorText.includes("API_KEY_INVALID") ||
-            errorText.includes("rate limit")
-          ) {
-            const err = new Error(`Quota limit reached (Status ${response.status})`)
-            ;(err as any).isQuota = true
-            throw err
-          }
-
-          throw new Error(`Transcription failed: ${response.statusText}`)
-        }
-      )
-
-      return text
-    } catch (err: any) {
-      if (err.isModelNotFound) {
-        continue
+      if (response.ok) {
+        const data = await response.json()
+        const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || ""
+        return textResult.trim()
       }
-      throw err
-    }
-  }
 
-  throw new Error("All Gemini API keys and models exhausted for audio transcription.")
+      const errorText = await response.clone().text()
+      const isModelNotFoundError =
+        response.status === 404 ||
+        (response.status === 400 &&
+          (errorText.includes("not found") ||
+            errorText.includes("not supported")))
+
+      if (isModelNotFoundError) {
+        const err = new Error("MODEL_NOT_FOUND")
+        ;(err as any).isModelNotFound = true
+        throw err
+      }
+
+      if (
+        response.status === 429 ||
+        response.status === 403 ||
+        errorText.includes("QUOTA_EXHAUSTED") ||
+        errorText.includes("API_KEY_INVALID") ||
+        errorText.includes("rate limit")
+      ) {
+        const err = new Error(`Quota limit reached (Status ${response.status})`)
+        ;(err as any).isQuota = true
+        throw err
+      }
+
+      throw new Error(`Transcription failed: ${response.statusText}`)
+    })
+  , "audio transcription models")
 }
 
 export function useSpeechToText(options?: UseSpeechToTextOptions) {

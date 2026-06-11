@@ -1,3 +1,4 @@
+import { useState, useRef, useCallback } from "react"
 import { Button } from "~/components/ui/button"
 import { FileArrowDownIcon } from "@phosphor-icons/react"
 import {
@@ -8,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card"
-import { usePdfDropZone } from "~/hooks/viewer/use-pdf-drop-zone"
+import { getFirstPdfFile } from "~/lib/pdf-file"
 import { cn } from "~/lib/utils"
 
 interface DropZoneProps {
@@ -16,14 +17,43 @@ interface DropZoneProps {
 }
 
 export function DropZone({ onFileSelect }: DropZoneProps) {
-  const {
-    fileInputRef,
-    isDragActive,
-    handleDrag,
-    handleDrop,
-    handleFileInput,
-    openFilePicker,
-  } = usePdfDropZone({ onFileSelect })
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [isDragActive, setIsDragActive] = useState(false)
+
+  const handleDrag = useCallback((event: React.DragEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.type === "dragenter" || event.type === "dragover") {
+      setIsDragActive(true)
+      return
+    }
+    if (event.type === "dragleave") {
+      setIsDragActive(false)
+    }
+  }, [])
+
+  const handleDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      setIsDragActive(false)
+      const file = getFirstPdfFile(event.dataTransfer.files)
+      if (file) onFileSelect(file)
+    },
+    [onFileSelect]
+  )
+
+  const handleFileInput = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = getFirstPdfFile(event.target.files)
+      if (file) onFileSelect(file)
+    },
+    [onFileSelect]
+  )
+
+  const openFilePicker = useCallback(() => {
+    fileInputRef.current?.click()
+  }, [])
 
   return (
     <Card

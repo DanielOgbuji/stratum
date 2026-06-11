@@ -1,3 +1,5 @@
+import { useState, useCallback, useEffect } from "react"
+import { useTheme } from "next-themes"
 import {
   CaretLeftIcon,
   GearIcon,
@@ -12,7 +14,6 @@ import {
 } from "~/components/ui/tooltip"
 import { cn } from "~/lib/utils"
 import type { ViewerSource } from "~/hooks/use-viewer-session"
-import { useViewerHeader } from "~/hooks/viewer/use-viewer-header"
 
 interface ViewerHeaderProps {
   source: ViewerSource
@@ -25,8 +26,22 @@ export function ViewerHeader({
   onCloseDocument,
   onToggleSettings,
 }: Readonly<ViewerHeaderProps>) {
-  const { sourceName, hasDocument, isThemeMounted, isDarkTheme, toggleTheme } =
-    useViewerHeader({ source })
+  const { theme, setTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => { setMounted(true) }, [])
+
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === "dark" ? "light" : "dark")
+  }, [theme, setTheme])
+
+  const getSourceName = (source: ViewerSource) => {
+    if (!source) return ""
+    return typeof source === "string" ? source : source.name
+  }
+
+  const sourceName = getSourceName(source)
+  const hasDocument = Boolean(source)
 
   return (
     <header
@@ -66,7 +81,7 @@ export function ViewerHeader({
           onClick={toggleTheme}
           aria-label="Toggle theme"
         >
-          {isThemeMounted && (isDarkTheme ? <SunIcon /> : <MoonIcon />)}
+          {mounted && (theme === "dark" ? <SunIcon /> : <MoonIcon />)}
         </Button>
 
         {hasDocument && (

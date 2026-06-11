@@ -89,21 +89,26 @@ export function useChatSessions({
     hasInitializedRef.current = documentFingerprint
 
     const initSessions = async () => {
-      try {
-        const legacyRecords = await db.chatHistory
-          .where("documentId")
-          .equals(documentFingerprint)
-          .toArray()
-        const unassigned = legacyRecords.filter((m) => !m.sessionId)
-        if (unassigned.length > 0) {
-          for (const msg of unassigned) {
-            if (msg.id !== undefined) {
-              await db.chatHistory.update(msg.id, { sessionId: documentFingerprint })
+      const migrationKey = `chat_session_migration_${documentFingerprint}`
+      const migrationDone = await db.config.get(migrationKey)
+      if (!migrationDone) {
+        try {
+          const legacyRecords = await db.chatHistory
+            .where("documentId")
+            .equals(documentFingerprint)
+            .toArray()
+          const unassigned = legacyRecords.filter((m) => !m.sessionId)
+          if (unassigned.length > 0) {
+            for (const msg of unassigned) {
+              if (msg.id !== undefined) {
+                await db.chatHistory.update(msg.id, { sessionId: documentFingerprint })
+              }
             }
           }
+        } catch (err) {
+          console.error("Migration failed:", err)
         }
-      } catch (err) {
-        console.error("Migration failed:", err)
+        await db.config.put({ key: migrationKey, value: true })
       }
 
       let existingSessions = await loadSessions(documentFingerprint)

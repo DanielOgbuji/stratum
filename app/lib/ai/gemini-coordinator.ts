@@ -1,4 +1,5 @@
 import { db } from "~/lib/db"
+import { resolveKeyName } from "./gemini-keys"
 
 export type GeminiModality = "chat" | "embed" | "speech"
 
@@ -22,20 +23,14 @@ export class GeminiKeyCoordinator {
 
   constructor(keys: string[]) {
     this.keys = keys
-    this.trackers = keys.map((key, index) => {
-      let keyName = `Key ${index + 1}`
-      if (key === import.meta.env.VITE_GEMINI_API_KEY) {
-        keyName = "Default Key"
-      }
-      return {
-        keyIndex: index,
-        keyName,
-        key,
-        requests: { chat: [], embed: [], speech: [] },
-        tokens: { chat: [], embed: [], speech: [] },
-        blockedUntil: { chat: 0, embed: 0, speech: 0 },
-      }
-    })
+    this.trackers = keys.map((key, index) => ({
+      keyIndex: index,
+      keyName: resolveKeyName(key, index),
+      key,
+      requests: { chat: [], embed: [], speech: [] },
+      tokens: { chat: [], embed: [], speech: [] },
+      blockedUntil: { chat: 0, embed: 0, speech: 0 },
+    }))
   }
 
   // Get limits based on modality

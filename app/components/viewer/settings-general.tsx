@@ -1,3 +1,4 @@
+import { useRef, useCallback, useEffect } from "react"
 import type { ViewerOptions } from "~/hooks/use-stratum-viewer"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Button } from "~/components/ui/button"
@@ -17,7 +18,6 @@ import {
   SettingsSection,
   SettingsSliderField,
 } from "~/components/viewer/settings-controls"
-import { useBackgroundImageSetting } from "~/hooks/viewer/use-background-image-setting"
 
 export interface SettingsTabProps {
   options: ViewerOptions
@@ -25,12 +25,39 @@ export interface SettingsTabProps {
 }
 
 export function SettingsGeneral({ options, onChange }: Readonly<SettingsTabProps>) {
-  const {
-    fileInputRef,
-    handleBackgroundImageChange,
-    clearBackgroundImage,
-    openBackgroundImagePicker,
-  } = useBackgroundImageSetting({ onChange })
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const blobUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current)
+    }
+  }, [])
+
+  const handleBackgroundImageChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0]
+      if (!file) return
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current)
+      const url = URL.createObjectURL(file)
+      blobUrlRef.current = url
+      onChange({ backgroundImage: url, backGroundSize: "cover" })
+      event.target.value = ""
+    },
+    [onChange]
+  )
+
+  const clearBackgroundImage = useCallback(() => {
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current)
+      blobUrlRef.current = null
+    }
+    onChange({ backgroundImage: "" })
+  }, [onChange])
+
+  const openBackgroundImagePicker = useCallback(() => {
+    fileInputRef.current?.click()
+  }, [])
 
   return (
     <div className="flex flex-col gap-6">

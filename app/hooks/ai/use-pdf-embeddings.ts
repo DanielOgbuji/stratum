@@ -1,20 +1,9 @@
 import { useEffect, useCallback, useState } from "react"
 import { db } from "~/lib/db"
 import { fetchGeminiEmbedding, fetchGeminiEmbeddingsBatch, getGeminiApiKeys } from "~/lib/ai/gemini-client"
+import { getPageText } from "~/lib/pdf-utils"
+import { cosineSimilarity } from "~/lib/math"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
-
-function cosineSimilarity(vecA: number[], vecB: number[]): number {
-  let dotProduct = 0
-  let normA = 0
-  let normB = 0
-  for (let i = 0; i < vecA.length; i++) {
-    dotProduct += vecA[i] * vecB[i]
-    normA += vecA[i] * vecA[i]
-    normB += vecB[i] * vecB[i]
-  }
-  if (normA === 0 || normB === 0) return 0
-  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB))
-}
 
 export function usePdfEmbeddings(
   pdfDocument: PDFDocumentProxy | null,
@@ -81,19 +70,11 @@ export function usePdfEmbeddings(
         for (let i = 0; i < missingPages.length; i += CONCURRENCY_LIMIT) {
           if (!active) return
           const chunk = missingPages.slice(i, i + CONCURRENCY_LIMIT)
-          
+
           const chunkResults = await Promise.all(
             chunk.map(async (pageNum) => {
               try {
-                const page = await pdfDocument.getPage(pageNum)
-                const textContent = await page.getTextContent()
-                const text = textContent.items
-                  .map((item) => {
-                    const textItem = item as { str?: string }
-                    return textItem.str || ""
-                  })
-                  .join(" ")
-                  .trim()
+                const text = await getPageText(pdfDocument, pageNum)
                 return { pageNumber: pageNum, text }
               } catch (err) {
                 console.error(`Failed to read text for page ${pageNum}:`, err)

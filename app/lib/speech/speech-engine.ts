@@ -1,5 +1,6 @@
 import { db } from "~/lib/db"
 import { geminiCoordinator, logApiRequest } from "~/lib/ai/gemini-client"
+import { tryModels } from "~/lib/ai/try-models"
 
 export const audioCache = new Map<string, string>()
 export const preloadQueue: string[] = []
@@ -14,90 +15,138 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
 
   const estTokens = Math.max(1000, Math.ceil(text.length / 4))
 
-  for (const modelPath of models) {
-    try {
-      const audioData = await geminiCoordinator.execute(
-        "speech",
-        estTokens,
-        async (apiKey, keyIndex, keyName, release) => {
-          const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
-          const response = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
+  return tryModels(models, async (modelPath) =>
+    geminiCoordinator.execute("speech", estTokens, async (apiKey, keyIndex, keyName, release) => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
                 {
-                  parts: [
-                    {
-                      text: `Read the following text explanation aloud clearly and naturally. Speak only the exact text provided, without any extra meta-commentary, introductory phrases, or markdown characters:\n\n${text}`,
-                    },
-                  ],
+                  text: `Read the following text explanation aloud clearly and naturally. Speak only the exact text provided, without any extra meta-commentary, introductory phrases, or markdown characters:\n\n${text}`,
                 },
               ],
-              generationConfig: {
-                responseModalities: ["AUDIO"],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: {
-                      voiceName: "Puck",
-                    },
-                  },
+            },
+          ],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: "Puck",
                 },
               },
-            }),
-          })
+            },
+          },
+        }),
+      })
 
-          if (response.ok) {
-            const data = await response.json()
-            const audioPart = data.candidates?.[0]?.content?.parts?.find(
-              (p: any) => p.inlineData && p.inlineData.mimeType.startsWith("audio/")
-            )
-            if (audioPart && audioPart.inlineData && audioPart.inlineData.data) {
-              logApiRequest(keyIndex, modelPath, estTokens)
-              release(estTokens)
-              return audioPart.inlineData.data
-            }
-          }
-
-          const errorText = await response.clone().text()
-          const isModelNotFoundError =
-            response.status === 404 ||
-            (response.status === 400 &&
-              (errorText.includes("not found") ||
-                errorText.includes("not supported")))
-
-          if (isModelNotFoundError) {
-            const err = new Error("MODEL_NOT_FOUND")
-            ;(err as any).isModelNotFound = true
-            throw err
-          }
-
-          if (
-            response.status === 429 ||
-            response.status === 403 ||
-            errorText.includes("QUOTA_EXHAUSTED") ||
-            errorText.includes("API_KEY_INVALID") ||
-            errorText.includes("rate limit")
-          ) {
-            const err = new Error(`Quota limit reached (Status ${response.status})`)
-            ;(err as any).isQuota = true
-            throw err
-          }
-
-          throw new Error(`TTS failed: ${response.statusText}`)
+      if (response.ok) {
+        const data = await response.json()
+        const audioPart = data.candidates?.[0]?.content?.parts?.find(
+          (p: any) => p.inlineData && p.inlineData.mimeType.startsWith("audio/")
+        )
+        if (audioPart && audioPart.inlineData && audioPart.inlineData.data) {
+          logApiRequest(keyIndex, modelPath, estTokens)
+          release(estTokens)
+          return audioPart.inlineData.data
         }
-      )
-
-      return audioData
-    } catch (err: any) {
-      if (err.isModelNotFound) {
-        continue
       }
-      throw err
+
+      const errorText = await response.clone().text()
+      const isModelNotFoundError =
+        response.status === 404 ||
+        (response.status === 400 &&
+          (errorText.includes("not found") ||
+            errorText.includes("not supported")))
+
+      if (isModelNotFoundError) {
+        const err = new Error("MODEL_NOT_FOUND")
+        ;(err as any).isModelNotFound = true
+        throw err
+      }
+
+      if (
+        response.status === 429 ||
+        response.status === 403 ||
+        errorText.includes("QUOTA_EXHAUSTED") ||
+        errorText.includes("API_KEY_INVALID") ||
+        errorText.includes("rate limit")
+      ) {
+        const err = new Error(`Quota limit reached (Status ${response.status})`)
+        ;(err as any).isQuota = true
+        throw err
+      }
+
+      throw new Error(`TTS failed: ${response.statusText}`)
+    })
+  , "speech synthesis models")
+}
+
+export function cleanSpeechText(text: string): string {
+  return text
+    .replace(/\$/g, "")
+    .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+    .replace(/\\[a-zA-Z]+/g, " ")
+    .replace(/[\{\}]/g, "")
+    .replace(/_/g, " ")
+    .replace(/[\*\#`\[\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+export function shouldUseGeminiTts(text: string): boolean {
+  return (
+    text.includes("$") ||
+    text.includes("\\") ||
+    /[\^_=<>~]|[\u0370-\u03FF]|[\u2200-\u22FF]/.test(text) ||
+    [
+      "matrix",
+      "vector",
+      "integral",
+      "derivative",
+      "calculus",
+      "theorem",
+      "fraction",
+      "algebra",
+    ].some((k) => text.toLowerCase().includes(k))
+  )
+}
+
+export async function resolveCachedAudio(
+  cleanText: string
+): Promise<{ source: "memory" | "db"; url: string } | null> {
+  const memoryUrl = audioCache.get(cleanText)
+  if (memoryUrl) return { source: "memory", url: memoryUrl }
+
+  try {
+    const record = await db.speechCache.get(cleanText)
+    if (record) {
+      const url = URL.createObjectURL(record.audioData)
+      audioCache.set(cleanText, url)
+      return { source: "db", url }
     }
+  } catch (dbErr) {
+    console.warn("Failed to check speechCache DB:", dbErr)
   }
 
-  throw new Error("All Gemini API keys and models exhausted for speech synthesis.")
+  return null
+}
+
+export async function storeCachedAudio(cleanText: string, blob: Blob): Promise<string> {
+  const audioUrl = URL.createObjectURL(blob)
+  audioCache.set(cleanText, audioUrl)
+
+  try {
+    await db.speechCache.put({ text: cleanText, audioData: blob })
+  } catch (dbErr) {
+    console.warn("Failed to save to speechCache DB:", dbErr)
+  }
+
+  return audioUrl
 }
 
 export function addWavHeaderHelper(pcmBase64: string, sampleRate = 24000): Uint8Array {
@@ -154,27 +203,15 @@ async function processPreloadQueue() {
     while (preloadQueue.length > 0) {
       const cleanText = preloadQueue[0]
 
-      if (audioCache.has(cleanText)) {
+      if (await resolveCachedAudio(cleanText)) {
         preloadQueue.shift()
         continue
-      }
-
-      try {
-        const record = await db.speechCache.get(cleanText)
-        if (record) {
-          const audioUrl = URL.createObjectURL(record.audioData)
-          audioCache.set(cleanText, audioUrl)
-          preloadQueue.shift()
-          continue
-        }
-      } catch (dbErr) {
-        console.warn("Failed to check speechCache DB inside queue processor:", dbErr)
       }
 
       // Small delay loop pacing
       await new Promise((resolve) => setTimeout(resolve, MIN_API_GAP_MS))
 
-      if (audioCache.has(cleanText)) {
+      if (await resolveCachedAudio(cleanText)) {
         preloadQueue.shift()
         continue
       }
@@ -183,14 +220,7 @@ async function processPreloadQueue() {
         const base64Audio = await synthesizeSpeechWithGemini(cleanText)
         const wavBytes = addWavHeaderHelper(base64Audio)
         const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" })
-        const audioUrl = URL.createObjectURL(blob)
-        audioCache.set(cleanText, audioUrl)
-
-        try {
-          await db.speechCache.put({ text: cleanText, audioData: blob })
-        } catch (dbErr) {
-          console.warn("Failed to save to speechCache DB inside queue processor:", dbErr)
-        }
+        await storeCachedAudio(cleanText, blob)
       } catch (err) {
         console.warn("Queue preload failed for text:", cleanText, err)
       }
@@ -208,46 +238,10 @@ export function resetSpeechQueueForTesting() {
 }
 
 export async function preload(text: string): Promise<void> {
-  const cleanText = text
-    .replace(/\$/g, "")
-    .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
-    .replace(/\\[a-zA-Z]+/g, " ")
-    .replace(/[\{\}]/g, "")
-    .replace(/_/g, " ")
-    .replace(/[\*\#`\[\]]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-
+  const cleanText = cleanSpeechText(text)
   if (!cleanText) return
-  if (audioCache.has(cleanText)) return
-
-  try {
-    const record = await db.speechCache.get(cleanText)
-    if (record) {
-      const audioUrl = URL.createObjectURL(record.audioData)
-      audioCache.set(cleanText, audioUrl)
-      return
-    }
-  } catch (dbErr) {
-    console.warn("Failed to check speechCache DB:", dbErr)
-  }
-
-  const useAi =
-    text.includes("$") ||
-    text.includes("\\") ||
-    /[\^_=<>~]|[\u0370-\u03FF]|[\u2200-\u22FF]/.test(text) ||
-    [
-      "matrix",
-      "vector",
-      "integral",
-      "derivative",
-      "calculus",
-      "theorem",
-      "fraction",
-      "algebra",
-    ].some((k) => text.toLowerCase().includes(k))
-
-  if (!useAi) return
+  if (await resolveCachedAudio(cleanText)) return
+  if (!shouldUseGeminiTts(text)) return
 
   if (!preloadQueue.includes(cleanText)) {
     preloadQueue.push(cleanText)

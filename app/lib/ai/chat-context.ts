@@ -5,7 +5,7 @@ import {
   filterOutlineTree,
 } from "./quester-prompts"
 import { fetchGeminiContent } from "./gemini-client"
-import { renderPageToPng } from "~/hooks/viewer/use-pdf-page-thumbnail"
+import { renderPageToPng } from "~/lib/pdf-render"
 import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
 
 function isMathQuery(text: string): boolean {

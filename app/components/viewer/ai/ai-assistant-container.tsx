@@ -6,6 +6,7 @@ import { useAiAssistantSession } from "~/hooks/ai/use-ai-assistant-session"
 import { AIChatPanel } from "~/components/viewer/ai/ai-chat-panel"
 
 interface AIAssistantContainerProps {
+  chat: ReturnType<typeof useAiAssistantSession>
   pdfDocument: PDFDocumentProxy | null
   currentPage: number
   pageCount: number
@@ -19,6 +20,7 @@ interface AIAssistantContainerProps {
 }
 
 export function AIAssistantContainer({
+  chat,
   pdfDocument,
   currentPage,
   pageCount,
@@ -30,15 +32,6 @@ export function AIAssistantContainer({
   onDragStart,
   onTouchStart,
 }: Readonly<AIAssistantContainerProps>) {
-  const chat = useAiAssistantSession({
-    pdfDocument,
-    currentPage,
-    pageCount,
-    outline,
-    onPageSelect,
-    isOpen,
-    onHighlightChange,
-  })
 
   if (!pdfDocument) return null
 

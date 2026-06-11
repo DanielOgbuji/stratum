@@ -56,6 +56,8 @@ export function configureStratumDefaults(
   engine.defaults.paddingBottom = options.paddingBottom
   engine.defaults.enableSound = options.enableSound
   engine.defaults.enableAnnotation = options.enableAnnotation
+  engine.defaults.enableAutoLinks = true
+  engine.defaults.showSearchControl = true
   engine.defaults.canvasWillReadFrequently = true
 }
 
@@ -148,6 +150,8 @@ export function buildApplicationOptions({
     allControls: "",
     controlsPosition: "hidden",
     enableAnnotation: options.enableAnnotation,
+    enableAutoLinks: true,
+    showSearchControl: true,
     onDocumentLoad,
     onReady,
     onPageChanged,

@@ -1,3 +1,4 @@
+import { useCallback } from "react"
 import { Button } from "~/components/ui/button"
 import { Separator } from "~/components/ui/separator"
 import {
@@ -31,9 +32,9 @@ import {
   ArrowFatLineUpIcon,
   ArrowFatLineDownIcon,
   EyeSlashIcon,
-  Sparkle,
+  SparkleIcon,
 } from "@phosphor-icons/react"
-import { useViewerToolbar } from "~/hooks/viewer/use-viewer-toolbar"
+import { useAutoPlay } from "~/hooks/use-autoplay"
 import { ToolbarButton } from "./toolbar-button"
 import { PageForm } from "./page-form"
 
@@ -95,9 +96,16 @@ export function ViewerToolbar({
   isAiOpen,
   onToggleAi,
 }: Readonly<ViewerToolbarProps>) {
-  const { isPlaying, toggleAutoPlay, toggleFullscreen } = useViewerToolbar({
-    onNextPage,
-  })
+  const { isPlaying, toggleAutoPlay } = useAutoPlay(onNextPage)
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch((error: Error) => {
+        console.error(`Fullscreen error: ${error.message}`)
+      })
+      return
+    }
+    document.exitFullscreen()
+  }, [])
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -238,7 +246,7 @@ export function ViewerToolbar({
           variant={isAiOpen ? "secondary" : "ghost"}
           disabled={!isReady}
         >
-          <Sparkle />
+          <SparkleIcon />
         </ToolbarButton>
 
         <Separator orientation="vertical" />

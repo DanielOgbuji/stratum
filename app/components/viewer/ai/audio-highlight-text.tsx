@@ -130,9 +130,9 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
 
   return (
     <div className={`prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed ${className}`}>
-      <p className="mb-2 last:mb-0 leading-normal">
+      <div className="mb-2 last:mb-0 leading-normal">
         {renderedSentences}
-      </p>
+      </div>
     </div>
   )
 })
