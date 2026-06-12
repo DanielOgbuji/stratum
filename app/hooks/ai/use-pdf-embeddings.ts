@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState } from "react"
-import { db } from "~/lib/db"
+import { db, evictStaleData } from "~/lib/db"
 import { fetchGeminiEmbedding, fetchGeminiEmbeddingsBatch, getGeminiApiKeys } from "~/lib/ai/gemini-client"
 import { getPageText } from "~/lib/pdf-utils"
 import { cosineSimilarity } from "~/lib/math"
@@ -116,6 +116,7 @@ export function usePdfEmbeddings(
                 if (!active) return
 
                 let vectorIdx = 0
+                const now = Date.now()
                 const records = batch.map((p) => {
                   const hasVector = p.text.length > 5
                   const vector = hasVector ? vectors[vectorIdx++] : []
@@ -124,10 +125,12 @@ export function usePdfEmbeddings(
                     pageNumber: p.pageNumber,
                     text: p.text,
                     vector,
+                    updatedAt: now,
                   }
                 })
 
                 await db.vectorCache.bulkPut(records)
+                evictStaleData()
                 
                 if (active) {
                   setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))

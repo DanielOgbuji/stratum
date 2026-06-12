@@ -1,4 +1,4 @@
-import { db } from "~/lib/db"
+import { db, evictStaleData } from "~/lib/db"
 import { geminiCoordinator, logApiRequest } from "~/lib/ai/gemini-client"
 import { tryModels } from "~/lib/ai/try-models"
 
@@ -188,9 +188,18 @@ export async function storeCachedAudio(cleanText: string, blob: Blob): Promise<s
   audioCache.set(cleanText, audioUrl)
 
   try {
-    await db.speechCache.put({ text: cleanText, audioData: blob })
+    await db.speechCache.put({ text: cleanText, audioData: blob, updatedAt: Date.now() })
+    evictStaleData()
   } catch (dbErr) {
-    console.warn("Failed to save to speechCache DB:", dbErr)
+    if (dbErr instanceof DOMException && dbErr.name === "QuotaExceededError") {
+      console.warn("IndexedDB quota exceeded for speech cache; clearing old entries")
+      await db.speechCache.orderBy("updatedAt").limit(100).delete()
+      try {
+        await db.speechCache.put({ text: cleanText, audioData: blob, updatedAt: Date.now() })
+      } catch { /* give up */ }
+    } else {
+      console.warn("Failed to save to speechCache DB:", dbErr)
+    }
   }
 
   return audioUrl

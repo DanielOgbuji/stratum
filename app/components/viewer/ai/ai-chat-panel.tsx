@@ -330,6 +330,17 @@ export function AIChatPanel({
     startAnalysis()
     return () => { active = false; stopAnalysis() }
   }, [isActive, stopAnalysis])
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true)
+    const goOffline = () => setIsOnline(false)
+    window.addEventListener("online", goOnline)
+    window.addEventListener("offline", goOffline)
+    return () => {
+      window.removeEventListener("online", goOnline)
+      window.removeEventListener("offline", goOffline)
+    }
+  }, [])
   const [activeTab, setActiveTab] = useState<"chat" | "history" | "info">("chat")
   const [apiKeysStatus, setApiKeysStatus] = useState(() => getApiKeysStatus())
   const [cooldownSecs, setCooldownSecs] = useState<number | null>(null)
@@ -373,7 +384,7 @@ export function AIChatPanel({
     onTogglePinPage,
   })
   const trimmedInput = inputText.trim()
-  const canSend = Boolean(trimmedInput) && !isLoading && !isListening
+  const canSend = Boolean(trimmedInput) && !isLoading && !isListening && isOnline
   const handleSubmit = useCallback(
     (event: React.SubmitEvent<HTMLFormElement>) => {
       event.preventDefault()
@@ -417,6 +428,7 @@ export function AIChatPanel({
         isLoading={isLoading}
         isListening={isListening}
         isVoiceSupported={isVoiceSupported}
+        disabled={!isOnline}
         currentPage={currentPage}
         pinnedPages={pinnedPages}
         showSuggestions={showSuggestions}
@@ -517,6 +529,11 @@ export function AIChatPanel({
               </div>
             )}
 
+            {!isOnline && (
+              <div className="border-y border-muted-foreground/20 bg-muted/30 px-3 py-2 text-[10px] leading-normal font-semibold text-muted-foreground select-none text-center">
+                No internet connection. AI requires a network connection to respond.
+              </div>
+            )}
             {cooldownSecs !== null && cooldownSecs > 0 && (
               <div className="border-y border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] leading-normal font-semibold text-amber-600 select-none text-center">
                 All API keys rate-limited. Retrying automatically in {cooldownSecs}s...

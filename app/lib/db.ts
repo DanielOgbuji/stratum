@@ -45,11 +45,13 @@ export interface VectorCache {
   pageNumber: number
   text: string
   vector: number[]
+  updatedAt: number
 }
 
 export interface SpeechCache {
   text: string
   audioData: Blob
+  updatedAt: number
 }
 
 class StratumDatabase extends Dexie {
@@ -96,6 +98,62 @@ class StratumDatabase extends Dexie {
       vectorCache: "++id, documentId, [documentId+pageNumber]",
       speechCache: "text",
     })
+  }
+}
+
+const MAX_VECTOR_DOCUMENTS = 10
+const MAX_SPEECH_CACHE = 500
+const MAX_MESSAGES_PER_SESSION = 200
+
+export async function evictStaleData(): Promise<void> {
+  try {
+    // Evict vector cache: keep only 10 most recently accessed documents
+    const allVectors = await db.vectorCache.toArray()
+    const docMap = new Map<string, number>()
+    for (const v of allVectors) {
+      const existing = docMap.get(v.documentId) ?? 0
+      docMap.set(v.documentId, Math.max(existing, v.updatedAt))
+    }
+    if (docMap.size > MAX_VECTOR_DOCUMENTS) {
+      const sorted = [...docMap.entries()].sort((a, b) => b[1] - a[1])
+      const keep = new Set(sorted.slice(0, MAX_VECTOR_DOCUMENTS).map(([id]) => id))
+      const idsToDelete = allVectors
+        .filter((v) => !keep.has(v.documentId))
+        .map((v) => v.id!)
+      if (idsToDelete.length > 0) {
+        await db.vectorCache.bulkDelete(idsToDelete)
+      }
+    }
+
+    // Evict speech cache: keep newest MAX_SPEECH_CACHE entries
+    const speechCount = await db.speechCache.count()
+    if (speechCount > MAX_SPEECH_CACHE) {
+      const allSpeech = await db.speechCache.toArray()
+      allSpeech.sort((a, b) => (a.updatedAt ?? 0) - (b.updatedAt ?? 0))
+      const excess = allSpeech.length - MAX_SPEECH_CACHE
+      const keysToDelete = allSpeech.slice(0, excess).map((s) => s.text)
+      if (keysToDelete.length > 0) {
+        await db.speechCache.bulkDelete(keysToDelete)
+      }
+    }
+
+    // Evict old chat messages: keep newest 200 per session
+    const sessionIds = await db.chatSessions.toCollection().primaryKeys()
+    for (const sid of sessionIds) {
+      const msgs = await db.chatHistory.where("sessionId").equals(sid as string).toArray()
+      if (msgs.length > MAX_MESSAGES_PER_SESSION) {
+        msgs.sort((a, b) => a.timestamp - b.timestamp)
+        const excess = msgs.length - MAX_MESSAGES_PER_SESSION
+        const ids = msgs.slice(0, excess).map((m) => m.id!).filter(Boolean)
+        await db.chatHistory.bulkDelete(ids)
+      }
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "QuotaExceededError") {
+      console.warn("IndexedDB quota exceeded; evicting aggressively")
+      await db.vectorCache.clear()
+      await db.speechCache.clear()
+    }
   }
 }
 

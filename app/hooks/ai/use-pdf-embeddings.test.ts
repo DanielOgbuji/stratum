@@ -72,12 +72,14 @@ describe("usePdfEmbeddings", () => {
         pageNumber: 1,
         text: "page one about conduction",
         vector: [1.0, 0.0, 0.0],
+        updatedAt: Date.now(),
       },
       {
         documentId: fingerprint,
         pageNumber: 2,
         text: "page two about convection",
         vector: [0.0, 1.0, 0.0],
+        updatedAt: Date.now(),
       },
     ])
 

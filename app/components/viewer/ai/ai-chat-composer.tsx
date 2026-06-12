@@ -36,6 +36,7 @@ interface AIChatComposerProps {
   isLoading: boolean
   isListening: boolean
   isVoiceSupported: boolean
+  disabled?: boolean
   currentPage: number
   pinnedPages: number[]
   showSuggestions: boolean
@@ -135,6 +136,7 @@ export function AIChatComposer({
   isLoading,
   isListening,
   isVoiceSupported,
+  disabled = false,
   currentPage,
   pinnedPages,
   showSuggestions,
@@ -299,7 +301,7 @@ export function AIChatComposer({
           placeholder={
             isListening ? "Listening..." : "Ask AI or type @ to pin..."
           }
-          disabled={isLoading || isListening}
+          disabled={disabled || isLoading || isListening}
           rows={1}
           className="min-h-9 max-h-[72px] w-full resize-none rounded-none border border-border bg-background px-3 py-2.25 text-xs transition-all duration-300 outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-xs dark:bg-input/30"
         />
@@ -325,6 +327,7 @@ export function AIChatComposer({
                 type="button"
                 variant={isListening ? "destructive" : "outline"}
                 size="icon"
+                disabled={disabled}
                 className="h-9 w-9 rounded-none border-border shadow-sm"
                 onClick={onToggleListening}
                 title={isListening ? "Stop recording" : "Ask with Voice"}
