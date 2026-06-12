@@ -112,7 +112,7 @@ export async function evictStaleData(): Promise<void> {
     const docMap = new Map<string, number>()
     for (const v of allVectors) {
       const existing = docMap.get(v.documentId) ?? 0
-      docMap.set(v.documentId, Math.max(existing, v.updatedAt))
+      docMap.set(v.documentId, Math.max(existing, v.updatedAt ?? 0))
     }
     if (docMap.size > MAX_VECTOR_DOCUMENTS) {
       const sorted = [...docMap.entries()].sort((a, b) => b[1] - a[1])

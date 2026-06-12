@@ -38,8 +38,12 @@ export function usePdfEmbeddings(
         const initialCount = cachedPageNumbers.size
         setIndexedCount(initialCount)
 
-        // If already fully indexed, do not turn on indexing state
+        // If already fully indexed, touch updatedAt to mark recent usage
         if (initialCount === totalPages) {
+          const now = Date.now()
+          const updated = cachedPages.map((p) => ({ ...p, updatedAt: now }))
+          await db.vectorCache.bulkPut(updated)
+          evictStaleData()
           setIsIndexing(false)
           return
         }

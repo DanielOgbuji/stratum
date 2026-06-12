@@ -10,7 +10,8 @@ Git operations are managed continuously by agents throughout the development cyc
 #### 1. Branching Strategy
 We use an isolated feature branching strategy:
 - **Never commit directly to `main`**. The `main` branch is protected and represents the stable source of truth.
-- **Do not push local development branches to GitHub** unless explicitly requested by the user. Only push `main` when merging is approved.
+- **Do not push local development branches to GitHub** unless explicitly requested by the user.
+- **Never push `main` to remote without explicit user approval.** Always ask first.
 - **Always branch out**: For any new task, create a descriptive branch from the latest `main`. Use standard prefixes:
   - `feature/<name>` for new capabilities
   - `bugfix/<name>` for bug resolutions
