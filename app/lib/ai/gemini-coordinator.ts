@@ -152,6 +152,25 @@ export class GeminiKeyCoordinator {
   }
 
   /**
+   * Returns cooldown info if all keys are rate-limited for a modality.
+   * Returns null if at least one key is available.
+   */
+  getCooldownInfo(modality: GeminiModality): { allBlocked: boolean; earliestUnblockMs: number } | null {
+    const now = Date.now()
+    const blockedUntils = this.trackers
+      .map((t) => t.blockedUntil[modality])
+      .filter((t) => t > now)
+
+    if (blockedUntils.length === 0) return null
+    if (blockedUntils.length < this.trackers.length) return null
+
+    return {
+      allBlocked: true,
+      earliestUnblockMs: Math.min(...blockedUntils),
+    }
+  }
+
+  /**
    * Safe execution wrapper with automatic slot leasing, rate-limit waiting,
    * key rotation, and exponential backoff retry.
    */

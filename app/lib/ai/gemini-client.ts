@@ -1,3 +1,4 @@
+import type { GeminiModality } from "./gemini-coordinator"
 import { GeminiKeyCoordinator } from "./gemini-coordinator"
 import {
   getGeminiApiKeys,
@@ -199,6 +200,14 @@ function isQuotaOrKeyError(response: Response, errorText: string) {
     errorText.includes("API_KEY_INVALID") ||
     errorText.includes("rate limit")
   )
+}
+
+export function getCoordinatorCooldown(modality: GeminiModality = "chat"): { secondsLeft: number } | null {
+  const info = geminiCoordinator.getCooldownInfo(modality)
+  if (!info) return null
+  return {
+    secondsLeft: Math.max(0, Math.ceil((info.earliestUnblockMs - Date.now()) / 1000)),
+  }
 }
 
 export async function fetchGeminiEmbedding(text: string): Promise<number[]> {

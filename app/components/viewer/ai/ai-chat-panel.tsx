@@ -18,7 +18,7 @@ import { Progress } from "~/components/ui/progress"
 import { Button } from "~/components/ui/button"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs"
-import { getApiKeysStatus, getActiveAiInfo } from "~/lib/ai/gemini-client"
+import { getApiKeysStatus, getActiveAiInfo, getCoordinatorCooldown } from "~/lib/ai/gemini-client"
 import type {
   AIChatMessage,
   AIQuickAction,
@@ -332,6 +332,7 @@ export function AIChatPanel({
   }, [isActive, stopAnalysis])
   const [activeTab, setActiveTab] = useState<"chat" | "history" | "info">("chat")
   const [apiKeysStatus, setApiKeysStatus] = useState(() => getApiKeysStatus())
+  const [cooldownSecs, setCooldownSecs] = useState<number | null>(null)
 
   useEffect(() => {
     if (activeTab !== "info") return
@@ -342,6 +343,18 @@ export function AIChatPanel({
 
     return () => clearInterval(timer)
   }, [activeTab])
+
+  useEffect(() => {
+    if (!isLoading) {
+      setCooldownSecs(null)
+      return
+    }
+    const timer = setInterval(() => {
+      const cd = getCoordinatorCooldown("chat")
+      setCooldownSecs(cd?.secondsLeft ?? null)
+    }, 500)
+    return () => clearInterval(timer)
+  }, [isLoading])
 
   const {
     showSuggestions,
@@ -501,6 +514,12 @@ export function AIChatPanel({
             {speechError && (
               <div className="border-y border-destructive/20 bg-destructive/15 px-3 py-2 text-[10px] leading-normal font-semibold text-destructive select-none">
                 {speechError}
+              </div>
+            )}
+
+            {cooldownSecs !== null && cooldownSecs > 0 && (
+              <div className="border-y border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] leading-normal font-semibold text-amber-600 select-none text-center">
+                All API keys rate-limited. Retrying automatically in {cooldownSecs}s...
               </div>
             )}
 
