@@ -150,8 +150,27 @@ describe("useTextToSpeech", () => {
     expect(mockSpeak).not.toHaveBeenCalled()
   })
 
-  it("routes plain text directly to local speech synthesis without calling Gemini", async () => {
-    const mockFetch = vi.fn()
+  it("routes plain text to Gemini speech synthesis", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/l16; rate=24000; channels=1",
+                    data: mockPcmBase64,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    })
     window.fetch = mockFetch
 
     const { result } = renderHook(() => useTextToSpeech())
@@ -160,10 +179,9 @@ describe("useTextToSpeech", () => {
       await result.current.speak("Hello, this is a plain text sentence.")
     })
 
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(mockSpeak).toHaveBeenCalled()
-    const utterance = mockSpeak.mock.calls[0][0]
-    expect(utterance.text).toBe("Hello, this is a plain text sentence.")
+    expect(mockFetch).toHaveBeenCalled()
+    expect(mockAudioPlay).toHaveBeenCalled()
+    expect(mockSpeak).not.toHaveBeenCalled()
   })
 
   it("routes math text to Gemini speech synthesis", async () => {
@@ -345,9 +363,31 @@ describe("useTextToSpeech", () => {
   })
 
   it("pauses/stops playback when speak is called on the already speaking text", async () => {
+    const mockPcmBase64 = "SGVsbG8="
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "audio/l16; rate=24000; channels=1",
+                    data: mockPcmBase64,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    })
+    window.fetch = mockFetch
+
     const { result } = renderHook(() => useTextToSpeech())
 
-    // Direct plain text -> local speech fallback immediately transitions to speaking/playing
+    // Plain text now goes through Gemini TTS, then plays via Audio
     await act(async () => {
       await result.current.speak("Plain text to speak")
     })

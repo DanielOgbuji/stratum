@@ -23,8 +23,10 @@ class LruBlobCache {
 
   set(key: string, url: string): void {
     if (this.map.has(key)) {
-      const oldUrl = this.map.get(key)!
-      URL.revokeObjectURL(oldUrl)
+      // Don't revoke the old URL — it may be in use by an Audio element that
+      // was created from a resolveCachedAudio() call that raced with another
+      // cache resolution for the same key. The old blob data is cleaned up
+      // when the page is closed.
       this.map.delete(key)
     } else if (this.map.size >= this.max) {
       const oldest = this.map.keys().next().value
@@ -35,6 +37,14 @@ class LruBlobCache {
       }
     }
     this.map.set(key, url)
+  }
+
+  delete(key: string): void {
+    if (this.map.has(key)) {
+      const oldUrl = this.map.get(key)!
+      URL.revokeObjectURL(oldUrl)
+      this.map.delete(key)
+    }
   }
 
   clear(): void {
@@ -146,21 +156,7 @@ export function cleanSpeechText(text: string): string {
 }
 
 export function shouldUseGeminiTts(text: string): boolean {
-  return (
-    text.includes("$") ||
-    text.includes("\\") ||
-    /[\^_=<>~]|[\u0370-\u03FF]|[\u2200-\u22FF]/.test(text) ||
-    [
-      "matrix",
-      "vector",
-      "integral",
-      "derivative",
-      "calculus",
-      "theorem",
-      "fraction",
-      "algebra",
-    ].some((k) => text.toLowerCase().includes(k))
-  )
+  return true
 }
 
 export async function resolveCachedAudio(
@@ -181,6 +177,13 @@ export async function resolveCachedAudio(
   }
 
   return null
+}
+
+export async function invalidateCachedAudio(cleanText: string): Promise<void> {
+  audioCache.delete(cleanText)
+  try {
+    await db.speechCache.delete(cleanText)
+  } catch { /* ignore */ }
 }
 
 export async function storeCachedAudio(cleanText: string, blob: Blob): Promise<string> {
@@ -297,7 +300,6 @@ export async function preload(text: string): Promise<void> {
   const cleanText = cleanSpeechText(text)
   if (!cleanText) return
   if (await resolveCachedAudio(cleanText)) return
-  if (!shouldUseGeminiTts(text)) return
 
   if (!preloadQueue.includes(cleanText)) {
     if (!isProcessingQueue && preloadQueue.length >= MAX_PRELOAD_QUEUE) {

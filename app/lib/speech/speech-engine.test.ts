@@ -28,9 +28,10 @@ describe("speech-engine", () => {
     expect(headerStr).toBe("RIFF")
   })
 
-  it("avoids preloading non-AI text", async () => {
+  it("preloads all text for Gemini TTS", async () => {
     await preload("simple plain text with no math symbols")
-    expect(preloadQueue.length).toBe(0)
+    expect(preloadQueue.length).toBe(1)
+    expect(preloadQueue[0]).toBe("simple plain text with no math symbols")
   })
 
   it("preloads math terms and formulas", async () => {

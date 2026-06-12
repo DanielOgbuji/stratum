@@ -11,7 +11,29 @@ import type { Route } from "./+types/root"
 import "./app.css"
 
 export function links() {
-  return []
+  return [
+    { rel: "icon", type: "image/svg+xml", href: "/icons/favicon.svg" },
+    { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+    {
+      rel: "apple-touch-icon",
+      media: "(prefers-color-scheme: light)",
+      href: "/icons/apple-touch-icon-light.png",
+    },
+    {
+      rel: "apple-touch-icon",
+      media: "(prefers-color-scheme: dark)",
+      href: "/icons/apple-touch-icon-dark.png",
+    },
+  ]
+}
+
+export function meta() {
+  return [
+    { name: "theme-color", content: "#0092B8" },
+    { name: "mobile-web-app-capable", content: "yes" },
+    { name: "apple-mobile-web-app-status-bar-style", content: "black" },
+    { name: "description", content: "Stratum — 3D Flipbook Viewer with AI-powered document interrogation, page turning, and mockup rendering." },
+  ]
 }
 
 export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -68,6 +90,17 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Stratum</title>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+          if ("serviceWorker" in navigator && (location.hostname !== "localhost" || location.port !== "5173")) {
+            window.addEventListener("load", function(){
+              navigator.serviceWorker.register("/sw.js", {scope:"/"});
+            });
+          }
+        `,
+          }}
+        />
         <Meta />
         <Links />
       </head>

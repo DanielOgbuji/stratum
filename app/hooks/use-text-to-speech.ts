@@ -4,9 +4,9 @@ import {
   preload,
   addWavHeaderHelper,
   cleanSpeechText,
-  shouldUseGeminiTts,
   resolveCachedAudio,
   storeCachedAudio,
+  invalidateCachedAudio,
   synthesizeSpeechWithGemini,
 } from "~/lib/speech/speech-engine"
 
@@ -188,14 +188,12 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
           audio.onerror = () => {
             clearAllSpeechStates()
-            speakLocalFallback(cleanText, currentRequestId)
             resolve(false)
           }
 
           audio.play().catch((err: any) => {
             if (err.name !== "AbortError") {
               clearAllSpeechStates()
-              speakLocalFallback(cleanText, currentRequestId)
             }
             resolve(false)
           })
@@ -204,13 +202,12 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
       const cached = await resolveCachedAudio(cleanText)
       if (cached && currentRequestId === speakRequestRef.current) {
-        await playFromUrl(cached.url)
-        return
-      }
-
-      if (!shouldUseGeminiTts(text)) {
-        speakLocalFallback(cleanText, currentRequestId)
-        return
+        const ok = await playFromUrl(cached.url)
+        if (ok) return
+        // Cache playback failed — remove corrupted cache entry and retry with Gemini
+        console.warn("Cached audio playback failed, retrying with Gemini synthesis")
+        await invalidateCachedAudio(cleanText)
+        setIsSpeakingLoading(true)
       }
 
       try {
@@ -240,7 +237,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         }
 
         audio.onerror = (e) => {
-          console.warn("Audio playback error, falling back to local speech synthesis:", e)
+          console.warn("Gemini audio playback error, falling back to local speech synthesis:", e)
           clearAllSpeechStates()
           speakLocalFallback(cleanText, currentRequestId)
         }

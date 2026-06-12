@@ -52,6 +52,11 @@ export function useHomeViewer() {
     }
   }, [viewer.isReady, viewer.forceRedraw])
 
+  const closeDocument = React.useCallback(() => {
+    chat.exitStepper()
+    session.closeDocument()
+  }, [chat, session])
+
   const closeSettings = React.useCallback(() => {
     session.setSettingsOpen(false)
   }, [session])
@@ -81,6 +86,7 @@ export function useHomeViewer() {
     isToolbarHidden: session.options.controlsPosition === "hidden",
     showToolbar,
     closeSettings,
+    closeDocument,
     chat,
   }
 }

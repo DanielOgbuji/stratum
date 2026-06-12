@@ -158,7 +158,19 @@ export default function Home() {
                 )}
               </>
             ) : (
-              <DropZone onFileSelect={openDocument} />
+              <div className="flex w-full max-w-sm flex-col items-center gap-8">
+                <img
+                  src="/icons/wordmark-light.svg"
+                  alt="Stratum"
+                  className="h-12 w-auto dark:hidden"
+                />
+                <img
+                  src="/icons/wordmark-dark.svg"
+                  alt="Stratum"
+                  className="hidden h-12 w-auto dark:block"
+                />
+                <DropZone onFileSelect={openDocument} />
+              </div>
             )}
           </div>
         </div>
@@ -214,7 +226,7 @@ export default function Home() {
           </div>
         )}
 
-        {chat.steps.length > 0 && (
+        {pdfSource && chat.steps.length > 0 && (
           <FloatingStepper
             steps={chat.steps}
             currentStepIndex={chat.currentStepIndex}

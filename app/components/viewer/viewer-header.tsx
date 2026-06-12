@@ -3,10 +3,11 @@ import { useTheme } from "next-themes"
 import {
   CaretLeftIcon,
   GearIcon,
-  MoonIcon,
+  MoonStarsIcon,
   SunIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
+import { InstallAppButton } from "~/components/ui/install-button"
 import {
   Tooltip,
   TooltipContent,
@@ -58,9 +59,7 @@ export function ViewerHeader({
             <CaretLeftIcon data-icon="inline-start" />
             Back
           </Button>
-        ) : (
-          <span className="font-heading text-lg">Stratum</span>
-        )}
+        ) : null}
       </div>
 
       {hasDocument && (
@@ -75,23 +74,24 @@ export function ViewerHeader({
       )}
 
       <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={toggleTheme}
-          aria-label="Toggle theme"
-        >
-          {mounted && (theme === "dark" ? <SunIcon /> : <MoonIcon />)}
-        </Button>
+          <InstallAppButton />
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+          >
+            {mounted && (theme === "dark" ? <SunIcon className="size-5" /> : <MoonStarsIcon className="size-5" />)}
+          </Button>
 
         {hasDocument && (
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-lg"
             onClick={onToggleSettings}
             aria-label="Settings"
           >
-            <GearIcon />
+            <GearIcon className="size-5" />
           </Button>
         )}
       </div>

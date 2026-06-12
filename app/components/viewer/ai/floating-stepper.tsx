@@ -153,7 +153,7 @@ export function FloatingStepper({
         transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,
         transition: isDragging ? "none" : "transform 500ms cubic-bezier(0.16, 1, 0.3, 1), left 300ms ease, top 300ms ease",
       }}
-      className="z-50 flex flex-col border border-border bg-popover/95 backdrop-blur-md shadow-2xl rounded-none select-none animate-in fade-in zoom-in-95"
+      className="z-40 flex flex-col border border-border bg-popover/95 backdrop-blur-md shadow-2xl rounded-none select-none animate-in fade-in zoom-in-95"
     >
       {/* Dynamic Arrow Pointer pointing towards the highlight */}
       <div

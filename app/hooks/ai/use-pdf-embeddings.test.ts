@@ -12,6 +12,7 @@ vi.mock("~/lib/ai/gemini-client", () => ({
     texts.map(() => [1.0, 0.0, 0.0])
   ),
   getGeminiApiKeys: vi.fn(() => Array(10).fill("mock-key")),
+  geminiCoordinator: { execute: vi.fn(() => Promise.reject(new Error("mock: no api key"))) },
 }))
 
 describe("usePdfEmbeddings", () => {

@@ -16,6 +16,7 @@ vi.mock("~/lib/ai/gemini-client", () => ({
   fetchGeminiContent: vi.fn(),
   getActiveAiInfo: vi.fn(() => ({ model: "test-model", keyName: "test-key" })),
   getGeminiApiKeys: vi.fn(() => Array(10).fill("mock-key")),
+  geminiCoordinator: { execute: vi.fn(() => Promise.reject(new Error("mock: no api key"))) },
 }))
 
 vi.mock("~/lib/ai/chat-context", () => ({

@@ -34,13 +34,14 @@ export function SettingsSidebar({
     <aside
       aria-label="Settings"
       aria-hidden={!open}
+      inert={!open ? true : undefined}
       className={cn(
         // Fixed overlay, anchored to the right edge, full height, z-50 like the original Sheet
         "fixed inset-y-0 right-0 z-50 flex w-80 flex-col border-l border-border bg-popover shadow-lg",
         "text-xs/relaxed text-popover-foreground",
         // Slide in from the right — closed: off-screen right; open: on-screen
         "transition-transform duration-300 ease-in-out",
-        open ? "translate-x-0" : "translate-x-full"
+        open ? "translate-x-0" : "translate-x-full pointer-events-none"
       )}
     >
       {/* Header */}

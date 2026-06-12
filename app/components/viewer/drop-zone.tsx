@@ -80,7 +80,7 @@ export function DropZone({ onFileSelect }: DropZoneProps) {
           Open a document
         </CardTitle>
         <CardDescription>
-          Drag a PDF here or select one from your files to view it in 3D.
+          Drag a PDF here or select one from your files.
         </CardDescription>
       </CardHeader>
 
