@@ -217,12 +217,22 @@ export function useAiMessages({
           candidates?: { content?: { parts?: { text?: string }[] } }[]
         }
         const textResponse =
-          data.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-        let responseJson = JSON.parse(sanitizeJsonString(textResponse)) as {
+          data.candidates?.[0]?.content?.parts?.[0]?.text || ""
+        let responseJson: {
           text: string
           steps?: Step[]
           requestImage?: { page: number; reason: string }
           requestPages?: { pages: number[]; reason: string }
+        }
+        try {
+          responseJson = JSON.parse(sanitizeJsonString(textResponse || "{}"))
+        } catch {
+          console.error("AI returned malformed JSON. Raw response:", textResponse)
+          responseJson = {
+            text: textResponse
+              ? `AI returned a malformed response:\n\n${textResponse}`
+              : "AI returned a malformed response.",
+          }
         }
 
         let retryCount = 0
@@ -342,12 +352,16 @@ export function useAiMessages({
                 candidates?: { content?: { parts?: { text?: string }[] } }[]
               }
               const retryTextResponse =
-                retryData.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-              responseJson = JSON.parse(sanitizeJsonString(retryTextResponse)) as {
-                text: string
-                steps?: Step[]
-                requestImage?: { page: number; reason: string }
-                requestPages?: { pages: number[]; reason: string }
+                retryData.candidates?.[0]?.content?.parts?.[0]?.text || ""
+              try {
+                responseJson = JSON.parse(sanitizeJsonString(retryTextResponse || "{}"))
+              } catch {
+                console.error("Retry: AI returned malformed JSON. Raw:", retryTextResponse)
+                responseJson = {
+                  text: retryTextResponse
+                    ? `AI returned a malformed response:\n\n${retryTextResponse}`
+                    : "AI returned a malformed response.",
+                }
               }
             } else {
               break
