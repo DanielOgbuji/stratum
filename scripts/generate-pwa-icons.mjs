@@ -1,5 +1,5 @@
 import sharp from "sharp"
-import { readFileSync, mkdirSync } from "fs"
+import { readFileSync, mkdirSync, unlinkSync } from "fs"
 import { join, dirname } from "path"
 import { fileURLToPath } from "url"
 
@@ -29,32 +29,60 @@ async function genIcon(filePath, svg, size, bgColor, ratio) {
     .toFile(filePath)
 }
 
-// Default set (universal): white logo on brand teal
+async function roundCorners(filePath, size) {
+  const radius = Math.round(size * 0.1)
+  const mask = Buffer.from(
+    `<svg width="${size}" height="${size}">
+      <rect x="0" y="0" width="${size}" height="${size}" rx="${radius}" ry="${radius}" fill="white"/>
+    </svg>`
+  )
+  const img = await sharp(await sharp(filePath).toBuffer())
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png()
+    .toBuffer()
+  await sharp(img).toFile(filePath)
+}
+
+// Default set (universal): white logo on brand teal, rounded
 for (const s of sizes) {
-  await genIcon(join(iconsDir, `icon-${s}.png`), logoDarkUniversal, s, "#0092B8", fillRatio)
+  const fp = join(iconsDir, `icon-${s}.png`)
+  await genIcon(fp, logoDarkUniversal, s, "#0092B8", fillRatio)
+  await roundCorners(fp, s)
   console.log(`icon-${s}.png`)
 }
 
-// Light theme set: dark logo on white
+// Light theme set: dark logo on white, rounded
 for (const s of sizes) {
-  await genIcon(join(iconsDir, `icon-light-${s}.png`), logoLight, s, "#FFFFFF", fillRatio)
+  const fp = join(iconsDir, `icon-light-${s}.png`)
+  await genIcon(fp, logoLight, s, "#FFFFFF", fillRatio)
+  await roundCorners(fp, s)
   console.log(`icon-light-${s}.png`)
 }
 
-// Dark theme set: white logo on near-black
+// Dark theme set: white logo on near-black, rounded
 for (const s of sizes) {
-  await genIcon(join(iconsDir, `icon-dark-${s}.png`), logoDark, s, "#090B0C", fillRatio)
+  const fp = join(iconsDir, `icon-dark-${s}.png`)
+  await genIcon(fp, logoDark, s, "#090B0C", fillRatio)
+  await roundCorners(fp, s)
   console.log(`icon-dark-${s}.png`)
 }
 
-// Maskable: white logo on teal, more padding
+// Maskable: white logo on teal, more padding. No rounding (OS clips to device shape).
 await genIcon(join(iconsDir, "icon-maskable.png"), logoDarkUniversal, 512, "#0092B8", maskableRatio)
 console.log("icon-maskable.png")
 
-// Apple touch icons: default universal + themed variants (180px)
+// Apple touch icons: default universal + themed variants (180px). No rounding (iOS rounds natively).
 await genIcon(join(iconsDir, "apple-touch-icon.png"), logoDarkUniversal, 180, "#0092B8", fillRatio)
 console.log("apple-touch-icon.png")
 await genIcon(join(iconsDir, "apple-touch-icon-light.png"), logoLight, 180, "#FFFFFF", fillRatio)
 console.log("apple-touch-icon-light.png")
 await genIcon(join(iconsDir, "apple-touch-icon-dark.png"), logoDark, 180, "#090B0C", fillRatio)
 console.log("apple-touch-icon-dark.png")
+
+// Favicon: square, no rounding (browser tabs always square)
+const faviconPath = join(iconsDir, "favicon.png")
+await genIcon(faviconPath, logoDarkUniversal, 32, "#0092B8", fillRatio)
+console.log("favicon.png")
+
+// Remove old SVG favicon
+try { unlinkSync(join(iconsDir, "favicon.svg")) } catch {}

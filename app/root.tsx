@@ -12,7 +12,7 @@ import "./app.css"
 
 export function links() {
   return [
-    { rel: "icon", type: "image/svg+xml", href: "/icons/favicon.svg" },
+    { rel: "icon", type: "image/png", href: "/icons/favicon.png" },
     { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     {
       rel: "apple-touch-icon",
