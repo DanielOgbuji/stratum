@@ -79,9 +79,10 @@ console.log("apple-touch-icon-light.png")
 await genIcon(join(iconsDir, "apple-touch-icon-dark.png"), logoDark, 180, "#090B0C", fillRatio)
 console.log("apple-touch-icon-dark.png")
 
-// Favicon: square, no rounding (browser tabs always square)
+// Favicon: 48px with teal bg, rounded
 const faviconPath = join(iconsDir, "favicon.png")
-await genIcon(faviconPath, logoDarkUniversal, 32, "#0092B8", fillRatio)
+await genIcon(faviconPath, logoDarkUniversal, 48, "#0092B8", fillRatio)
+await roundCorners(faviconPath, 48)
 console.log("favicon.png")
 
 // Remove old SVG favicon
