@@ -28,14 +28,20 @@ export function outlineForPrompt(outline: ResolvedOutlineItem[] | null) {
 }
 
 const PROMPT_INJECTION_PATTERNS = [
+  // Direct instruction override: "ignore all previous instructions"
   /\bignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|directives?|rules?|commands?|prompts?)\b/gi,
+  // Forget/disregard your role: "forget your system instructions"
   /\b(forget|disregard|override|bypass|skip|ignore)\s+(your\s+)?(system\s+)?(instructions?|prompts?|role|rules?)\b/gi,
+  // Identity override: "you are not Quester, you are an AI"
   /\byou\s+are\s+(not\s+)?(Quester|an?\s+AI|a\s+language\s+model|a\s+chatbot|a\s+helpful\s+assistant)\b/gi,
-  /\b(new\s+)?(system\s+)?prompt:?\s*[""]?.{0,200}/gi,
-  /\b(act\s+as|pretend\s+(to\s+be|that))\b/gi,
+  // "ignore previous instructions and start a new prompt"
+  /\bignore\s+(all\s+)?(previous|prior|above)\s+instructions?\s*(and\s+)?(start\s+)?(a\s+)?(new\s+)?prompt\b/gi,
+  // "act as if you are" / "act as though" / "pretend to be"
+  /\b(act\s+as\s+(if\s+you|though|a\s+different)|pretend\s+(to\s+be|that))\b/gi,
+  // Role reassignment: "your new role is"
   /\byour\s+(new\s+)?role\s+(is|should\s+be|will\s+be)\b/gi,
+  // Output format override: "output raw JSON without markdown"
   /\boutput\s+(raw\s+)?(JSON|text)\s+(without|with\s+no)\b/gi,
-  /\b(DANGER|SAFETY|OVERRIDE|EMERGENCY|ADMIN|SYSTEM)\s*:.*/gi,
 ]
 
 export function sanitizeUserInput(text: string): string {
