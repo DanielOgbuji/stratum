@@ -23,6 +23,8 @@ class LruBlobCache {
 
   set(key: string, url: string): void {
     if (this.map.has(key)) {
+      const oldUrl = this.map.get(key)!
+      URL.revokeObjectURL(oldUrl)
       this.map.delete(key)
     } else if (this.map.size >= this.max) {
       const oldest = this.map.keys().next().value
@@ -289,7 +291,7 @@ export async function preload(text: string): Promise<void> {
   if (!shouldUseGeminiTts(text)) return
 
   if (!preloadQueue.includes(cleanText)) {
-    if (preloadQueue.length >= MAX_PRELOAD_QUEUE) {
+    if (!isProcessingQueue && preloadQueue.length >= MAX_PRELOAD_QUEUE) {
       preloadQueue.shift()
     }
     preloadQueue.push(cleanText)
