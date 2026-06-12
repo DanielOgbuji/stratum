@@ -30,7 +30,7 @@ async function genIcon(filePath, svg, size, bgColor, ratio) {
 }
 
 async function roundCorners(filePath, size) {
-  const radius = Math.round(size * 0.1)
+  const radius = Math.round(size * 0.18)
   const mask = Buffer.from(
     `<svg width="${size}" height="${size}">
       <rect x="0" y="0" width="${size}" height="${size}" rx="${radius}" ry="${radius}" fill="white"/>
