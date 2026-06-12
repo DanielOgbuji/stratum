@@ -2,7 +2,52 @@ import { db } from "~/lib/db"
 import { geminiCoordinator, logApiRequest } from "~/lib/ai/gemini-client"
 import { tryModels } from "~/lib/ai/try-models"
 
-export const audioCache = new Map<string, string>()
+const MAX_CACHE_ENTRIES = 50
+const MAX_PRELOAD_QUEUE = 20
+
+class LruBlobCache {
+  private map = new Map<string, string>()
+  private max: number
+
+  constructor(max: number) {
+    this.max = max
+  }
+
+  get(key: string): string | undefined {
+    if (!this.map.has(key)) return undefined
+    const value = this.map.get(key)!
+    this.map.delete(key)
+    this.map.set(key, value)
+    return value
+  }
+
+  set(key: string, url: string): void {
+    if (this.map.has(key)) {
+      this.map.delete(key)
+    } else if (this.map.size >= this.max) {
+      const oldest = this.map.keys().next().value
+      if (oldest !== undefined) {
+        const oldUrl = this.map.get(oldest)!
+        URL.revokeObjectURL(oldUrl)
+        this.map.delete(oldest)
+      }
+    }
+    this.map.set(key, url)
+  }
+
+  clear(): void {
+    for (const url of this.map.values()) {
+      URL.revokeObjectURL(url)
+    }
+    this.map.clear()
+  }
+
+  get size(): number {
+    return this.map.size
+  }
+}
+
+export const audioCache = new LruBlobCache(MAX_CACHE_ENTRIES)
 export const preloadQueue: string[] = []
 let isProcessingQueue = false
 const MIN_API_GAP_MS = 100
@@ -244,6 +289,9 @@ export async function preload(text: string): Promise<void> {
   if (!shouldUseGeminiTts(text)) return
 
   if (!preloadQueue.includes(cleanText)) {
+    if (preloadQueue.length >= MAX_PRELOAD_QUEUE) {
+      preloadQueue.shift()
+    }
     preloadQueue.push(cleanText)
     processPreloadQueue()
   }
