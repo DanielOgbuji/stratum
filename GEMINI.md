@@ -17,6 +17,7 @@ Single-context layout at repo root. See `docs/agents/domain.md`.
 ### 1. Mandatory Branching
 - Always create a new branch (`feature/<name>` or `experiment/<name>`) for any new features, refactoring, or experimentation.
 - Never commit directly to the `main` branch.
+- Never push local development branches to GitHub unless explicitly requested by the user. Only push the `main` branch.
 
 ### 2. Step-by-Step Implementation with User Review
 - Do not implement large blocks of changes all at once.
