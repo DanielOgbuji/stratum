@@ -27,6 +27,25 @@ export function outlineForPrompt(outline: ResolvedOutlineItem[] | null) {
   }))
 }
 
+const PROMPT_INJECTION_PATTERNS = [
+  /\bignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|directives?|rules?|commands?|prompts?)\b/gi,
+  /\b(forget|disregard|override|bypass|skip|ignore)\s+(your\s+)?(system\s+)?(instructions?|prompts?|role|rules?)\b/gi,
+  /\byou\s+are\s+(not\s+)?(Quester|an?\s+AI|a\s+language\s+model|a\s+chatbot|a\s+helpful\s+assistant)\b/gi,
+  /\b(new\s+)?(system\s+)?prompt:?\s*[""]?.{0,200}/gi,
+  /\b(act\s+as|pretend\s+(to\s+be|that))\b/gi,
+  /\byour\s+(new\s+)?role\s+(is|should\s+be|will\s+be)\b/gi,
+  /\boutput\s+(raw\s+)?(JSON|text)\s+(without|with\s+no)\b/gi,
+  /\b(DANGER|SAFETY|OVERRIDE|EMERGENCY|ADMIN|SYSTEM)\s*:.*/gi,
+]
+
+export function sanitizeUserInput(text: string): string {
+  let sanitized = text
+  for (const pattern of PROMPT_INJECTION_PATTERNS) {
+    sanitized = sanitized.replace(pattern, "[redacted]")
+  }
+  return sanitized.trim()
+}
+
 export function parsePinnedPageMentions(text: string, pageCount: number) {
   const pageMatches = text.match(/@\d+/g)
   if (!pageMatches) return []
@@ -91,7 +110,7 @@ export function buildPlannerPrompt({
     : ""
 
   return (
-    `User Query: "${text}"\n` +
+    `User Query: "${sanitizeUserInput(text)}"\n` +
     `Current Page: ${currentPage}\n` +
     semanticSection +
     `Table of Contents (Filtered):\n${serializedOutline}\n\n` +
@@ -177,9 +196,9 @@ export function createGeminiContents(
   return [
     ...messages.map((message) => ({
       role: message.role === "model" ? ("model" as const) : ("user" as const),
-      parts: [{ text: message.content }] as ChatPart[],
+      parts: [{ text: message.role === "user" ? sanitizeUserInput(message.content) : message.content }] as ChatPart[],
     })),
-    { role: "user" as const, parts: [{ text }] as ChatPart[] },
+    { role: "user" as const, parts: [{ text: sanitizeUserInput(text) }] as ChatPart[] },
   ]
 }
 
