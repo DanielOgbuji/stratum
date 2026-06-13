@@ -7,6 +7,17 @@ export interface FileHistory {
   updatedAt?: number
 }
 
+export interface DocumentMetadata {
+  id: string
+  name: string
+  size: number
+  pageCount: number
+  lastOpened: number
+  coverUrl: string
+  fileData?: Blob
+  fileHandle?: FileSystemFileHandle
+}
+
 export interface AppConfig {
   key: string
   value: unknown
@@ -61,6 +72,7 @@ class StratumDatabase extends Dexie {
   chatSessions!: Table<ChatSession>
   vectorCache!: Table<VectorCache>
   speechCache!: Table<SpeechCache>
+  documents!: Table<DocumentMetadata>
 
   constructor() {
     super("stratum")
@@ -98,15 +110,54 @@ class StratumDatabase extends Dexie {
       vectorCache: "++id, documentId, [documentId+pageNumber]",
       speechCache: "text",
     })
+    this.version(7).stores({
+      file: "id, page",
+      config: "key",
+      chatHistory: "++id, documentId, sessionId",
+      chatSessions: "id, documentId",
+      vectorCache: "++id, documentId, [documentId+pageNumber]",
+      speechCache: "text",
+      documents: "id, lastOpened",
+    })
   }
 }
 
 const MAX_VECTOR_DOCUMENTS = 10
 const MAX_SPEECH_CACHE = 500
 const MAX_MESSAGES_PER_SESSION = 200
+const MAX_DOCUMENTS_COUNT = 10
+const MAX_DOCUMENTS_BLOB_BYTES = 500 * 1024 * 1024 // 500MB
 
 export async function evictStaleData(): Promise<void> {
   try {
+    // Evict old documents
+    const allDocs = await db.documents.toArray()
+    if (allDocs.length > 0) {
+      allDocs.sort((a, b) => a.lastOpened - b.lastOpened)
+
+      // 1. Count eviction (max 10 total records)
+      if (allDocs.length > MAX_DOCUMENTS_COUNT) {
+        const excess = allDocs.length - MAX_DOCUMENTS_COUNT
+        const keysToDelete = allDocs.slice(0, excess).map(d => d.id)
+        if (keysToDelete.length > 0) {
+          await db.documents.bulkDelete(keysToDelete)
+        }
+        allDocs.splice(0, excess)
+      }
+
+      // 2. Size eviction (max 100MB of blobs)
+      let totalBlobSize = allDocs.reduce((acc, doc) => acc + (doc.fileData?.size || 0), 0)
+      if (totalBlobSize > MAX_DOCUMENTS_BLOB_BYTES) {
+        for (const doc of allDocs) {
+          if (totalBlobSize <= MAX_DOCUMENTS_BLOB_BYTES) break
+          if (doc.fileData) {
+            totalBlobSize -= doc.fileData.size
+            delete doc.fileData
+            await db.documents.put(doc)
+          }
+        }
+      }
+    }
     // Evict vector cache: keep only 10 most recently accessed documents
     const allVectors = await db.vectorCache.toArray()
     const docMap = new Map<string, number>()
