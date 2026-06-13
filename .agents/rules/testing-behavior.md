@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Behavior-Driven Testing Rules
 
 ## The Rules
