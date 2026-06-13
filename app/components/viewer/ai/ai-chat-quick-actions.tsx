@@ -13,22 +13,22 @@ export function AIChatQuickActions({
   onQuickAction,
 }: AIChatQuickActionsProps) {
   return (
-    <div className="flex gap-1.5 border-t border-border/40 bg-card/50 p-2">
+    <div className="flex items-center gap-1 border-t border-border/40 bg-card/50 px-2 py-1.5">
       <Button
-        variant="outline"
-        size="sm"
+        variant="ghost"
+        size="xs"
         disabled={isLoading}
         onClick={() => onQuickAction("page")}
-        className="h-7 flex-1 rounded-none border-border text-[10px] font-medium"
+        className="border border-border/30 text-muted-foreground hover:border-foreground/30 hover:text-foreground disabled:opacity-50 disabled:pointer-events-none"
       >
         Summarize Page
       </Button>
       <Button
-        variant="outline"
-        size="sm"
+        variant="ghost"
+        size="xs"
         disabled={isLoading || !hasOutline}
         onClick={() => onQuickAction("outline")}
-        className="h-7 flex-1 rounded-none border-border text-[10px] font-medium disabled:opacity-50"
+        className="border border-border/30 text-muted-foreground hover:border-foreground/30 hover:text-foreground disabled:opacity-50 disabled:pointer-events-none"
       >
         Overview Outline
       </Button>

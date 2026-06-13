@@ -117,7 +117,7 @@ export function AIChatMessages({
               message.content.startsWith("*(") &&
               message.content.endsWith(")*")
 
-            let messageStyle = "border-border bg-muted text-foreground"
+            let messageStyle = "border-transparent bg-muted text-foreground"
             if (message.role === "user") {
               messageStyle = "border-transparent bg-primary text-primary-foreground"
             } else if (isSystemAction) {
@@ -146,7 +146,24 @@ export function AIChatMessages({
                     <FormattedText content={message.content} />
                   )}
                 </div>
+                {message.role === "model" && !isSystemAction && (
+                  <div
+                    className="-mt-1 ml-3 w-0 h-0
+                      border-l-[6px] border-l-transparent
+                      border-r-[6px] border-r-transparent
+                      border-t-[7px] border-t-muted"
+                  />
+                )}
+                {message.role === "user" && (
+                  <div
+                    className="-mt-1 mr-3 w-0 h-0
+                      border-l-[6px] border-l-transparent
+                      border-r-[6px] border-r-transparent
+                      border-t-[7px] border-t-primary"
+                  />
+                )}
                 <span className="text-[10px] text-muted-foreground select-none flex items-center flex-wrap gap-y-1 gap-x-2">
+                  {message.role === "user" && <CopyButton text={message.content} />}
                   <span>
                     {message.timestamp.toLocaleTimeString([], {
                       hour: "2-digit",
@@ -154,7 +171,7 @@ export function AIChatMessages({
                     })}
                   </span>
                   
-                  {!isSystemAction && <CopyButton text={message.content} />}
+                  {message.role !== "user" && !isSystemAction && <CopyButton text={message.content} />}
                   {message.role === "model" && !isSystemAction && (
                     <SpeakButton
                       text={message.content}
@@ -176,12 +193,13 @@ export function AIChatMessages({
                         <PlayIcon className="size-3" />
                         <span>Play Steps ({message.steps.length})</span>
                       </button>
+                      <span className="text-muted-foreground/60">•</span>
                     </>
                   )}
 
                   {message.role === "model" && !isSystemAction && (message.model || message.keyName) && (
-                    <span className="text-[9px] text-muted-foreground/60 capitalize">
-                      • {message.model || "Unknown Model"}{message.keyName ? ` (${message.keyName})` : ""}
+                    <span className="text-[9px] italic text-muted-foreground/60 capitalize">
+                      {message.model || "Unknown Model"}{message.keyName ? ` (${message.keyName})` : ""}
                     </span>
                   )}
                 
@@ -212,13 +230,13 @@ export function AIChatMessages({
                               <button
                                 type="button"
                                 onClick={() => onPageSelect?.(src.page)}
-                                className="text-foreground font-semibold hover:text-primary hover:underline cursor-pointer transition-colors"
+                                className="text-foreground font-semibold hover:text-primary italic hover:underline cursor-pointer transition-colors"
                               >
-                                Page {src.page}
+                                p. {src.page}
                               </button>
                               <span className="text-[7.5px] uppercase font-sans tracking-wide">
                                 {src.hasImage ? (
-                                  <span className="bg-primary/10 text-primary px-1 py-px font-semibold">Text + Image</span>
+                                  <span className="bg-sidebar-primary/10 text-sidebar-primary px-1 py-px font-semibold">Text + Image</span>
                                 ) : (
                                   <span className="bg-muted text-muted-foreground px-1 py-px font-medium">Text Only</span>
                                 )}

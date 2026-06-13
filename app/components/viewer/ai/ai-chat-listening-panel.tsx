@@ -18,9 +18,9 @@ export function AIChatListeningPanel({
   isTranscribing = false,
 }: Readonly<AIChatListeningPanelProps>) {
   return (
-    <div className="flex h-fit flex-col justify-between border-t border-border bg-card p-3">
+    <div className="flex h-fit flex-col justify-between border-t border-border bg-card p-3 gap-4">
       <div className="flex w-full items-start justify-between">
-        <div className="flex items-center gap-2 mt-1">
+        <div className="flex items-center gap-2 pl-1 mt-1">
           <span className="relative flex h-2 w-2">
             {!isTranscribing && (
               <span className="absolute inline-flex h-full w-full animate-ping rounded-none bg-destructive opacity-75" />
@@ -59,7 +59,7 @@ export function AIChatListeningPanel({
 
       <div
         ref={waveContainerRef}
-        className="mt-2 flex h-6 w-full items-end justify-between px-1"
+        className="mt-2 flex h-8 w-full items-end justify-between px-1"
       >
         {WAVE_BARS.map((id) => (
           <span
@@ -69,7 +69,7 @@ export function AIChatListeningPanel({
               transform: "scaleY(0.25)",
               transition: "transform 0.05s ease-out",
             }}
-            className={`h-5 w-1 transition-colors duration-200 ${isTranscribing ? "bg-muted/40" : "bg-destructive/80"}`}
+            className={`h-7 w-1 transition-colors duration-200 ${isTranscribing ? "bg-muted/40" : "bg-destructive/80"}`}
           />
         ))}
       </div>

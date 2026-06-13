@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { PlusIcon, CheckIcon, PencilIcon, TrashIcon } from "@phosphor-icons/react"
+import { PlusIcon, CheckIcon, PencilIcon, TrashIcon, XIcon, CaretLeftIcon, ChatTextIcon, ClockIcon } from "@phosphor-icons/react"
 import { useAiPageSuggestions } from "~/hooks/ai/use-ai-page-suggestions"
 import { type Step } from "~/hooks/ai/use-ai-chat-state"
 import type {
@@ -11,7 +11,6 @@ import { AIChatComposer } from "~/components/viewer/ai/ai-chat-composer"
 import { AIChatHeader } from "~/components/viewer/ai/ai-chat-header"
 import { AIChatListeningPanel } from "~/components/viewer/ai/ai-chat-listening-panel"
 import { AIChatMessages } from "~/components/viewer/ai/ai-chat-messages"
-import { AIChatQuickActions } from "~/components/viewer/ai/ai-chat-quick-actions"
 import { AIChatStepper } from "~/components/viewer/ai/ai-chat-stepper"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Progress } from "~/components/ui/progress"
@@ -341,19 +340,20 @@ export function AIChatPanel({
       window.removeEventListener("offline", goOffline)
     }
   }, [])
-  const [activeTab, setActiveTab] = useState<"chat" | "history" | "info">("chat")
+  const [activeTab, setActiveTab] = useState<"chat" | "history">("chat")
+  const [showInfo, setShowInfo] = useState(false)
   const [apiKeysStatus, setApiKeysStatus] = useState(() => getApiKeysStatus())
   const [cooldownSecs, setCooldownSecs] = useState<number | null>(null)
 
   useEffect(() => {
-    if (activeTab !== "info") return
+    if (!showInfo) return
 
     const timer = setInterval(() => {
       setApiKeysStatus(getApiKeysStatus())
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [activeTab])
+  }, [showInfo])
 
   useEffect(() => {
     if (!isLoading) {
@@ -463,11 +463,12 @@ export function AIChatPanel({
           onNewSession={onNewSession}
           onMouseDown={onDragStart}
           onTouchStart={onTouchStart}
+          onToggleInfo={() => setShowInfo((prev) => !prev)}
         />
 
         <Tabs
           value={activeTab}
-          onValueChange={(val) => setActiveTab(val as "chat" | "history" | "info")}
+          onValueChange={(val) => setActiveTab(val as "chat" | "history")}
           className="flex flex-col flex-1 min-h-0 gap-0"
         >
           {/* Navigation Tabs List using Shadcn TabsList */}
@@ -476,19 +477,15 @@ export function AIChatPanel({
               value="chat"
               className="flex-1 text-[10px] font-bold h-full rounded-none cursor-pointer hover:bg-muted/60"
             >
+              <ChatTextIcon className="size-3" weight="bold" />
               Chat
             </TabsTrigger>
             <TabsTrigger
               value="history"
               className="flex-1 text-[10px] font-bold h-full rounded-none cursor-pointer hover:bg-muted/60"
             >
+              <ClockIcon className="size-3" weight="bold" />
               History
-            </TabsTrigger>
-            <TabsTrigger
-              value="info"
-              className="flex-1 text-[10px] font-bold h-full rounded-none cursor-pointer hover:bg-muted/60"
-            >
-              API Info
             </TabsTrigger>
           </TabsList>
 
@@ -540,14 +537,6 @@ export function AIChatPanel({
               </div>
             )}
 
-            {!isStepping && (
-              <AIChatQuickActions
-                isLoading={isLoading}
-                hasOutline={hasOutline}
-                onQuickAction={onQuickAction}
-              />
-            )}
-
             {footerContent}
           </TabsContent>
 
@@ -594,95 +583,111 @@ export function AIChatPanel({
             </div>
           </TabsContent>
 
-          {/* API Keys Burn Rate & Info Tab Content */}
-          <TabsContent value="info" className="flex-1 flex flex-col min-h-0 bg-card outline-none">
+        </Tabs>
+
+        {/* Info Panel Overlay */}
+        {showInfo && (
+          <div className="absolute inset-0 z-20 flex flex-col bg-card min-h-0 overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-border px-2 py-2">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-none text-muted-foreground hover:text-foreground shrink-0"
+                onClick={() => setShowInfo(false)}
+              >
+                <CaretLeftIcon className="size-4" />
+              </Button>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                API Info
+              </span>
+            </div>
             <div className="min-h-0 flex-1 flex flex-col">
               <ScrollArea className="h-full">
-                <div className="p-4 flex flex-col gap-5 select-none">
+              <div className="p-4 flex flex-col gap-5 select-none">
 
-                  {/* PDF Indexing status */}
-                  <Field className="w-full">
-                    <FieldLabel className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                      <span>Document Indexing Progress</span>
-                      <span>
-                        <span className="text-sidebar-primary">{embeddingIndexedCount}</span> <span className="text-foreground">/ {embeddingTotalCount}</span> ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
-                      </span>
-                    </FieldLabel>
-                    <Progress
-                      value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
-                      className="h-1.5 bg-muted rounded-none"
-                    />
-                  </Field>
+                {/* PDF Indexing status */}
+                <Field className="w-full">
+                  <FieldLabel className="flex w-full items-center justify-between text-xs text-muted-foreground">
+                    <span>Document Indexing Progress</span>
+                    <span>
+                      <span className="text-sidebar-primary">{embeddingIndexedCount}</span> <span className="text-foreground">/ {embeddingTotalCount}</span> ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
+                    </span>
+                  </FieldLabel>
+                  <Progress
+                    value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
+                    className="h-1.5 bg-muted rounded-none"
+                  />
+                </Field>
 
-                  {/* Active AI Model */}
-                  <div className="border border-border bg-card p-3">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                      Model
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="font-mono text-xs text-foreground font-medium capitalize italic">
-                        {activeAiInfo.model}
-                      </div>
-                      <div className="font-mono text-[10px] text-sidebar-primary">
-                        {activeAiInfo.keyName}
-                      </div>
-                    </div>
+                {/* Active AI Model */}
+                <div className="border border-border bg-card p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    Model
                   </div>
-
-                  {/* API Keys Burn Rate */}
-                  <div className="flex flex-col gap-2">
-                    <div className="text-[10px] text-center font-bold uppercase tracking-wider text-muted-foreground">
-                      Burn Rates
+                  <div className="flex items-center justify-between">
+                    <div className="font-mono text-xs text-foreground font-medium capitalize italic">
+                      {activeAiInfo.model}
                     </div>
-                    <div className="flex flex-col gap-3">
-                      {apiKeysStatus.map((status) => {
-                        const embedRpmPct = Math.min(100, (status.embedding.rpmUsed / 100) * 100)
-                        const embedTpmPct = Math.min(100, (status.embedding.tpmUsed / 30000) * 100)
-                        const genRpmPct = Math.min(100, (status.generation.rpmUsed / 15) * 100)
-                        const genTpmPct = Math.min(100, (status.generation.tpmUsed / 250000) * 100)
-
-                        return (
-                          <div key={status.keyIndex} className="border border-border bg-card p-3 pb-2 font-mono text-[10px] text-muted-foreground flex flex-col gap-2">
-                            <div className="font-bold text-foreground border-b border-border/40 pb-3 pl-1 flex justify-between">
-                              <span className="text-xs mt-px">{status.keyName}</span>
-                              {status.keyName === activeAiInfo.keyName && (
-                                <span className="text-[8px] bg-sidebar-primary/10 text-sidebar-primary px-1.5 py-0.5 uppercase tracking-wider font-semibold font-sans">
-                                  Active
-                                </span>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-2">
-                              <div className="flex flex-col">
-                                <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Embedding RPM</span>
-                                <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.embedding.rpmUsed}</span> / 100 ({Math.round(embedRpmPct)}%)</span>
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Embedding TPM</span>
-                                <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.embedding.tpmUsed}</span> / 30K ({Math.round(embedTpmPct)}%)</span>
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Generation RPM</span>
-                                <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.generation.rpmUsed}</span> / 15 ({Math.round(genRpmPct)}%)</span>
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Generation TPM</span>
-                                <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.generation.tpmUsed}</span> / 250K ({Math.round(genTpmPct)}%)</span>
-                              </div>
-                            </div>
-                            <div className="text-[9px] text-muted-foreground/80 border-t border-border/40 pt-2 mt-1 flex justify-between">
-                              <span>Embed RPD: {status.embedding.rpdUsed} / 1K</span>
-                              <span>Gen RPD: {status.generation.rpdUsed} / 500</span>
-                            </div>
-                          </div>
-                        )
-                      })}
+                    <div className="font-mono text-[10px] text-sidebar-primary">
+                      {activeAiInfo.keyName}
                     </div>
                   </div>
                 </div>
-              </ScrollArea>
+
+                {/* API Keys Burn Rate */}
+                <div className="flex flex-col gap-2">
+                  <div className="text-[10px] text-center font-bold uppercase tracking-wider text-muted-foreground">
+                    Burn Rates
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    {apiKeysStatus.map((status) => {
+                      const embedRpmPct = Math.min(100, (status.embedding.rpmUsed / 100) * 100)
+                      const embedTpmPct = Math.min(100, (status.embedding.tpmUsed / 30000) * 100)
+                      const genRpmPct = Math.min(100, (status.generation.rpmUsed / 15) * 100)
+                      const genTpmPct = Math.min(100, (status.generation.tpmUsed / 250000) * 100)
+
+                      return (
+                        <div key={status.keyIndex} className="border border-border bg-card p-3 pb-2 font-mono text-[10px] text-muted-foreground flex flex-col gap-2">
+                          <div className="font-bold text-foreground border-b border-border/40 pb-3 pl-1 flex justify-between">
+                            <span className="text-xs mt-px">{status.keyName}</span>
+                            {status.keyName === activeAiInfo.keyName && (
+                              <span className="text-[8px] bg-sidebar-primary/10 text-sidebar-primary px-1.5 py-0.5 uppercase tracking-wider font-semibold font-sans">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-2">
+                            <div className="flex flex-col">
+                              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Embedding RPM</span>
+                              <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.embedding.rpmUsed}</span> / 100 ({Math.round(embedRpmPct)}%)</span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Embedding TPM</span>
+                              <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.embedding.tpmUsed}</span> / 30K ({Math.round(embedTpmPct)}%)</span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Generation RPM</span>
+                              <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.generation.rpmUsed}</span> / 15 ({Math.round(genRpmPct)}%)</span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Generation TPM</span>
+                              <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.generation.tpmUsed}</span> / 250K ({Math.round(genTpmPct)}%)</span>
+                            </div>
+                          </div>
+                          <div className="text-[9px] text-muted-foreground/80 border-t border-border/40 pt-2 mt-1 flex justify-between">
+                            <span>Embed RPD: {status.embedding.rpdUsed} / 1K</span>
+                            <span>Gen RPD: {status.generation.rpdUsed} / 500</span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
             </div>
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
       </div>
     </div>
   )

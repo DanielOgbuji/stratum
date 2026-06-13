@@ -1,4 +1,4 @@
-import { TrashIcon, XIcon, PlusIcon } from "@phosphor-icons/react"
+import { InfoIcon, TrashIcon, XIcon, PlusIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 
 interface AIChatHeaderProps {
@@ -7,6 +7,7 @@ interface AIChatHeaderProps {
   onClearChat: () => void
   onClose: () => void
   onNewSession?: () => void
+  onToggleInfo?: () => void
   onMouseDown?: (e: React.MouseEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
 }
@@ -17,6 +18,7 @@ export function AIChatHeader({
   onClearChat,
   onClose,
   onNewSession,
+  onToggleInfo,
   onMouseDown,
   onTouchStart,
 }: Readonly<AIChatHeaderProps>) {
@@ -34,10 +36,21 @@ export function AIChatHeader({
         aria-label="Drag header to move panel"
       />
 
-      <div className="relative z-10 pointer-events-none flex items-center gap-1.5">
-        <span className="text-md font-heading font-bold tracking-wider text-foreground normal-case italic underline decoration-1 decoration-destructive underline-offset-1 select-none">
+      <div className="relative z-10 flex items-center gap-1.5">
+        <img src="/icons/quester.svg" alt="Quester" className="size-5 pointer-events-none" />
+        <span className="text-md font-heading font-bold tracking-wider normal-case italic text-foreground select-none">
           Quester
         </span>
+        {onToggleInfo && (
+          <button
+            type="button"
+            onClick={onToggleInfo}
+            className="text-muted-foreground hover:text-foreground cursor-pointer ml-0.5"
+            title="API Info"
+          >
+            <InfoIcon className="size-3.5" />
+          </button>
+        )}
       </div>
 
       <div className="relative z-10 flex items-center gap-1.5">

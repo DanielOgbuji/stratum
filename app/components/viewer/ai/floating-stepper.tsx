@@ -171,12 +171,13 @@ export function FloatingStepper({
         onTouchStart={handleTouchStart}
         className="flex items-center justify-between border-b border-border bg-muted/30 p-2.5 shrink-0 z-10 cursor-grab active:cursor-grabbing"
       >
-        <div className="flex items-center justify-between gap-2.5 pl-2">
+        <div className="flex items-center justify-between gap-2.5 pl-1">
+          <img src="/icons/quester.svg" alt="Quester" className="size-4" />
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-px">
             Step {currentStepIndex + 1} of {steps.length}
           </span>
-          <span className="text-[9px] px-1 bg-sidebar-primary/10 text-sidebar-primary font-mono font-semibold uppercase tracking-wider">
-            Page {steps[currentStepIndex]?.page}
+          <span className="text-[9px] px-1 bg-sidebar-primary/10 text-sidebar-primary italic font-mono font-semibold tracking-wider">
+            p. {steps[currentStepIndex]?.page}
           </span>
         </div>
         
@@ -189,7 +190,7 @@ export function FloatingStepper({
           )}
           <Button
             size="icon-xs"
-            variant="ghost"
+            variant="destructive"
             onClick={onExitStepper}
             className="cursor-pointer"
             title="Exit stepper"
