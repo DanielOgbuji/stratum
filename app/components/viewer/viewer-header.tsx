@@ -38,7 +38,7 @@ export function ViewerHeader({
 
   const getSourceName = (source: ViewerSource) => {
     if (!source) return ""
-    return typeof source === "string" ? source : source.name
+    return typeof source === "string" ? source : source.name.replace(/\.pdf$/i, "")
   }
 
   const sourceName = getSourceName(source)
@@ -47,7 +47,7 @@ export function ViewerHeader({
   return (
     <header
       className={cn(
-        "flex h-12 items-center justify-between px-2.5 transition-colors duration-200 select-none",
+        "flex h-12.25 items-center justify-between px-2.5 transition-colors duration-200 select-none",
         hasDocument
           ? "border-b border-border bg-card text-card-foreground"
           : "h-16 border-b border-transparent bg-background px-8 text-foreground"

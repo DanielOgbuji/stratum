@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { UploadSimple } from "@phosphor-icons/react"
+import { UploadSimpleIcon } from "@phosphor-icons/react"
 import { getFirstPdfFile } from "~/lib/pdf-file"
 
 export interface FullScreenDropOverlayProps {
@@ -58,7 +58,7 @@ export function FullScreenDropOverlay({
 
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 bg-background/90 backdrop-blur-sm">
-      <UploadSimple className="size-8 text-muted-foreground" />
+      <UploadSimpleIcon className="size-8 text-muted-foreground" />
       <p className="text-sm text-muted-foreground">Drop to open</p>
     </div>
   )

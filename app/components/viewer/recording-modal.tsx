@@ -8,7 +8,7 @@ import {
 } from "~/components/ui/dialog"
 import { Button } from "~/components/ui/button"
 import { Spinner } from "~/components/ui/spinner"
-import { FileArrowDown, ArrowsClockwise } from "@phosphor-icons/react"
+import { FileArrowDownIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react"
 import { useCallback } from "react"
 import type { RecordingStatus } from "~/hooks/use-stratum-viewer"
 
@@ -91,11 +91,11 @@ export function RecordingModal({
           {status === "finished" ? (
             <>
               <Button variant="outline" onClick={onClose}>
-                <ArrowsClockwise data-icon="inline-start" />
+                <ArrowsClockwiseIcon data-icon="inline-start" />
                 Record again
               </Button>
               <Button onClick={handleDownload}>
-                <FileArrowDown data-icon="inline-start" />
+                <FileArrowDownIcon data-icon="inline-start" />
                 Download video
               </Button>
             </>

@@ -13,7 +13,7 @@ import { getFirstPdfFile } from "~/lib/pdf-file"
 import { cn } from "~/lib/utils"
 
 interface DropZoneProps {
-  onFileSelect: (file: File) => void
+  onFileSelect: (file: File, handle?: FileSystemFileHandle) => void
 }
 
 export function DropZone({ onFileSelect }: DropZoneProps) {
@@ -51,9 +51,21 @@ export function DropZone({ onFileSelect }: DropZoneProps) {
     [onFileSelect]
   )
 
-  const openFilePicker = useCallback(() => {
+  const openFilePicker = useCallback(async () => {
+    if ("showOpenFilePicker" in window) {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
+        })
+        const file = await handle.getFile()
+        onFileSelect(file, handle)
+        return
+      } catch {
+        // user cancelled or API unavailable — fall through to input fallback
+      }
+    }
     fileInputRef.current?.click()
-  }, [])
+  }, [onFileSelect])
 
   return (
     <Card
