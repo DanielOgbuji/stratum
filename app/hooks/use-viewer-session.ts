@@ -3,7 +3,7 @@ import {
   DEFAULT_VIEWER_OPTIONS,
   type ViewerOptions,
 } from "~/hooks/use-stratum-viewer"
-import { db } from "~/lib/db"
+import { db, type DocumentMetadata } from "~/lib/db"
 
 export type ViewerSource = File | string | null
 
@@ -26,6 +26,21 @@ export function useViewerSession() {
   )
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false)
   const [isLoaded, setIsLoaded] = React.useState(false)
+  const [recentFiles, setRecentFiles] = React.useState<DocumentMetadata[]>([])
+  const [libraryFolderHandle, setLibraryFolderHandle] = React.useState<FileSystemDirectoryHandle | null>(null)
+
+  const loadRecentFiles = React.useCallback(() => {
+    db.documents.toArray().then((docs) => {
+      docs.sort((a, b) => b.lastOpened - a.lastOpened)
+      setRecentFiles(docs)
+    }).catch((err: Error) => {
+      console.error("Failed to load recent files:", err)
+    })
+  }, [])
+
+  React.useEffect(() => {
+    loadRecentFiles()
+  }, [loadRecentFiles, pdfSource])
 
   React.useEffect(() => {
     db.config
@@ -36,6 +51,10 @@ export function useViewerSession() {
         configs.forEach((item) => {
           if (item.key === "settings_active") {
             setIsSettingsOpen(item.value === true || item.value === "true")
+            return
+          }
+          if (item.key === "library_folder_handle") {
+            setLibraryFolderHandle(item.value as FileSystemDirectoryHandle)
             return
           }
 
@@ -80,7 +99,10 @@ export function useViewerSession() {
     })
   }, [])
 
-  const openDocument = React.useCallback((file: File) => {
+  const pendingFileHandleRef = React.useRef<FileSystemFileHandle | null>(null)
+
+  const openDocument = React.useCallback((file: File, handle?: FileSystemFileHandle) => {
+    pendingFileHandleRef.current = handle ?? null
     setPdfSource(file)
     const meta: StoredFileMeta = {
       name: file.name,
@@ -97,6 +119,94 @@ export function useViewerSession() {
     })
   }, [])
 
+  const deleteRecentDocument = React.useCallback(async (id: string) => {
+    try {
+      await db.documents.delete(id)
+      loadRecentFiles()
+    } catch (err) {
+      console.error("Failed to delete recent document", err)
+    }
+  }, [loadRecentFiles])
+
+  const storeFileHandle = React.useCallback(async (id: string, handle: FileSystemFileHandle) => {
+    try {
+      await db.documents.update(id, { fileHandle: handle })
+    } catch (err) {
+      console.error("Failed to store file handle", err)
+    }
+  }, [])
+
+  const setupLibraryFolder = React.useCallback(async () => {
+    interface WindowWithDirectoryPicker {
+      showDirectoryPicker?: (options?: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle>;
+    }
+    const win = window as unknown as WindowWithDirectoryPicker
+    if (!win.showDirectoryPicker) {
+      throw new Error("Directory Picker API not supported by browser")
+    }
+    try {
+      const handle = await win.showDirectoryPicker({ mode: "readwrite" })
+      setLibraryFolderHandle(handle)
+      await db.config.put({ key: "library_folder_handle", value: handle })
+      return true
+    } catch (err) {
+      console.error("Failed to select library folder:", err)
+      return false
+    }
+  }, [])
+
+  const removeLibraryFolder = React.useCallback(async () => {
+    setLibraryFolderHandle(null)
+    await db.config.delete("library_folder_handle")
+  }, [])
+
+  const openRecentDocument = React.useCallback(async (id: string): Promise<boolean> => {
+    try {
+      const doc = await db.documents.get(id)
+      if (!doc) return false
+      
+      if (doc.fileData) {
+        const file = new File([doc.fileData], doc.name, {
+          lastModified: doc.lastOpened
+        })
+        openDocument(file)
+        return true
+      }
+
+      if (libraryFolderHandle) {
+        try {
+          const permission = await libraryFolderHandle.queryPermission({ mode: "readwrite" })
+          if (permission === "granted" || (await libraryFolderHandle.requestPermission({ mode: "readwrite" })) === "granted") {
+            const fileHandle = await libraryFolderHandle.getFileHandle(`${id}.pdf`)
+            const rawFile = await fileHandle.getFile()
+            const file = new File([rawFile], doc.name, {
+              type: rawFile.type,
+              lastModified: rawFile.lastModified,
+            })
+            openDocument(file, fileHandle)
+            return true
+          }
+        } catch (err) {
+          console.error("Failed to get file from library folder handle:", err)
+        }
+      }
+
+      if (doc.fileHandle) {
+        const permission = await doc.fileHandle.queryPermission({ mode: "read" })
+        if (permission === "granted" || (await doc.fileHandle.requestPermission({ mode: "read" })) === "granted") {
+          const file = await doc.fileHandle.getFile()
+          openDocument(file, doc.fileHandle)
+          return true
+        }
+      }
+
+      return false
+    } catch (err) {
+      console.error("Failed to open recent document", err)
+      return false
+    }
+  }, [openDocument, libraryFolderHandle])
+
   return {
     isLoaded,
     pdfSource,
@@ -107,5 +217,13 @@ export function useViewerSession() {
     toggleSettings,
     openDocument,
     closeDocument,
+    recentFiles,
+    deleteRecentDocument,
+    openRecentDocument,
+    storeFileHandle,
+    pendingFileHandleRef,
+    libraryFolderHandle,
+    setupLibraryFolder,
+    removeLibraryFolder,
   }
 }

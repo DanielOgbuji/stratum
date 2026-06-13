@@ -2,6 +2,8 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useViewerRecorder } from "~/hooks/use-viewer-recorder"
 import { useViewerSessionProgress } from "~/hooks/use-viewer-session-progress"
 import { createEngine } from "~/lib/stratum-engine"
+import { db, evictStaleData, type DocumentMetadata } from "~/lib/db"
+import { renderPageToPng } from "~/lib/pdf-render"
 import {
   forceStratumRedraw,
   gotoPageLabel as gotoStratumPageLabel,
@@ -52,7 +54,9 @@ export function useStratumViewer(
   containerRef: RefObject<HTMLDivElement | null>,
   source: string | File | null,
   options: ViewerOptions,
-  highlight: HighlightRequest = null
+  highlight: HighlightRequest = null,
+  pendingFileHandleRef?: RefObject<FileSystemFileHandle | null>,
+  libraryFolderHandle?: FileSystemDirectoryHandle | null
 ) {
   const [app, setApp] = useState<StratumAppInstance | null>(null)
   const [isReady, setIsReady] = useState(false)
@@ -125,6 +129,10 @@ export function useStratumViewer(
         instance.currentPageNumber = validPage
         setCurrentPage(validPage)
         instance.gotoPage(validPage)
+
+        if (typeof instance.getCurrentLabel === "function") {
+          setCurrentPageLabel(String(instance.getCurrentLabel()))
+        }
       })
     },
     [loadProgress]
@@ -190,6 +198,57 @@ export function useStratumViewer(
             .catch((error: Error) => {
               console.error("Failed to resolve PDF outline:", error)
             })
+            
+          const fingerprint = getPdfFingerprint(wrappedPdfDoc)
+          if (fingerprint && source instanceof File) {
+            (async () => {
+              let savedToFolder = false
+              if (libraryFolderHandle) {
+                try {
+                  const perm = await libraryFolderHandle.queryPermission({ mode: "readwrite" })
+                  if (perm === "granted" || (await libraryFolderHandle.requestPermission({ mode: "readwrite" })) === "granted") {
+                    const fileHandle = await libraryFolderHandle.getFileHandle(`${fingerprint}.pdf`, { create: true })
+                    const writable = await fileHandle.createWritable()
+                    await writable.write(source)
+                    await writable.close()
+                    savedToFolder = true
+                  }
+                } catch (err) {
+                  console.error("Failed to save to library folder:", err)
+                }
+              }
+
+              try {
+                const existingDoc = await db.documents.get(fingerprint)
+                const coverUrl = (existingDoc && existingDoc.coverUrl)
+                  ? existingDoc.coverUrl
+                  : await renderPageToPng(wrappedPdfDoc, 1)
+
+                const shouldStoreBlob = !savedToFolder && source.size <= 50 * 1024 * 1024
+                const handle = pendingFileHandleRef?.current
+
+                const docData: DocumentMetadata = {
+                  id: fingerprint,
+                  name: source.name,
+                  size: source.size,
+                  pageCount: instance.pageCount,
+                  coverUrl,
+                  lastOpened: Date.now(),
+                  fileData: shouldStoreBlob ? source : undefined,
+                  fileHandle: handle ?? existingDoc?.fileHandle,
+                }
+
+                if (handle) {
+                  pendingFileHandleRef.current = null
+                }
+
+                await db.documents.put(docData)
+                await evictStaleData()
+              } catch (err) {
+                console.error("Failed to save document to bookshelf:", err)
+              }
+            })().catch(console.error)
+          }
         }
       },
       onPageChanged: (instance) => {

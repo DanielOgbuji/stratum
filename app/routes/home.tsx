@@ -1,6 +1,9 @@
+import * as React from "react"
 import { SettingsSidebar } from "~/components/viewer/settings-sidebar"
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar"
 import { RecordingModal } from "~/components/viewer/recording-modal"
+import { Bookshelf } from "~/components/viewer/bookshelf"
+import { LargeFileModal } from "~/components/viewer/large-file-modal"
 import { DropZone } from "~/components/viewer/drop-zone"
 import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
@@ -20,6 +23,8 @@ import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
 
 export default function Home() {
   const aiLayout = useDraggableResizable()
+  const [largeFileDoc, setLargeFileDoc] = React.useState<{id: string, name: string, size: number} | null>(null)
+  
   const {
     isLoaded,
     pdfSource,
@@ -63,7 +68,22 @@ export default function Home() {
     zoomIn,
     zoomOut,
     chat,
+    recentFiles,
+    deleteRecentDocument,
+    openRecentDocument,
+    libraryFolderHandle,
+    setupLibraryFolder,
   } = useHomeViewer()
+
+  const handleOpenRecent = React.useCallback(async (id: string) => {
+    const success = await openRecentDocument(id)
+    if (!success) {
+      const doc = recentFiles.find((d) => d.id === id)
+      if (doc) {
+        setLargeFileDoc({ id: doc.id, name: doc.name, size: doc.size })
+      }
+    }
+  }, [openRecentDocument, recentFiles])
 
   if (!isLoaded) {
     return <AppLoadingScreen />
@@ -157,6 +177,15 @@ export default function Home() {
                   />
                 )}
               </>
+            ) : recentFiles.length > 0 ? (
+              <Bookshelf 
+                documents={recentFiles}
+                onOpenDocument={handleOpenRecent}
+                onDeleteDocument={deleteRecentDocument}
+                onFileSelect={openDocument}
+                libraryFolderActive={!!libraryFolderHandle}
+                onSetupFolder={setupLibraryFolder}
+              />
             ) : (
               <div className="flex w-full max-w-sm flex-col items-center gap-8">
                 <img
@@ -249,6 +278,15 @@ export default function Home() {
           status={recordingStatus}
           videoUrl={recordedVideoUrl}
           onClose={resetRecording}
+        />
+
+        <LargeFileModal
+          isOpen={largeFileDoc !== null}
+          documentId={largeFileDoc?.id || ""}
+          documentName={largeFileDoc?.name || ""}
+          expectedSize={largeFileDoc?.size || 0}
+          onClose={() => setLargeFileDoc(null)}
+          onFileSelect={openDocument}
         />
       </div>
     </TooltipProvider>
