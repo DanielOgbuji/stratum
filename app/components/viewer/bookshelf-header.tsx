@@ -84,7 +84,7 @@ export function BookshelfHeader({
             variant="outline"
             onClick={onSetupFolder}
             className="rounded-none gap-2"
-            title={libraryFolderActive ? "Library folder is configured and connected" : "Set up a library folder to avoid file-access prompts for large files"}
+            title={libraryFolderActive ? "Library folder is configured and connected" : "Pick a folder — Stratum creates a subfolder to store your documents locally, avoiding repeated file-access prompts"}
           >
             <FolderOpenIcon className={libraryFolderActive ? "size-4 text-emerald-500" : "size-4 text-muted-foreground"} />
             <span>{libraryFolderActive ? "Active" : "Set Library Folder"}</span>

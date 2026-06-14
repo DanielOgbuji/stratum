@@ -136,6 +136,8 @@ export function useViewerSession() {
     }
   }, [])
 
+  const LIBRARY_FOLDER_NAME = "Stratum Flipbook Library"
+
   const setupLibraryFolder = React.useCallback(async () => {
     interface WindowWithDirectoryPicker {
       showDirectoryPicker?: (options?: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle>;
@@ -145,7 +147,8 @@ export function useViewerSession() {
       throw new Error("Directory Picker API not supported by browser")
     }
     try {
-      const handle = await win.showDirectoryPicker({ mode: "readwrite" })
+      const parentHandle = await win.showDirectoryPicker({ mode: "readwrite" })
+      const handle = await parentHandle.getDirectoryHandle(LIBRARY_FOLDER_NAME, { create: true })
       setLibraryFolderHandle(handle)
       await db.config.put({ key: "library_folder_handle", value: handle })
       return true
