@@ -6,7 +6,7 @@ import {
 } from "./quester-prompts"
 import { fetchGeminiContent } from "./gemini-client"
 import { renderPageToPng } from "~/lib/pdf-render"
-import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
+import type { ResolvedOutlineItem } from "~/types/engine"
 
 function isMathQuery(text: string): boolean {
   return (

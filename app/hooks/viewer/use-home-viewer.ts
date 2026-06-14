@@ -1,9 +1,8 @@
 import * as React from "react"
 import { useStratumViewer } from "~/hooks/use-stratum-viewer"
 import { useViewerSession } from "~/hooks/use-viewer-session"
+import type { HighlightRequest } from "~/hooks/viewer/engine/pdf-highlight"
 import { useAiAssistantSession } from "~/hooks/ai/use-ai-assistant-session"
-
-type HighlightRequest = { text: string; page: number } | null
 
 export function useHomeViewer() {
   const session = useViewerSession()

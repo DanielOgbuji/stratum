@@ -1,6 +1,7 @@
 import { db, evictStaleData } from "~/lib/db"
 import { geminiCoordinator, logApiRequest } from "~/lib/ai/gemini-client"
 import { tryModels } from "~/lib/ai/try-models"
+import { GeminiError } from "~/lib/gemini-error"
 
 const MAX_CACHE_ENTRIES = 50
 const MAX_PRELOAD_QUEUE = 20
@@ -121,9 +122,7 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
             errorText.includes("not supported")))
 
       if (isModelNotFoundError) {
-        const err = new Error("MODEL_NOT_FOUND")
-        ;(err as any).isModelNotFound = true
-        throw err
+        throw new GeminiError("MODEL_NOT_FOUND", "MODEL_NOT_FOUND")
       }
 
       if (
@@ -133,12 +132,10 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
         errorText.includes("API_KEY_INVALID") ||
         errorText.includes("rate limit")
       ) {
-        const err = new Error(`Quota limit reached (Status ${response.status})`)
-        ;(err as any).isQuota = true
-        throw err
+        throw new GeminiError(`Quota limit reached (Status ${response.status})`, "QUOTA_EXHAUSTED")
       }
 
-      throw new Error(`TTS failed: ${response.statusText}`)
+      throw new GeminiError(`TTS failed: ${response.statusText}`, "API_ERROR")
     })
   , "speech synthesis models")
 }

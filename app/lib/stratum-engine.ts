@@ -6,11 +6,11 @@ import {
   getStratumJQuery,
   removeViewerElement,
   resolveViewerSource,
-} from "~/hooks/viewer/engine/engine-adapter"
+} from "~/lib/stratum-engine-adapter"
 import type {
   StratumAppInstance,
   ViewerOptions,
-} from "~/hooks/viewer/engine/types"
+} from "~/types/engine"
 
 export interface CreateEngineOptions {
   container: HTMLDivElement

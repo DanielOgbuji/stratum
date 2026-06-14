@@ -201,8 +201,7 @@ export class GeminiKeyCoordinator {
         // Successful call: ensure slot is released with default/estimated count if not already done
         safeRelease()
         return result
-      } catch (err: any) {
-        // Release preallocated slot resources back to 0 tokens if it failed
+      } catch (err) {
         safeRelease(0)
 
         const errorStr = String(err).toLowerCase()

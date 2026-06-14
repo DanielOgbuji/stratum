@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { geminiCoordinator } from "~/lib/ai/gemini-client"
 import { tryModels } from "~/lib/ai/try-models"
+import { GeminiError } from "~/lib/gemini-error"
 
 export interface UseSpeechToTextOptions {
   onResult?: (transcript: string) => void
@@ -71,9 +72,7 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
             errorText.includes("not supported")))
 
       if (isModelNotFoundError) {
-        const err = new Error("MODEL_NOT_FOUND")
-        ;(err as any).isModelNotFound = true
-        throw err
+        throw new GeminiError("MODEL_NOT_FOUND", "MODEL_NOT_FOUND")
       }
 
       if (
@@ -83,12 +82,10 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
         errorText.includes("API_KEY_INVALID") ||
         errorText.includes("rate limit")
       ) {
-        const err = new Error(`Quota limit reached (Status ${response.status})`)
-        ;(err as any).isQuota = true
-        throw err
+        throw new GeminiError(`Quota limit reached (Status ${response.status})`, "QUOTA_EXHAUSTED")
       }
 
-      throw new Error(`Transcription failed: ${response.statusText}`)
+      throw new GeminiError(`Transcription failed: ${response.statusText}`, "API_ERROR")
     })
   , "audio transcription models")
 }
@@ -187,9 +184,9 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
           if (optionsRef.current?.onResult && text.trim()) {
             optionsRef.current.onResult(text)
           }
-        } catch (err: any) {
+        } catch (err) {
           console.error("Gemini audio transcription failed:", err)
-          const errorMsg = err.message || "Failed to transcribe audio."
+          const errorMsg = err instanceof Error ? err.message : "Failed to transcribe audio."
           setSpeechError(errorMsg)
           if (optionsRef.current?.onError) {
             optionsRef.current.onError(errorMsg)
@@ -204,7 +201,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       }
 
       mediaRecorder.start()
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to start media recording:", err)
       const errorMsg =
         "Microphone access blocked. Please enable microphone permission in browser settings."

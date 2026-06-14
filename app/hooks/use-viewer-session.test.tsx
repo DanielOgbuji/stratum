@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { db } from "~/lib/db"
-import { DEFAULT_VIEWER_OPTIONS } from "./use-stratum-viewer"
+import { DEFAULT_VIEWER_OPTIONS } from "~/types/engine"
 import { useViewerSession } from "./use-viewer-session"
 
 describe("useViewerSession", () => {

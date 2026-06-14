@@ -1,3 +1,5 @@
+import { GeminiError } from "~/lib/gemini-error"
+
 export async function tryModels<T>(
   models: string[],
   fn: (model: string) => Promise<T>,
@@ -6,8 +8,8 @@ export async function tryModels<T>(
   for (const model of models) {
     try {
       return await fn(model)
-    } catch (err: any) {
-      if (err.isModelNotFound) continue
+    } catch (err) {
+      if (err instanceof GeminiError && err.isModelNotFound) continue
       throw err
     }
   }

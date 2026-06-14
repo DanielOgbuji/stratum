@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import type { ChatSession } from "~/lib/db"
 import { db } from "~/lib/db"
-import { useAiHistoryDb } from "~/hooks/ai/use-ai-history-db"
+import {
+  loadSessions,
+  createSession,
+  deleteSession,
+  renameSession,
+} from "~/lib/ai-history-db"
 
 interface UseChatSessionsProps {
   documentFingerprint: string | null
@@ -17,13 +22,6 @@ export function useChatSessions({
   const [sessions, setSessions] = useState<ChatSession[]>([])
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const hasInitializedRef = useRef<string | null>(null)
-
-  const {
-    loadSessions,
-    createSession,
-    deleteSession,
-    renameSession,
-  } = useAiHistoryDb()
 
   const createNewSession = useCallback(async () => {
     if (!documentFingerprint) return
@@ -144,7 +142,7 @@ export function useChatSessions({
     }
 
     initSessions()
-  }, [documentFingerprint, loadSessions, createSession, deleteSession])
+  }, [documentFingerprint])
 
   return {
     sessions,

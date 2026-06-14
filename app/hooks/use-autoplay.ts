@@ -2,7 +2,12 @@ import * as React from "react"
 
 const AUTOPLAY_INTERVAL_MS = 3500
 
-export function useAutoPlay(onNextPage: () => void) {
+interface AutoPlayResult {
+  isPlaying: boolean
+  toggleAutoPlay: () => void
+}
+
+export function useAutoPlay(onNextPage: () => void): AutoPlayResult {
   const [isPlaying, setIsPlaying] = React.useState(false)
   const playTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
   const onNextPageRef = React.useRef(onNextPage)

@@ -6,11 +6,12 @@ import {
   resolveKeyName,
 } from "./gemini-keys"
 import { tryModels } from "./try-models"
+import { GeminiError } from "~/lib/gemini-error"
 
 let currentKeyIndex = 0
 
 type GeminiRequestOptions = Omit<RequestInit, "headers" | "body"> & {
-  body: object
+  body: Record<string, unknown>
   headers?: Record<string, string>
 }
 
@@ -176,15 +177,11 @@ export async function fetchGeminiContent(
             errorText.includes("not supported")))
 
       if (isModelNotFoundError) {
-        const err = new Error("MODEL_NOT_FOUND")
-        ;(err as any).isModelNotFound = true
-        throw err
+        throw new GeminiError("MODEL_NOT_FOUND", "MODEL_NOT_FOUND")
       }
 
       if (isQuotaOrKeyError(res, errorText)) {
-        const err = new Error(`Quota limit reached (Status ${res.status})`)
-        ;(err as any).isQuota = true
-        throw err
+        throw new GeminiError(`Quota limit reached (Status ${res.status})`, "QUOTA_EXHAUSTED")
       }
 
       return res
@@ -244,12 +241,11 @@ export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
 
       const errorText = await response.clone().text()
       if (isQuotaOrKeyError(response, errorText)) {
-        const err = new Error(`Embedding API quota limit reached`)
-        ;(err as any).isQuota = true
-        throw err
+        throw new GeminiError(`Embedding API quota limit reached`, "QUOTA_EXHAUSTED")
       }
-      throw new Error(
-        `Embedding API error: ${response.statusText}. Details: ${errorText}`
+      throw new GeminiError(
+        `Embedding API error: ${response.statusText}. Details: ${errorText}`,
+        "API_ERROR"
       )
     }
   )
@@ -294,12 +290,11 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
 
       const errorText = await response.clone().text()
       if (isQuotaOrKeyError(response, errorText)) {
-        const err = new Error(`Batch Embedding API quota limit reached`)
-        ;(err as any).isQuota = true
-        throw err
+        throw new GeminiError(`Batch Embedding API quota limit reached`, "QUOTA_EXHAUSTED")
       }
-      throw new Error(
-        `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`
+      throw new GeminiError(
+        `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`,
+        "API_ERROR"
       )
     }
   )

@@ -7,7 +7,12 @@ import { db } from "~/lib/db"
  */
 export const PROGRESS_SAVE_DEBOUNCE_MS = 500
 
-export function useViewerSessionProgress() {
+interface ViewerSessionProgressResult {
+  loadProgress: (fingerprint: string | undefined | null) => Promise<number | null>
+  saveProgress: (fingerprint: string | undefined | null, page: number) => void
+}
+
+export function useViewerSessionProgress(): ViewerSessionProgressResult {
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Cleanup active timer on unmount

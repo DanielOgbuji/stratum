@@ -2,7 +2,7 @@ import * as React from "react"
 import {
   DEFAULT_VIEWER_OPTIONS,
   type ViewerOptions,
-} from "~/hooks/use-stratum-viewer"
+} from "~/types/engine"
 import { db, type DocumentMetadata } from "~/lib/db"
 
 export type ViewerSource = File | string | null

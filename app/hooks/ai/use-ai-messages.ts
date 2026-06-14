@@ -5,7 +5,11 @@ import type {
 } from "~/hooks/use-stratum-viewer"
 import type { Step } from "~/lib/db"
 import { usePdfText } from "~/hooks/viewer/use-pdf-text"
-import { useAiHistoryDb } from "~/hooks/ai/use-ai-history-db"
+import {
+  loadHistory,
+  saveMessage,
+  clearSessionHistory,
+} from "~/lib/ai-history-db"
 import { usePdfEmbeddings } from "~/hooks/ai/use-pdf-embeddings"
 import { useChatSessions } from "~/hooks/ai/use-chat-sessions"
 import { renderPageToPng } from "~/lib/pdf-render"
@@ -83,7 +87,6 @@ export function useAiMessages({
     onSessionChange: exitStepper,
   })
 
-  const { loadHistory, saveMessage, clearSessionHistory } = useAiHistoryDb()
   const { extractPageText, searchPages } = usePdfText(pdfDocument)
 
   const toggleVisualPage = useCallback((pageNum: number) => {

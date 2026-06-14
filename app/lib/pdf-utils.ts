@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy } from "~/hooks/viewer/engine/types"
+import type { PDFDocumentProxy } from "~/types/engine"
 
 export async function getPageText(
   pdfDocument: PDFDocumentProxy,

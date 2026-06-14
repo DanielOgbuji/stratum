@@ -1,4 +1,4 @@
-export function getGeminiApiKeys() {
+export function getGeminiApiKeys(): string[] {
   return [
     import.meta.env.VITE_GEMINI_API_KEY_1,
     import.meta.env.VITE_GEMINI_API_KEY_2,

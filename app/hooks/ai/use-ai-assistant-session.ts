@@ -3,9 +3,8 @@ import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
 } from "~/hooks/use-stratum-viewer"
+import type { HighlightRequest } from "~/hooks/viewer/engine/pdf-highlight"
 import { useAiChatState } from "~/hooks/ai/use-ai-chat-state"
-
-type HighlightRequest = { text: string; page: number } | null
 
 interface UseAiAssistantSessionParams {
   pdfDocument: PDFDocumentProxy | null

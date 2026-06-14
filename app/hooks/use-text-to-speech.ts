@@ -243,11 +243,11 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         }
 
         await audio.play()
-      } catch (err: any) {
+      } catch (err) {
         if (currentRequestId !== speakRequestRef.current) {
           return
         }
-        if (err.name === "AbortError") {
+        if (err instanceof DOMException && err.name === "AbortError") {
           return
         }
         console.warn(

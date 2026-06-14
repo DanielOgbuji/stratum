@@ -1,4 +1,4 @@
-import type { ResolvedOutlineItem } from "~/hooks/use-stratum-viewer"
+import type { ResolvedOutlineItem } from "~/types/engine"
 import { flattenResolvedOutline } from "~/lib/pdf-outline"
 
 interface ChatMessageForPrompt {
