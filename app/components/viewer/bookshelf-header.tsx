@@ -6,6 +6,11 @@ import {
   RowsIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip"
 
 interface BookshelfHeaderProps {
   viewMode: "grid" | "compact"
@@ -80,15 +85,23 @@ export function BookshelfHeader({
         </Button>
 
         {isFolderSyncSupported && (
-          <Button
-            variant="outline"
-            onClick={onSetupFolder}
-            className="rounded-none gap-2"
-            title={libraryFolderActive ? "Library folder is configured and connected" : "Pick a folder — Stratum creates a subfolder to store your documents locally, avoiding repeated file-access prompts"}
-          >
-            <FolderOpenIcon className={libraryFolderActive ? "size-4 text-emerald-500" : "size-4 text-muted-foreground"} />
-            <span>{libraryFolderActive ? "Active" : "Set Library Folder"}</span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                onClick={onSetupFolder}
+                className="rounded-none gap-2"
+              >
+                <FolderOpenIcon className={libraryFolderActive ? "size-4 text-emerald-500" : "size-4 text-muted-foreground"} />
+                <span>{libraryFolderActive ? "Active" : "Set Library Folder"}</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="rounded-none max-w-64">
+              {libraryFolderActive
+                ? "Library folder is configured and connected"
+                : "Pick a folder — Stratum creates a subfolder to store documents locally, avoiding repeated file-access prompts"}
+            </TooltipContent>
+          </Tooltip>
         )}
         <input
           ref={inputRef}
