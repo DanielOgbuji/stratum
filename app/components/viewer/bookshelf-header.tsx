@@ -64,7 +64,7 @@ export function BookshelfHeader({
         <div>
           <h1 className="font-heading italic text-4xl text-foreground">Library</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Recent documents and gallery catalogue
+            All your saved documents in one place
           </p>
         </div>
       </div>

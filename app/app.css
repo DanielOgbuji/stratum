@@ -385,3 +385,7 @@
   font-weight: 400 !important;
   color: var(--muted-foreground) !important;
 }
+
+.hiddenCanvasElement {
+  display: none !important;
+}

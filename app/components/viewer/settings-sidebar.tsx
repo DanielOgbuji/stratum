@@ -29,6 +29,14 @@ export function SettingsSidebar({
   onClose,
 }: SettingsSidebarProps) {
   const [activeTab, setActiveTab] = React.useState("general")
+  const prevOpen = React.useRef(open)
+
+  React.useEffect(() => {
+    if (prevOpen.current && !open) {
+      document.activeElement instanceof HTMLElement && document.activeElement.blur()
+    }
+    prevOpen.current = open
+  }, [open])
 
   return (
     <aside

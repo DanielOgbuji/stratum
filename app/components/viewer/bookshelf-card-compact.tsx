@@ -30,7 +30,7 @@ export function BookshelfCardCompact({
   onDelete,
 }: BookshelfCardCompactProps) {
   return (
-    <Card className="group relative flex w-full max-w-md flex-row items-center gap-3 p-3 shadow-sm border-[0.5px] border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
+    <Card className="group relative flex w-full max-w-md flex-row items-center gap-3 p-3 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
       <div
         className="relative aspect-3/4 w-16 shrink-0 overflow-hidden border-[0.5px] border-border/30 bg-muted/30 cursor-pointer"
         onClick={onOpen}

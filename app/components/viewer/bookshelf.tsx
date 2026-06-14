@@ -38,7 +38,7 @@ export function Bookshelf({
   }, [])
 
   return (
-    <div className="flex h-full w-full max-w-7xl flex-col p-8 lg:p-12 xl:p-16 mx-auto overflow-y-auto">
+    <div className="flex h-full w-full max-w-7xl flex-col p-8 lg:p-12 xl:p-16 py-0 lg:py-0 xl:py-0 mx-auto overflow-y-auto">
       <BookshelfHeader
         viewMode={viewMode}
         toggleViewMode={toggleViewMode}
