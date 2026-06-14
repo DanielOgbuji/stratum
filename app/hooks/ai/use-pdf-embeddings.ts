@@ -141,9 +141,6 @@ export function usePdfEmbeddings(
                 }
               } catch (error) {
                 console.error("Failed to process embedding batch:", error)
-                if (active) {
-                  setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
-                }
               }
             })
           )
