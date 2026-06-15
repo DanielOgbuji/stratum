@@ -131,7 +131,6 @@ export function useAiChatState({
     activeVisualPages: messages.activeVisualPages,
     toggleVisualPage: messages.toggleVisualPage,
     referencedPages: messages.referencedPages,
-    isEmbeddingIndexing: messages.isEmbeddingIndexing,
     embeddingIndexedCount: messages.embeddingIndexedCount,
     embeddingTotalCount: messages.embeddingTotalCount,
     removeReferencedPage: messages.removeReferencedPage,

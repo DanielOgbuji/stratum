@@ -83,7 +83,6 @@ export function AIAssistantContainer({
       toggleVisualPage={chat.toggleVisualPage}
       referencedPages={chat.referencedPages}
       onRemoveReferencedPage={chat.removeReferencedPage}
-      isEmbeddingIndexing={chat.isEmbeddingIndexing}
       embeddingIndexedCount={chat.embeddingIndexedCount}
       embeddingTotalCount={chat.embeddingTotalCount}
       // Sessions

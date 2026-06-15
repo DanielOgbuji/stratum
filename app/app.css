@@ -389,3 +389,26 @@
 .hiddenCanvasElement {
   display: none !important;
 }
+
+/* ── Text reveal stagger ── */
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(3px);
+  }
+}
+
+.t-stagger-line {
+  display: block;
+  animation: stagger-in 2000ms cubic-bezier(0.22, 1, 0.36, 1) 200ms backwards;
+}
+.t-stagger-line--2 {
+  animation-delay: 620ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-stagger-line {
+    animation: none;
+  }
+}

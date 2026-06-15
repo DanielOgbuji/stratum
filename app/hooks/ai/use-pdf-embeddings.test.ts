@@ -21,7 +21,7 @@ describe("usePdfEmbeddings", () => {
     await db.vectorCache.clear()
   })
 
-  it("checks existing caches and indexes missing page embeddings in the background", async () => {
+  it("lazily embeds requested pages on demand via ensureEmbeddings", async () => {
     const pageText = "This is a test page about conduction heat transfer."
     const mockPage: Partial<PDFPageProxy> = {
       getTextContent: vi.fn(async () => ({
@@ -37,7 +37,7 @@ describe("usePdfEmbeddings", () => {
     }
 
     const mockPdf: Partial<PDFDocumentProxy> = {
-      numPages: 1,
+      numPages: 3,
       getPage: vi.fn(async () => mockPage as PDFPageProxy),
       getOutline: vi.fn(async () => null),
       getDestination: vi.fn(async () => null),
@@ -50,10 +50,18 @@ describe("usePdfEmbeddings", () => {
       usePdfEmbeddings(mockPdf as PDFDocumentProxy, fingerprint)
     )
 
-    // Wait for indexing to complete (has a 1.5s initial timeout inside hook)
-    await waitFor(() => expect(result.current.indexedCount).toBe(1), {
-      timeout: 8000,
-    })
+    // Initially no pages are embedded (no background indexing)
+    await waitFor(() => expect(result.current.indexedCount).toBe(0))
+    expect(result.current.totalCount).toBe(3)
+
+    // Lazily embed page 1 only
+    await result.current.ensureEmbeddings([1])
+
+    // Check the DB was populated
+    const cachedAfter = await db.vectorCache.toArray()
+    expect(cachedAfter.length).toBe(1)
+
+    await waitFor(() => expect(result.current.indexedCount).toBe(1))
 
     // Check database
     const cached = await db.vectorCache.toArray()
@@ -62,6 +70,10 @@ describe("usePdfEmbeddings", () => {
     expect(cached[0].pageNumber).toBe(1)
     expect(cached[0].text).toBe(pageText)
     expect(cached[0].vector).toEqual([1.0, 0.0, 0.0])
+
+    // Embed pages 2 and 3 (one already cached, two new)
+    await result.current.ensureEmbeddings([2, 3])
+    await waitFor(() => expect(result.current.indexedCount).toBe(3))
   })
 
   it("performs semantic cosine similarity search", async () => {

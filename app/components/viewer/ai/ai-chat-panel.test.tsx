@@ -59,7 +59,6 @@ const baseProps = {
   toggleVisualPage: vi.fn(),
   referencedPages: [],
   onRemoveReferencedPage: vi.fn(),
-  isEmbeddingIndexing: false,
   embeddingIndexedCount: 0,
   embeddingTotalCount: 10,
   sessions: [
@@ -127,17 +126,19 @@ describe("AIChatPanel", () => {
     expect(screen.getByText(errorMsg)).toBeInTheDocument()
   })
 
-  it("shows embedding indexing progress when indexing is active", () => {
+  it("shows pages embedded count in info panel", async () => {
     render(
       <AIChatPanel
         {...baseProps}
-        isEmbeddingIndexing={true}
         embeddingIndexedCount={4}
         embeddingTotalCount={10}
       />
     )
-    expect(screen.getByText("Indexing PDF Pages")).toBeInTheDocument()
-    expect(screen.getByText("4 / 10 (40%)")).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByTitle("API Info"))
+    expect(screen.getByText("Pages Embedded")).toBeInTheDocument()
+    expect(screen.getByText("4")).toBeInTheDocument()
+    expect(screen.getByText("/ 10")).toBeInTheDocument()
   })
 
   it("renders history tab with session list", async () => {

@@ -222,8 +222,18 @@ export class GeminiKeyCoordinator {
           }
 
           if (attempts < maxRetries - 1) {
-            const delay = baseDelayMs * Math.pow(2, attempts)
-            console.warn(`Key ${keyName} rate limited on ${modality}. Retrying in ${delay}ms...`, err)
+            // Use a short fixed delay when fresh keys are available;
+            // only exponential backoff when all keys are exhausted
+            const cooldown = this.getCooldownInfo(modality)
+            const allBlocked = cooldown && cooldown.allBlocked
+            const delay = allBlocked
+              ? baseDelayMs * Math.pow(2, attempts)
+              : Math.min(500, baseDelayMs)
+            if (delay > 500) {
+              console.warn(`Key ${keyName} rate limited on ${modality} — all keys exhausted. Retrying in ${delay}ms...`, err)
+            } else {
+              console.warn(`Key ${keyName} rate limited on ${modality}. Rotating to next key in ${delay}ms...`, err)
+            }
             await new Promise((r) => setTimeout(r, delay))
             attempts++
           } else {

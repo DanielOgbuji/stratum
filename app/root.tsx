@@ -89,6 +89,20 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
         />
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                var t = (function() {
+                  try { return localStorage.getItem("theme") } catch(e) {}
+                })();
+                if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+                  document.documentElement.classList.add("dark");
+                }
+              })();
+            `,
+          }}
+        />
         <link rel="manifest" href="/manifest.webmanifest" />
         <title>Stratum</title>
         <script

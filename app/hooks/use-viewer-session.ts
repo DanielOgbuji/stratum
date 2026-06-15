@@ -25,7 +25,7 @@ export function useViewerSession() {
     DEFAULT_VIEWER_OPTIONS
   )
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false)
-  const [isLoaded, setIsLoaded] = React.useState(false)
+  const [isLoaded, setIsLoaded] = React.useState(true)
   const [recentFiles, setRecentFiles] = React.useState<DocumentMetadata[]>([])
   const [libraryFolderHandle, setLibraryFolderHandle] = React.useState<FileSystemDirectoryHandle | null>(null)
 

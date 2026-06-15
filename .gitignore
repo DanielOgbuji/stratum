@@ -2,6 +2,10 @@
 .env
 node_modules/
 
+# opencode (local AI config)
+/opencode.json
+/AGENTS.md
+
 # React Router
 /.react-router/
 /build/

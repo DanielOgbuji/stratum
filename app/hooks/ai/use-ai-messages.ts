@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
@@ -22,6 +22,7 @@ import {
   buildAnswerSystemInstruction,
   createGeminiContents,
   sanitizeJsonString,
+  compressMessages,
 } from "~/lib/ai/quester-prompts"
 import { gatherChatContext } from "~/lib/ai/chat-context"
 
@@ -68,10 +69,10 @@ export function useAiMessages({
   const [pinnedPages, setPinnedPages] = useState<number[]>([])
 
   const {
-    isIndexing: isEmbeddingIndexing,
     indexedCount: embeddingIndexedCount,
     totalCount: embeddingTotalCount,
     searchVectors,
+    ensureEmbeddings,
   } = usePdfEmbeddings(pdfDocument, documentFingerprint)
 
   const {
@@ -88,6 +89,17 @@ export function useAiMessages({
   })
 
   const { extractPageText, searchPages } = usePdfText(pdfDocument)
+
+  // Conversation memory: accumulates compressed context from messages outside the sliding window
+  const conversationMemoryRef = useRef("")
+  const lastCompressedCountRef = useRef(0)
+  const sessionIdRef = useRef(currentSessionId)
+  // Reset memory on session switch
+  if (sessionIdRef.current !== currentSessionId) {
+    sessionIdRef.current = currentSessionId
+    conversationMemoryRef.current = ""
+    lastCompressedCountRef.current = 0
+  }
 
   const toggleVisualPage = useCallback((pageNum: number) => {
     setActiveVisualPages((prev) =>
@@ -170,9 +182,8 @@ export function useAiMessages({
           outline,
           pinnedPages,
           activeVisualPages,
-          embeddingIndexedCount,
-          embeddingTotalCount,
           searchVectors,
+          ensureEmbeddings,
           extractPageText,
           searchPages,
           pdfDocument,
@@ -182,7 +193,35 @@ export function useAiMessages({
         setPinnedPages([])
         setActiveVisualPages([])
 
-        const contents = createGeminiContents(messages, text)
+        // Sliding window: keep last 20 messages (10 exchanges)
+        const SLIDING_WINDOW = 20
+        const recentMessages =
+          messages.length > SLIDING_WINDOW
+            ? messages.slice(-SLIDING_WINDOW)
+            : messages
+
+        // Compress messages outside the sliding window into conversation memory
+        if (messages.length > SLIDING_WINDOW) {
+          const compressibleCount = messages.length - SLIDING_WINDOW
+          if (compressibleCount > lastCompressedCountRef.current) {
+            const newDropped = messages.slice(
+              lastCompressedCountRef.current,
+              compressibleCount
+            )
+            const compressed = compressMessages(newDropped)
+            conversationMemoryRef.current = conversationMemoryRef.current
+              ? conversationMemoryRef.current + "\n---\n" + compressed
+              : compressed
+            lastCompressedCountRef.current = compressibleCount
+            // Cap at 1000 chars to bound token cost
+            if (conversationMemoryRef.current.length > 1000) {
+              conversationMemoryRef.current =
+                conversationMemoryRef.current.slice(-1000)
+            }
+          }
+        }
+
+        const contents = createGeminiContents(recentMessages, text)
         const lastContent = contents[contents.length - 1]
         if (lastContent && lastContent.role === "user") {
           lastContent.parts.push(...visualParts)
@@ -193,6 +232,7 @@ export function useAiMessages({
           pageCount,
           outline: filteredOutline,
           contextText,
+          conversationMemory: conversationMemoryRef.current || undefined,
         })
 
         const response = await fetchGeminiContent({
@@ -299,9 +339,19 @@ export function useAiMessages({
               ).then((results) => results.filter((res): res is string => res !== null))
 
               uniquePages.push(...newPages)
-              currentContextText = currentContextText
-                ? `${currentContextText}\n\n${newContexts.join("\n\n")}`
-                : newContexts.join("\n\n")
+              // Rebuild context from all collected pages (text cache makes re-fetch cheap)
+              const allContexts = await Promise.all(
+                uniquePages.map(async (pageNum) => {
+                  const pageText = await extractPageText(pageNum)
+                  if (pageText) {
+                    const outlineTitle =
+                      outline?.find((o) => o.pageNumber === pageNum)?.title || `Page ${pageNum}`
+                    return `[Page ${pageNum} (TOC Section: "${outlineTitle}")]\n${pageText}`
+                  }
+                  return null
+                })
+              ).then((results) => results.filter((res): res is string => res !== null))
+              currentContextText = allContexts.join("\n\n")
 
               setReferencedPages([...uniquePages])
 
@@ -310,6 +360,7 @@ export function useAiMessages({
                 pageCount,
                 outline: filteredOutline,
                 contextText: currentContextText,
+                conversationMemory: conversationMemoryRef.current || undefined,
               })
             }
 
@@ -330,7 +381,7 @@ export function useAiMessages({
               }
             }
 
-            const retryContents = createGeminiContents(messages, text)
+            const retryContents = createGeminiContents(recentMessages, text)
             const lastRetryContent = retryContents[retryContents.length - 1]
             if (lastRetryContent && lastRetryContent.role === "user") {
               lastRetryContent.parts.push(...currentVisualParts)
@@ -446,9 +497,8 @@ export function useAiMessages({
       onSpeakResponse,
       currentSessionId,
       activeVisualPages,
-      embeddingIndexedCount,
-      embeddingTotalCount,
       searchVectors,
+      ensureEmbeddings,
       pdfDocument,
     ]
   )
@@ -456,6 +506,8 @@ export function useAiMessages({
   const clearMessages = useCallback(async () => {
     if (!currentSessionId) return
     await clearSessionHistory(currentSessionId)
+    conversationMemoryRef.current = ""
+    lastCompressedCountRef.current = 0
     setMessages([
       {
         role: "model",
@@ -497,7 +549,6 @@ export function useAiMessages({
     switchSession,
     deleteSession: deleteSessionHandler,
     renameSession: renameSessionHandler,
-    isEmbeddingIndexing,
     embeddingIndexedCount,
     embeddingTotalCount,
   }

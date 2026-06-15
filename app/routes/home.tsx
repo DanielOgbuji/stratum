@@ -1,10 +1,12 @@
 import * as React from "react"
+import { motion } from "motion/react"
 import { SettingsSidebar } from "~/components/viewer/settings-sidebar"
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar"
 import { RecordingModal } from "~/components/viewer/recording-modal"
 import { Bookshelf } from "~/components/viewer/bookshelf"
 import { LargeFileModal } from "~/components/viewer/large-file-modal"
 import { DropZone } from "~/components/viewer/drop-zone"
+import { Kbd, KbdGroup } from "~/components/ui/kbd"
 import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
 import { AIAssistantContainer } from "~/components/viewer/ai/ai-assistant-container"
@@ -17,14 +19,20 @@ import {
 } from "~/components/viewer/viewer-loading-state"
 import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
+import { cn } from "~/lib/utils"
 import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
-import { EyeIcon, ArrowsOutSimpleIcon } from "@phosphor-icons/react"
+import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon } from "@phosphor-icons/react"
+import { Input } from "~/components/ui/input"
+import { Field, FieldError, FieldDescription } from "~/components/ui/field"
 import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
 
 export default function Home() {
   const aiLayout = useDraggableResizable()
-  const [largeFileDoc, setLargeFileDoc] = React.useState<{id: string, name: string, size: number} | null>(null)
-  
+  const [largeFileDoc, setLargeFileDoc] = React.useState<{ id: string, name: string, size: number } | null>(null)
+  const [urlValue, setUrlValue] = React.useState("")
+  const [urlError, setUrlError] = React.useState<string | null>(null)
+  const [isUrlFocused, setIsUrlFocused] = React.useState(false)
+
   const {
     isLoaded,
     pdfSource,
@@ -84,6 +92,25 @@ export default function Home() {
       }
     }
   }, [openRecentDocument, recentFiles])
+
+  React.useEffect(() => {
+    if (pdfSource) return
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "o") {
+        e.preventDefault()
+        const input = document.createElement("input")
+        input.type = "file"
+        input.accept = "application/pdf,.pdf"
+        input.onchange = () => {
+          const file = input.files?.[0]
+          if (file) openDocument(file)
+        }
+        input.click()
+      }
+    }
+    window.addEventListener("keydown", handler)
+    return () => window.removeEventListener("keydown", handler)
+  }, [pdfSource, openDocument])
 
   if (!isLoaded) {
     return <AppLoadingScreen />
@@ -178,7 +205,7 @@ export default function Home() {
                 )}
               </>
             ) : recentFiles.length > 0 ? (
-              <Bookshelf 
+              <Bookshelf
                 documents={recentFiles}
                 onOpenDocument={handleOpenRecent}
                 onDeleteDocument={deleteRecentDocument}
@@ -187,18 +214,101 @@ export default function Home() {
                 onSetupFolder={setupLibraryFolder}
               />
             ) : (
-              <div className="flex w-full max-w-sm flex-col items-center gap-8">
-                <img
-                  src="/icons/wordmark-light.svg"
-                  alt="Stratum"
-                  className="h-12 w-auto dark:hidden"
-                />
-                <img
-                  src="/icons/wordmark-dark.svg"
-                  alt="Stratum"
-                  className="hidden h-12 w-auto dark:block"
-                />
-                <DropZone onFileSelect={openDocument} />
+              <div className="flex w-full max-w-sm flex-col items-center gap-10">
+                <div className="t-stagger flex flex-col items-center">
+                  <p className="t-stagger-line t-stagger-line--1 font-heading text-sm text-muted-foreground select-none italic -mb-1 font-medium">Hello, Welcome to</p>
+                  <span className="t-stagger-line t-stagger-line--2">
+                    <img
+                      src="/icons/wordmark-light.svg"
+                      alt="Stratum"
+                      className="h-12 w-auto dark:hidden"
+                    />
+                    <img
+                      src="/icons/wordmark-dark.svg"
+                      alt="Stratum"
+                      className="hidden h-12 w-auto dark:block"
+                    />
+                  </span>
+                </div>
+                <motion.div
+                  className="w-full"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <DropZone onFileSelect={openDocument} className={isUrlFocused ? "opacity-40" : undefined} />
+                </motion.div>
+                <motion.div
+                  className="flex w-full flex-col items-center gap-4"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 2.15, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <span className="text-xs text-muted-foreground/30 select-none uppercase">or</span>
+                    <form
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      setUrlError(null)
+                      const trimmed = urlValue.trim()
+                      if (!trimmed) return
+                      try {
+                        const res = await fetch(trimmed)
+                        if (!res.ok) {
+                          setUrlError("Server returned an error")
+                          return
+                        }
+                        const contentType = res.headers.get("content-type") || ""
+                        if (!contentType.includes("pdf") && !contentType.includes("application/octet-stream") && !contentType.includes("binary")) {
+                          setUrlError("URL does not point to a PDF")
+                          return
+                        }
+                        const blob = await res.blob()
+                        const name = trimmed.split("/").pop()?.split("?")[0] || "document.pdf"
+                        openDocument(new File([blob], name, { type: "application/pdf" }))
+                      } catch {
+                        setUrlError("Could not reach this URL")
+                      }
+                    }}
+                    style={{ width: isUrlFocused ? '100%' : '14rem', transition: 'width 200ms ease-out' }}
+                  >
+                    <Field data-invalid={!!urlError || undefined}>
+                      <div className="flex items-center gap-0">
+                        <div className="relative flex-1">
+                          <LinkSimpleIcon className={cn("pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4 transition-colors", isUrlFocused ? "text-sidebar-primary" : "text-muted-foreground/30")} />
+                          <Input
+                            type="url"
+                            value={urlValue}
+                            aria-invalid={!!urlError || undefined}
+                            onChange={(e) => { setUrlValue(e.target.value); setUrlError(null) }}
+                            onFocus={() => setIsUrlFocused(true)}
+                            onBlur={() => setIsUrlFocused(false)}
+                            placeholder="Paste a PDF link"
+                            className="pl-8"
+                          />
+                        </div>
+                        <Button type="submit" variant="outline" size="icon" disabled={!urlValue.trim()} className="-ml-px border-l-0">
+                          <ArrowRightIcon />
+                        </Button>
+                      </div>
+                      <FieldDescription>e.g. https://example.com/document.pdf</FieldDescription>
+                      {urlError && <FieldError>{urlError}</FieldError>}
+                    </Field>
+                  </form>
+                </motion.div>
+                <motion.p
+                  className="text-xs flex items-center gap-1.5 italic text-muted-foreground/50"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 2.3, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <span>Click</span>
+                  <KbdGroup>
+                    <Kbd className="not-italic">Ctrl</Kbd>
+                    <span className="text-muted-foreground not-italic">+</span>
+                    <Kbd className="not-italic">O</Kbd>
+                  </KbdGroup>
+                  <span> to open a file</span>
+                </motion.p>
               </div>
             )}
           </div>

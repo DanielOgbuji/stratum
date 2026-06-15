@@ -171,7 +171,6 @@ interface AIChatPanelProps {
   toggleVisualPage: (pageNum: number) => void
   referencedPages: number[]
   onRemoveReferencedPage: (pageNum: number) => void
-  isEmbeddingIndexing: boolean
   embeddingIndexedCount: number
   embeddingTotalCount: number
   // Sessions props
@@ -230,7 +229,6 @@ export function AIChatPanel({
   toggleVisualPage,
   referencedPages,
   onRemoveReferencedPage,
-  isEmbeddingIndexing,
   embeddingIndexedCount,
   embeddingTotalCount,
   sessions,
@@ -491,22 +489,6 @@ export function AIChatPanel({
 
           {/* Ask AI Tab Content */}
           <TabsContent value="chat" className="flex-1 flex flex-col min-h-0 outline-none">
-            {isEmbeddingIndexing && (
-              <Field className="w-full border-b border-border bg-muted/20 p-3 select-none">
-                <FieldLabel htmlFor="embedding-progress" className="flex w-full items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <span>Indexing PDF Pages</span>
-                  <span>
-                    {embeddingIndexedCount} / {embeddingTotalCount} ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
-                  </span>
-                </FieldLabel>
-                <Progress
-                  value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
-                  id="embedding-progress"
-                  className="mt-1 h-1 bg-muted/60"
-                />
-              </Field>
-            )}
-
             <AIChatMessages
               messages={messages}
               isLoading={isLoading}
@@ -605,18 +587,14 @@ export function AIChatPanel({
               <ScrollArea className="h-full">
               <div className="p-4 flex flex-col gap-5 select-none">
 
-                {/* PDF Indexing status */}
+                {/* Pages embedded status — grows lazily as queries trigger embeddings */}
                 <Field className="w-full">
                   <FieldLabel className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                    <span>Document Indexing Progress</span>
+                    <span>Pages Embedded</span>
                     <span>
-                      <span className="text-sidebar-primary">{embeddingIndexedCount}</span> <span className="text-foreground">/ {embeddingTotalCount}</span> ({Math.round((embeddingIndexedCount / (embeddingTotalCount || 1)) * 100)}%)
+                      <span className="text-sidebar-primary">{embeddingIndexedCount}</span> <span className="text-foreground">/ {embeddingTotalCount}</span>
                     </span>
                   </FieldLabel>
-                  <Progress
-                    value={(embeddingIndexedCount / (embeddingTotalCount || 1)) * 100}
-                    className="h-1.5 bg-muted rounded-none"
-                  />
                 </Field>
 
                 {/* Active AI Model */}

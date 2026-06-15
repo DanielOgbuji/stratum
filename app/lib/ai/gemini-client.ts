@@ -252,11 +252,13 @@ export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
 }
 
 export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<number[][]> {
-  assertGeminiApiKeys()
+  const keys = assertGeminiApiKeys()
   const totalEstTokens = texts.reduce(
     (acc, text) => acc + Math.ceil(text.length / 4),
     0
   )
+
+  const maxRetries = Math.max(keys.length, 5)
 
   return geminiCoordinator.execute(
     "embed",
@@ -296,6 +298,7 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
         `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`,
         "API_ERROR"
       )
-    }
+    },
+    maxRetries
   )
 }

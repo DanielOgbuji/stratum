@@ -11,6 +11,7 @@ interface BuildPlannerPromptParams {
   currentPage: number
   outline: ResolvedOutlineItem[] | null
   semanticMatches?: number[]
+  keywordMatches?: number[]
 }
 
 interface BuildAnswerSystemInstructionParams {
@@ -18,6 +19,7 @@ interface BuildAnswerSystemInstructionParams {
   pageCount: number
   outline: ResolvedOutlineItem[] | null
   contextText: string
+  conversationMemory?: string
 }
 
 export function outlineForPrompt(outline: ResolvedOutlineItem[] | null) {
@@ -115,16 +117,22 @@ export function buildPlannerPrompt({
   currentPage,
   outline,
   semanticMatches = [],
+  keywordMatches = [],
 }: BuildPlannerPromptParams) {
   const serializedOutline = JSON.stringify(filterOutlineForPrompt(outline, semanticMatches))
-  const semanticSection = semanticMatches.length > 0
-    ? `Local Semantic Page Matches: ${semanticMatches.join(", ")}\n`
-    : ""
+  const hints: string[] = []
+  if (semanticMatches.length > 0) {
+    hints.push(`Local Semantic Page Matches: ${semanticMatches.join(", ")}`)
+  }
+  if (keywordMatches.length > 0) {
+    hints.push(`Exact Keyword Match Pages (pages containing the user's search terms): ${keywordMatches.join(", ")}`)
+  }
+  const hintsSection = hints.length > 0 ? hints.join("\n") + "\n" : ""
 
   return (
     `User Query: ${wrapUserInput(sanitizeUserInput(text))}\n` +
     `Current Page: ${currentPage}\n` +
-    semanticSection +
+    hintsSection +
     `Table of Contents (Filtered):\n${serializedOutline}\n\n` +
     "Analyze the User Query to identify all sub-questions, core topics, and implicit information needs. " +
     "To provide a comprehensive, fully detailed, and highly satisfying answer, you must perform semantic page routing. " +
@@ -132,11 +140,48 @@ export function buildPlannerPrompt({
     "1. Foundational/Introductory Context: Pages that define basic terms, introduce modules, or explain parent concepts.\n" +
     "2. Direct Answers: Pages that contain the core facts, definitions, or instructions to answer the query.\n" +
     "3. Explanatory Tangents & Comparisons: Pages showing examples, troubleshooting, contrasting theories, or related details.\n\n" +
-    "Use the Local Semantic Page Matches as primary candidate hints. " +
-    "Do not rely solely on literal keyword matches. Map the query semantically to the Table of Contents. " +
-    "Select the direct answer pages plus up to 2 pages of immediately adjacent context/background. " +
+    "Use the Exact Keyword Match Pages as primary candidates — these pages are guaranteed to contain the user's search terms. " +
+    "Use the Local Semantic Page Matches as secondary candidates. " +
+    "Map the query semantically to the Table of Contents and select the direct answer pages plus up to 2 pages of immediately adjacent context/background. " +
     'Output a JSON object with schema: { "pagesToFetch": number[] }. Select ONLY the pages that are strictly necessary or directly useful to answer the query. Do not select unrelated chapters.'
   )
+}
+
+export function compressMessages(
+  messages: { role: "user" | "model"; content: string }[]
+): string {
+  const pages = new Set<number>()
+  let lastQuestion = ""
+
+  for (let i = 0; i + 1 < messages.length; i++) {
+    if (messages[i].role !== "user") continue
+    if (messages[i + 1].role !== "model") continue
+
+    const userMsg = messages[i]
+    const modelMsg = messages[i + 1]
+    lastQuestion = userMsg.content.substring(0, 120)
+
+    const pageRefs = modelMsg.content.match(/page\s+(\d+)/gi) || []
+    for (const ref of pageRefs) {
+      const num = Number.parseInt(ref.replace(/page\s+/i, ""), 10)
+      if (!Number.isNaN(num)) pages.add(num)
+    }
+    i++ // skip model message
+  }
+
+  const parts: string[] = []
+  if (pages.size > 0) {
+    parts.push(
+      "Pages referenced: " +
+        Array.from(pages)
+          .sort((a, b) => a - b)
+          .join(", ")
+    )
+  }
+  if (lastQuestion) {
+    parts.push('Last asked: "' + lastQuestion + '"')
+  }
+  return parts.join("\n")
 }
 
 export function buildAnswerSystemInstruction({
@@ -144,6 +189,7 @@ export function buildAnswerSystemInstruction({
   pageCount,
   outline,
   contextText,
+  conversationMemory,
 }: BuildAnswerSystemInstructionParams) {
   return (
     "You are Quester, the AI assistant integrated into a high-fidelity 3D Flipbook viewer.\n" +
@@ -153,6 +199,9 @@ export function buildAnswerSystemInstruction({
     `- Total Pages: ${pageCount}\n` +
     `- Outline/Table of Contents: ${JSON.stringify(outlineForPrompt(outline))}\n` +
     `- Provided Text Content for Reference:\n"""\n${contextText}\n"""\n\n` +
+    (conversationMemory
+      ? `- Previously Covered Topics:\n"""\n${conversationMemory}\n"""\n\n`
+      : "") +
     "Rules:\n" +
     "1. You must respond in a valid JSON object matching this schema:\n" +
     "   {\n" +
@@ -176,7 +225,7 @@ export function buildAnswerSystemInstruction({
     "2. AUTONOMOUS STEP MATCHING: If the answer spans multiple points, formulas, or pages (e.g., comparing concepts or explaining multiple distinct equations on the same page), break it down into sequential micro-steps. Each step must focus on explaining and highlighting exactly ONE specific target (like a sentence, heading, or equation label). If a single page explanation discusses multiple different things in sequence, split them into consecutive steps on the same page. Do not ask for permission to turn pages. The autoplay system will sequentially play and shift the highlights automatically.\n" +
     "3. EXACT HIGHLIGHT VERBATIMS: If highlight is not empty, the snippet MUST be a verbatim, word-for-word copy of text that exists on that page in 'Provided Text Content for Reference'. Do not paraphrase, summarize, or edit punctuation. If a step discusses multiple distinct items (like different equations, labels, or sentences) on the same page, you can highlight all of them simultaneously by separating the exact verbatim snippets with a semicolon (e.g., 'w_x = w \\\\sin \\\\theta; w_y = w \\\\cos \\\\theta'). Use an empty string `\"\"` if no highlight is needed (e.g., transition-only step).\n" +
     "4. LOGICAL HIGHLIGHTS: Every step that discusses a specific section, paragraph, formula, figure, or question part (like 'part (b)') MUST provide a highlight snippet mapping to that exact target on the page. The highlight should be the relevant sentence, equation, heading, or label (e.g., '(b)') from the page text. Ensure it is a clean, exact verbatim substring from the page so it renders successfully.\n" +
-    "5. MULTI-PAGE RETRIEVAL & OUT-OF-SCOPE HANDLING: You have access to the text content of the requested pages (under 'Provided Text Content for Reference'). If the question is entirely out of scope for the book/document, state that the information is not in the document, but provide a helpful response using your general knowledge, clearly indicating it is from general knowledge and not the document. If the question is about the document but the relevant text is missing from the provided context, you should request those pages using the 'requestPages' property so the system can fetch them for you. If you still cannot answer after that, ask the user to pin/reference the correct pages. You MUST answer using the information from the pages when available, generating steps that navigate the user to those pages. Never state that you cannot answer without the user turning the page; guide them automatically.\n" +
+    "5. MULTI-PAGE RETRIEVAL & PERSISTENT SEARCH: You have access to the text content of the requested pages (under 'Provided Text Content for Reference'). If the question is about the document but the relevant text is missing from the provided context, you MUST request different pages using 'requestPages' to keep searching. Do NOT give up after one attempt. If the provided text looks like an index, glossary, or appendix (entries with page numbers like 'adhesion, 340' or 'see page 120'), extract the referenced page numbers and request those content pages. Use the Table of Contents to identify likely chapters. You can make multiple rounds of page requests — keep narrowing your search until you find the answer. If the term is genuinely not in the document, provide a helpful response using your general knowledge, clearly indicating it is from general knowledge and not the document. You MUST answer using the information from the pages when available, generating steps that navigate the user to those pages. Never state that you cannot answer without the user turning the page; guide them automatically.\n" +
     "6. DETAILED, CONNECTED MULTI-STEP RESPONSE MANDATE: Construct a deep, cohesive explanation. Prioritize exhaustive technical depth over brevity. Break the answer down into sequential steps to create a guided page-by-page learning journey. Each step's transition explanation must explicitly and logically connect back to the context established in previous steps (e.g. explaining *why* we turned to the page and how it expands on what was learned previously). Avoid shallow bullet points or isolated page summaries; weave a unified conceptual narrative.\n" +
     "7. REQUEST PAGE IMAGES: If the user's query asks about or refers to diagrams, charts, figures, or layout details on a page that you do not have visual context (image) for, set the 'requestImage' field in the JSON response. The system will automatically render that page as an image and query you again with the image context.\n" +
     "8. RICH TEXT, MATH FORMULAS & LaTeX ESCAPING: You are encouraged to use markdown formatting (like bold, italics, lists, blockquotes, and tables) and LaTeX math formulas (enclosed in $...$ for inline math and $$...$$ for block equations) to render math, definitions, quotes, comparisons, or structured data beautifully in both your overall response ('text') and step-by-step explanations ('explanation'). CRITICAL: In the JSON response, you MUST escape every backslash in math equations (write `\\\\frac` instead of `\\frac`, and `\\\\theta` instead of `\\theta`). Unescaped backslashes will break the JSON parser.\n" +

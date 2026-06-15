@@ -1,6 +1,6 @@
-import { useEffect, useCallback, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { db, evictStaleData } from "~/lib/db"
-import { fetchGeminiEmbedding, fetchGeminiEmbeddingsBatch, getGeminiApiKeys } from "~/lib/ai/gemini-client"
+import { fetchGeminiEmbedding, fetchGeminiEmbeddingsBatch } from "~/lib/ai/gemini-client"
 import { getPageText } from "~/lib/pdf-utils"
 import { cosineSimilarity } from "~/lib/math"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
@@ -9,158 +9,106 @@ export function usePdfEmbeddings(
   pdfDocument: PDFDocumentProxy | null,
   documentFingerprint: string | null
 ) {
-  const [isIndexing, setIsIndexing] = useState(false)
   const [indexedCount, setIndexedCount] = useState(0)
   const [totalCount, setTotalCount] = useState(0)
+  const mountedRef = useRef(true)
 
-  // Start background indexing process
+  // Count existing vectors on mount / document change
   useEffect(() => {
     if (!pdfDocument || !documentFingerprint) {
       setIndexedCount(0)
       setTotalCount(0)
-      setIsIndexing(false)
       return
     }
 
-    let active = true
     const totalPages = pdfDocument.numPages
     setTotalCount(totalPages)
 
-    const indexEmbeddings = async () => {
-      try {
-        // 1. Initial count of cached pages
-        const cachedPages = await db.vectorCache
-          .where("documentId")
-          .equals(documentFingerprint)
-          .toArray()
-
-        const cachedPageNumbers = new Set(cachedPages.map((p) => p.pageNumber))
-        const initialCount = cachedPageNumbers.size
-        setIndexedCount(initialCount)
-
-        // If already fully indexed, touch updatedAt to mark recent usage
-        if (initialCount === totalPages) {
-          const now = Date.now()
-          const updated = cachedPages.map((p) => ({ ...p, updatedAt: now }))
-          await db.vectorCache.bulkPut(updated)
-          evictStaleData()
-          setIsIndexing(false)
-          return
+    db.vectorCache
+      .where("documentId")
+      .equals(documentFingerprint)
+      .toArray()
+      .then((cached) => {
+        if (mountedRef.current) {
+          setIndexedCount(new Set(cached.map((p) => p.pageNumber)).size)
         }
-
-        setIsIndexing(true)
-
-        // Yield to let initial page render finish first
-        await new Promise((r) => setTimeout(r, 1500))
-        if (!active) return
-
-        // 2. Determine missing pages
-        const missingPages: number[] = []
-        for (let p = 1; p <= totalPages; p++) {
-          if (!cachedPageNumbers.has(p)) {
-            missingPages.push(p)
-          }
-        }
-
-        if (missingPages.length === 0) {
-          setIsIndexing(false)
-          return
-        }
-
-        // 3. Extract text in concurrent chunks of 10 pages to prevent OOM
-        const extracted: { pageNumber: number; text: string }[] = []
-        const CONCURRENCY_LIMIT = 10
-
-        for (let i = 0; i < missingPages.length; i += CONCURRENCY_LIMIT) {
-          if (!active) return
-          const chunk = missingPages.slice(i, i + CONCURRENCY_LIMIT)
-
-          const chunkResults = await Promise.all(
-            chunk.map(async (pageNum) => {
-              try {
-                const text = await getPageText(pdfDocument, pageNum)
-                return { pageNumber: pageNum, text }
-              } catch (err) {
-                console.error(`Failed to read text for page ${pageNum}:`, err)
-                return { pageNumber: pageNum, text: "" }
-              }
-            })
-          )
-
-          extracted.push(...chunkResults)
-        }
-
-        if (!active) return
-
-        // 4. Batch extracted text into chunks of 20 pages for embedding
-        const BATCH_SIZE = 20
-        const batches: { pageNumber: number; text: string }[][] = []
-        for (let i = 0; i < extracted.length; i += BATCH_SIZE) {
-          batches.push(extracted.slice(i, i + BATCH_SIZE))
-        }
-
-        // 5. Send batches in parallel with a concurrency limit of 3 to avoid blasting the API keys
-        const EMBED_CONCURRENCY_LIMIT = 3
-        for (let i = 0; i < batches.length; i += EMBED_CONCURRENCY_LIMIT) {
-          if (!active) return
-          const chunk = batches.slice(i, i + EMBED_CONCURRENCY_LIMIT)
-
-          await Promise.all(
-            chunk.map(async (batch) => {
-              try {
-                // Filter out pages that have actual content to embed
-                const pagesToEmbed = batch.filter((p) => p.text.length > 5)
-                
-                let vectors: number[][] = []
-                if (pagesToEmbed.length > 0) {
-                  const textsToEmbed = pagesToEmbed.map((p) => p.text)
-                  vectors = await fetchGeminiEmbeddingsBatch(textsToEmbed)
-                }
-
-                if (!active) return
-
-                let vectorIdx = 0
-                const now = Date.now()
-                const records = batch.map((p) => {
-                  const hasVector = p.text.length > 5
-                  const vector = hasVector ? vectors[vectorIdx++] : []
-                  return {
-                    documentId: documentFingerprint,
-                    pageNumber: p.pageNumber,
-                    text: p.text,
-                    vector,
-                    updatedAt: now,
-                  }
-                })
-
-                await db.vectorCache.bulkPut(records)
-                evictStaleData()
-                
-                if (active) {
-                  setIndexedCount((prev) => Math.min(totalPages, prev + batch.length))
-                }
-              } catch (error) {
-                console.error("Failed to process embedding batch:", error)
-              }
-            })
-          )
-        }
-
-        if (active) {
-          setIsIndexing(false)
-          setIndexedCount(totalPages)
-        }
-      } catch (e) {
-        console.error("indexEmbeddings outer catch error:", e)
-      }
-    }
-
-    indexEmbeddings()
+      })
 
     return () => {
-      active = false
+      mountedRef.current = false
     }
   }, [pdfDocument, documentFingerprint])
+
+  // Ensure specific pages are embedded (extract text → batch embed → store)
+  const ensureEmbeddings = useCallback(
+    async (pageNumbers: number[]): Promise<void> => {
+      if (!pdfDocument || !documentFingerprint || pageNumbers.length === 0) return
+
+      const cachedPages = await db.vectorCache
+        .where("documentId")
+        .equals(documentFingerprint)
+        .toArray()
+      const cachedNumbers = new Set(cachedPages.map((p) => p.pageNumber))
+
+      const missing = pageNumbers.filter((p) => !cachedNumbers.has(p))
+      if (missing.length === 0) return
+
+      const CONCURRENCY_LIMIT = 10
+      const extracted: { pageNumber: number; text: string }[] = []
+
+      for (let i = 0; i < missing.length; i += CONCURRENCY_LIMIT) {
+        const chunk = missing.slice(i, i + CONCURRENCY_LIMIT)
+        const chunkResults = await Promise.all(
+          chunk.map(async (pageNum) => {
+            try {
+              const text = await getPageText(pdfDocument, pageNum)
+              return { pageNumber: pageNum, text }
+            } catch {
+              return { pageNumber: pageNum, text: "" }
+            }
+          })
+        )
+        extracted.push(...chunkResults)
+      }
+
+      const BATCH_SIZE = 20
+      for (let i = 0; i < extracted.length; i += BATCH_SIZE) {
+        const batch = extracted.slice(i, i + BATCH_SIZE)
+        try {
+          const pagesToEmbed = batch.filter((p) => p.text.length > 5)
+          let vectors: number[][] = []
+          if (pagesToEmbed.length > 0) {
+            vectors = await fetchGeminiEmbeddingsBatch(pagesToEmbed.map((p) => p.text))
+          }
+          let vectorIdx = 0
+          const now = Date.now()
+          const records = batch.map((p) => {
+            const hasVector = p.text.length > 5
+            return {
+              documentId: documentFingerprint,
+              pageNumber: p.pageNumber,
+              text: p.text,
+              vector: hasVector ? (vectors[vectorIdx++] ?? []) : [],
+              updatedAt: now,
+            }
+          })
+          await db.vectorCache.bulkPut(records)
+        } catch (error) {
+          console.error("Failed to process embedding batch:", error)
+        }
+      }
+
+      evictStaleData()
+      const finalCached = await db.vectorCache
+        .where("documentId")
+        .equals(documentFingerprint)
+        .toArray()
+      if (mountedRef.current) {
+        setIndexedCount(new Set(finalCached.map((p) => p.pageNumber)).size)
+      }
+    },
+    [pdfDocument, documentFingerprint]
+  )
 
   // Semantic vector search
   const searchVectors = useCallback(
@@ -177,17 +125,16 @@ export function usePdfEmbeddings(
         if (allPages.length === 0) return []
 
         const scored = allPages
-          .filter((page) => page.vector && page.vector.length > 0) // Skip pages with empty vectors
+          .filter((page) => page.vector && page.vector.length > 0)
           .map((page) => ({
             pageNumber: page.pageNumber,
             score: cosineSimilarity(queryVector, page.vector),
           }))
 
-        // Sort descending by similarity score
         scored.sort((a, b) => b.score - a.score)
 
         return scored
-          .filter((item) => item.score > 0.3) // Filter out low matches
+          .filter((item) => item.score > 0.3)
           .slice(0, limit)
           .map((item) => item.pageNumber)
       } catch (error) {
@@ -199,9 +146,9 @@ export function usePdfEmbeddings(
   )
 
   return {
-    isIndexing,
     indexedCount,
     totalCount,
     searchVectors,
+    ensureEmbeddings,
   }
 }
