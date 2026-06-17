@@ -1,6 +1,5 @@
 import type { SettingsTabProps } from "./settings-general"
 import { Field, FieldLabel } from "~/components/ui/field"
-import { Switch } from "~/components/ui/switch"
 import { Separator } from "~/components/ui/separator"
 import {
   Select,
@@ -26,15 +25,6 @@ export function SettingsTesting({
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection title="Engine context">
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="enableDebugLog">Debug console logs</FieldLabel>
-          <Switch
-            id="enableDebugLog"
-            checked={options.enableDebugLog}
-            onCheckedChange={(val) => onChange({ enableDebugLog: val })}
-          />
-        </Field>
-
         <Field>
           <FieldLabel htmlFor="maxTextureSize">Max texture limit</FieldLabel>
           <Select
@@ -96,31 +86,6 @@ export function SettingsTesting({
         </Field>
       </SettingsSection>
 
-      <Separator />
-
-      <SettingsSection title="Device and controls">
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="restrictOrbitControl">
-            Restrict 3D orbit control
-          </FieldLabel>
-          <Switch
-            id="restrictOrbitControl"
-            checked={options.restrictOrbitControl}
-            onCheckedChange={(val) => onChange({ restrictOrbitControl: val })}
-          />
-        </Field>
-
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="texturePowerOfTwo">
-            Force power-of-two textures
-          </FieldLabel>
-          <Switch
-            id="texturePowerOfTwo"
-            checked={options.texturePowerOfTwo}
-            onCheckedChange={(val) => onChange({ texturePowerOfTwo: val })}
-          />
-        </Field>
-      </SettingsSection>
 
       {pageCount > 0 && (
         <>

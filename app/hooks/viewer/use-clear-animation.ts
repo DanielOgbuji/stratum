@@ -78,7 +78,7 @@ function getCtx(): CanvasRenderingContext2D | null {
 function buildLayers(wrap: HTMLElement, text: string): string {
   const inputW  = wrap.clientWidth || 280
   // padLeft: matches the gallery's 32px (search-icon offset).
-  // Our icon is outside .t-clear so padLeft = 0.
+  // Our icon is outside .t-clear; small nudge keeps glow from hugging left edge.
   const padLeft = 0
   const segments = text.split(/(\s+)/)
   const spread = readNum("--glow-spread", 1.5)
@@ -97,10 +97,10 @@ function buildLayers(wrap: HTMLElement, text: string): string {
       const cx = padLeft + x + w / 2
       const hw = Math.max(w * 0.45, 8) * spread
       const stops = [
-        { dx: 0,          rw: hw * 0.8,  rh: 7, a: 0.22 },
-        { dx: hw * 0.45,  rw: hw * 0.55, rh: 8, a: 0.18 },
-        { dx: -hw * 0.4,  rw: hw * 0.65, rh: 6, a: 0.16 },
-        { dx: hw * 0.15,  rw: hw * 0.9,  rh: 5, a: 0.14 },
+        { dx: -hw * 0.4,  rw: hw * 0.6,  rh: 7, a: 0.10 },
+        { dx: -hw * 0.15, rw: hw * 0.85, rh: 8, a: 0.16 },
+        { dx: hw * 0.15,  rw: hw * 0.85, rh: 8, a: 0.14 },
+        { dx: hw * 0.4,   rw: hw * 0.55, rh: 7, a: 0.08 },
       ]
       for (const l of stops) {
         const lx = ((cx + l.dx) / inputW * 100).toFixed(2)
@@ -125,8 +125,27 @@ export function useClearAnimation({
   const isClearing = useRef(false)
   const rafRef     = useRef<number | undefined>(undefined)
 
+  const cancelClear = useCallback(() => {
+    if (rafRef.current !== undefined) cancelAnimationFrame(rafRef.current)
+    rafRef.current = undefined
+    if (!isClearing.current) return
+    const wrap   = wrapperRef.current
+    const mirror = mirrorRef.current
+    const fakePh = placeholderRef.current
+    const glow   = glowRef.current
+    wrap?.classList.remove("is-clearing")
+    if (mirror && fakePh) {
+      for (const el of [mirror, fakePh]) {
+        (el as HTMLElement).style.cssText = ""
+      }
+      mirror.textContent = ""
+    }
+    if (glow) { glow.style.cssText = "" }
+    isClearing.current = false
+  }, [wrapperRef, mirrorRef, placeholderRef, glowRef])
+
   const triggerClear = useCallback(
-    (query: string) => {
+    (query: string, onDone?: () => void) => {
       const wrap   = wrapperRef.current
       const mirror = mirrorRef.current
       const fakePh = placeholderRef.current
@@ -203,6 +222,9 @@ export function useClearAnimation({
           rafRef.current = requestAnimationFrame(tick)
         } else {
           // Cleanup — exact gallery teardown
+          // Clear the real input first so it doesn't flash when -webkit-text-fill-color resets
+          const input = wrap.querySelector("input")
+          if (input) input.value = ""
           wrap.classList.remove("is-clearing")
           for (const el of [mirror, fakePh]) {
             (el as HTMLElement).style.cssText = ""
@@ -211,6 +233,7 @@ export function useClearAnimation({
           glow.style.opacity  = "0"
           glow.style.background = ""
           isClearing.current  = false
+          onDone?.()
         }
       }
 
@@ -219,5 +242,5 @@ export function useClearAnimation({
     [wrapperRef, mirrorRef, placeholderRef, glowRef]
   )
 
-  return { triggerClear }
+  return { triggerClear, cancelClear }
 }

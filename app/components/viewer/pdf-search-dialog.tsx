@@ -5,9 +5,11 @@ import {
   CaretLeftIcon,
   CaretRightIcon,
   CircleNotchIcon,
+  BackspaceIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import { useClearAnimation } from "~/hooks/viewer/use-clear-animation"
+import { DigitCount } from "~/components/viewer/digit-count"
 
 interface PdfSearchDialogProps {
   open: boolean
@@ -39,7 +41,7 @@ export function PdfSearchDialog({
   const placeholderRef = useRef<HTMLDivElement>(null)
   const glowRef        = useRef<HTMLDivElement>(null)
 
-  const { triggerClear } = useClearAnimation({
+  const { triggerClear, cancelClear } = useClearAnimation({
     wrapperRef,
     mirrorRef,
     placeholderRef,
@@ -67,6 +69,7 @@ export function PdfSearchDialog({
 
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
+      cancelClear()
       const value = e.target.value
       setQuery(value)
       // has-value makes the real <input> glyphs transparent via -webkit-text-fill-color.
@@ -82,7 +85,7 @@ export function PdfSearchDialog({
         onClear()
       }
     },
-    [onSearch, onClear]
+    [onSearch, onClear, cancelClear]
   )
 
   const handleInputKeyDown = useCallback(
@@ -98,10 +101,10 @@ export function PdfSearchDialog({
   const handleClearOrClose = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     if (query) {
-      triggerClear(query)   // animation owns class removal
-      setQuery("")
+      triggerClear(query, () => setQuery(""))   // clear state after animation
       onClear()
       inputRef.current?.focus()
+      inputRef.current?.setSelectionRange(0, 0)
     } else {
       onClose()
     }
@@ -110,7 +113,7 @@ export function PdfSearchDialog({
   if (!open) return null
 
   return (
-    <div className="absolute right-3 top-3 z-50 w-80">
+    <div className="absolute right-3 top-3 z-40 w-80">
       {/*
         Outer bar: plain flex container — NOT .t-clear.
         Icon and buttons sit here so they are outside the clipping box.
@@ -138,7 +141,7 @@ export function PdfSearchDialog({
             value={query}
             onChange={handleInputChange}
             onKeyDown={handleInputKeyDown}
-            className="h-full w-full bg-transparent px-0 text-xs outline-none"
+            className="h-full w-full border-0 bg-transparent px-0 text-xs outline-none"
             aria-label="Search document"
           />
 
@@ -167,9 +170,10 @@ export function PdfSearchDialog({
           {searching ? (
             <span className="tabular-nums">...</span>
           ) : totalHits >= 0 && query.trim() ? (
-            <span className="tabular-nums whitespace-nowrap">
-              {totalHits > 0 ? `${totalHits}` : "0"}
-            </span>
+            <DigitCount
+              value={totalHits}
+              className="whitespace-nowrap"
+            />
           ) : null}
         </div>
 
@@ -203,7 +207,7 @@ export function PdfSearchDialog({
           aria-label={query ? "Clear search" : "Close search"}
           className="size-7 hover:bg-accent"
         >
-          <XIcon className="size-3.5" />
+          {query ? <BackspaceIcon className="size-3.5" /> : <XIcon className="size-3.5" />}
         </Button>
       </div>
     </div>

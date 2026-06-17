@@ -190,7 +190,7 @@ export const DEFAULT_VIEWER_OPTIONS: ViewerOptions = {
   pageScale: "fit",
   enableDebugLog: false,
   mockupMode: false,
-  texturePowerOfTwo: false,
+  texturePowerOfTwo: true,
   restrictOrbitControl: true,
   pageRotation: 0,
   controlsPosition: "bottom",

@@ -152,7 +152,7 @@ describe("quester-prompts", () => {
       })
       expect(instruction).toContain("DETAILED, CONNECTED MULTI-STEP RESPONSE MANDATE")
       expect(instruction).toContain("semantic depth")
-      expect(instruction).toContain("LOGICAL HIGHLIGHTS")
+      expect(instruction).toContain("TARGET CORE CONCEPTS & FORMULAS")
     })
   })
 

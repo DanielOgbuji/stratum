@@ -35,7 +35,13 @@ function splitSentencesSafely(text: string): string[] {
 
     // Split on punctuation only outside of math blocks
     if (!insideMathBlock && !insideMathInline && /[.!?]/.test(char)) {
+      const prev = i > 0 ? text[i - 1] : ""
       const next = text[i + 1]
+      // Skip if this is a numbered list marker like "1. " or "2. "
+      if (char === "." && prev && /\d/.test(prev) && (!next || /\s/.test(next))) {
+        i++
+        continue
+      }
       if (!next || /\s/.test(next)) {
         i++
         while (i < text.length && /\s/.test(text[i])) {
@@ -111,11 +117,11 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
     const isActive = idx === activeIndex
     const isPast = idx < activeIndex
 
-    let colorClass = "text-muted-foreground/45 font-normal transition-colors duration-300 inline"
+    let colorClass = "text-muted-foreground/45 font-normal transition-colors duration-300"
     if (isActive) {
-      colorClass = "text-foreground font-semibold transition-colors duration-300 inline"
+      colorClass = "text-foreground font-semibold transition-colors duration-300"
     } else if (isPast) {
-      colorClass = "text-muted-foreground/80 font-normal transition-colors duration-300 inline"
+      colorClass = "text-muted-foreground/80 font-normal transition-colors duration-300"
     }
 
     return (
@@ -129,8 +135,17 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
   })
 
   return (
-    <div className={`prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed ${className}`}>
-      <div className="mb-2 last:mb-0 leading-normal">
+    <div className={`prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed ${className} audio-highlight-text`}>
+      <style>{`
+        .audio-highlight-text ol {
+          list-style-type: none;
+        }
+        .audio-highlight-text ol li::before {
+          counter-increment: speech-list-counter;
+          content: counter(speech-list-counter) ". ";
+        }
+      `}</style>
+      <div className="mb-2 last:mb-0 leading-normal" style={{ counterReset: "speech-list-counter" }}>
         {renderedSentences}
       </div>
     </div>

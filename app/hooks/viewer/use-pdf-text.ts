@@ -1,154 +1,239 @@
-import { useState, useCallback, useRef, useEffect } from "react"
+import { useCallback, useRef, useEffect } from "react"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
+import MiniSearch from "minisearch"
+import { removeStopwords } from "stopword"
 
-// Custom hook to extract and cache text content from PDF document page-by-page
-export function usePdfText(pdfDocument: PDFDocumentProxy | null) {
-  // Cache extracted page texts to avoid re-extracting during session
+export function usePdfText(
+  pdfDocument: PDFDocumentProxy | null,
+  searchDocument?: (query: string, signal?: AbortSignal) => Promise<{ page: number; hits: number }[]>
+) {
   const textCache = useRef<Record<number, string>>({})
+  const miniSearchRef = useRef<MiniSearch | null>(null)
+  const indexedPageSet = useRef<Set<number>>(new Set())
 
-  // Clear cache if document changes
   useEffect(() => {
     textCache.current = {}
+    miniSearchRef.current = null
+    indexedPageSet.current = new Set()
   }, [pdfDocument])
 
-  // Background indexer to extract text from all pages sequentially without blocking the UI thread
-  useEffect(() => {
-    if (!pdfDocument) return
-    let active = true
-    const totalPages = pdfDocument.numPages
-
-    const indexPages = async () => {
-      // Yield to let initial page render finish first
-      await new Promise((r) => setTimeout(r, 1000))
-      
-      for (let i = 1; i <= totalPages; i++) {
-        if (!active) break
-        if (textCache.current[i] === undefined) {
-          try {
-            const page = await pdfDocument.getPage(i)
-            const textContent = await page.getTextContent()
-            const pageText = textContent.items
-              .map((item) => item.str || "")
-              .join(" ")
-              .trim()
-            textCache.current[i] = pageText
-          } catch (e) {
-            // ignore loading error for this page and try next
-          }
-        }
-        // Yield thread to keep UI responsive
-        await new Promise((r) => setTimeout(r, 20))
-      }
-    }
-
-    indexPages()
-    return () => {
-      active = false
-    }
-  }, [pdfDocument])
-
-  // Search all indexed pages for matching query words
-  const searchPages = useCallback(
-    async (query: string): Promise<number[]> => {
-      if (!pdfDocument) return []
-      const cleanQuery = query.toLowerCase().trim()
-      if (!cleanQuery) return []
-
-      const words = cleanQuery.split(/\W+/).filter((w) => w.length > 3)
-      if (words.length === 0) return []
-
-      const matches: { page: number; score: number }[] = []
-      const totalPages = pdfDocument.numPages
-
-      for (let i = 1; i <= totalPages; i++) {
-        let text = textCache.current[i]
-        // If not yet indexed by background scanner, load it dynamically
-        if (text === undefined) {
-          try {
-            const page = await pdfDocument.getPage(i)
-            const textContent = await page.getTextContent()
-            text = textContent.items
-              .map((item) => item.str || "")
-              .join(" ")
-              .trim()
-            textCache.current[i] = text
-          } catch (e) {
-            text = ""
-          }
-        }
-
-        if (text) {
-          const textLower = text.toLowerCase()
-          let score = 0
-          words.forEach((word) => {
-            if (textLower.includes(word)) {
-              score++
-            }
-          })
-          if (score > 0) {
-            matches.push({ page: i, score })
-          }
-        }
-      }
-
-      // Sort by score (number of matched keywords) descending
-      matches.sort((a, b) => b.score - a.score)
-      return matches.map((m) => m.page)
-    },
-    [pdfDocument]
-  )
-
-  // Extract text for a single page
-  const extractPageText = useCallback(
+  const extractPageTextInternal = useCallback(
     async (pageNumber: number): Promise<string> => {
       if (!pdfDocument) return ""
-      if (pageNumber < 1 || pageNumber > pdfDocument.numPages) return ""
-
-      // Return cached version if exists
-      if (textCache.current[pageNumber] !== undefined) {
-        return textCache.current[pageNumber]
-      }
-
+      if (textCache.current[pageNumber] !== undefined) return textCache.current[pageNumber]
       try {
+        console.log(`[usePdfText] extractPageTextInternal: Fetching page ${pageNumber} from PDF.js...`)
         const page = await pdfDocument.getPage(pageNumber)
         const textContent = await page.getTextContent()
-        
-        // Combine text items
-        const pageText = textContent.items
-          .map((item) => item.str || "")
-          .join(" ")
-          .trim()
-
-        textCache.current[pageNumber] = pageText
-        return pageText
-      } catch (error) {
-        console.error(`Failed to extract text for page ${pageNumber}:`, error)
+        const text = textContent.items.map((item) => item.str || "").join(" ").trim()
+        textCache.current[pageNumber] = text
+        return text
+      } catch (err) {
+        console.error(`[usePdfText] extractPageTextInternal: Failed to extract page ${pageNumber}`, err)
         return ""
       }
     },
     [pdfDocument]
   )
 
-  // Get text for a range of pages around current page (e.g. current, prev, next)
+  // Parallel sharded indexing — builds MiniSearch from all pages in one pass
+  const ensureSearchIndex = useCallback(async () => {
+    if (!pdfDocument) return
+
+    const totalPages = pdfDocument.numPages
+    if (indexedPageSet.current.size >= totalPages) return
+
+    if (!miniSearchRef.current) {
+      miniSearchRef.current = new MiniSearch({
+        fields: ["text"],
+        storeFields: ["pageNumber"],
+        idField: "id",
+      })
+    }
+
+    const missingPages: number[] = []
+    for (let i = 1; i <= totalPages; i++) {
+      if (!indexedPageSet.current.has(i)) {
+        missingPages.push(i)
+      }
+    }
+
+    if (missingPages.length === 0) return
+
+    console.log(`[usePdfText] Sharded indexing: ${missingPages.length} pages across 10 shards`)
+
+    // Distribute pages round-robin across N shards for uniform coverage
+    const N_SHARDS = 10
+    const shards: number[][] = Array.from({ length: N_SHARDS }, () => [])
+    for (let i = 0; i < missingPages.length; i++) {
+      shards[i % N_SHARDS].push(missingPages[i])
+    }
+
+    // Each shard extracts text concurrently, buffers results
+    const BATCH_SIZE = 10
+    const shardResults = await Promise.all(
+      shards.map(async (pages) => {
+        const docs: { id: number; pageNumber: number; text: string }[] = []
+        for (let i = 0; i < pages.length; i += BATCH_SIZE) {
+          const batch = pages.slice(i, i + BATCH_SIZE)
+          const results = await Promise.all(
+            batch.map(async (p) => {
+              const text = textCache.current[p] ?? await extractPageTextInternal(p)
+              return { id: p, pageNumber: p, text }
+            })
+          )
+          docs.push(...results)
+        }
+        return docs
+      })
+    )
+
+    // Commit to MiniSearch serially (its addAll is synchronous — would race on concurrent writes)
+    for (const docs of shardResults) {
+      const valid = docs.filter((d) => d.text.length > 0)
+      if (valid.length > 0) {
+        miniSearchRef.current!.addAll(valid)
+        valid.forEach((d) => indexedPageSet.current.add(d.id as number))
+      }
+    }
+
+    console.log(`[usePdfText] Sharded indexing completed. Total indexed: ${indexedPageSet.current.size} / ${totalPages}`)
+  }, [pdfDocument, extractPageTextInternal])
+
+  const indexPages = useCallback(
+    async (pages: number[]) => {
+      if (!pdfDocument) return
+
+      if (!miniSearchRef.current) {
+        miniSearchRef.current = new MiniSearch({
+          fields: ["text"],
+          storeFields: ["pageNumber"],
+          idField: "id",
+        })
+      }
+
+      const totalPages = pdfDocument.numPages
+      const missingPages = pages.filter(
+        (p) => p >= 1 && p <= totalPages && !indexedPageSet.current.has(p)
+      )
+
+      if (missingPages.length === 0) return
+
+      console.log(`[usePdfText] Indexing pages on demand: [${missingPages.join(", ")}]`)
+
+      const docs = await Promise.all(
+        missingPages.map(async (p) => {
+          const text = textCache.current[p] ?? (await extractPageTextInternal(p))
+          return { id: p, pageNumber: p, text }
+        })
+      )
+
+      const valid = docs.filter((d) => d.text.length > 0)
+      if (valid.length > 0) {
+        miniSearchRef.current.addAll(valid)
+        valid.forEach((d) => indexedPageSet.current.add(d.id as number))
+      }
+    },
+    [pdfDocument, extractPageTextInternal]
+  )
+
+  const searchPages = useCallback(
+    async (query: string, signal?: AbortSignal, allowedPages?: number[]): Promise<{ page: number; score: number }[]> => {
+      if (!pdfDocument) return []
+      const cleanQuery = query.trim()
+      if (!cleanQuery) return []
+      console.log(`[usePdfText] searchPages: Executing search for query: "${cleanQuery}"`)
+
+      if (searchDocument) {
+        try {
+          const rawWords = cleanQuery.toLowerCase().replace(/[?,.:;!]/g, "").split(/\s+/).filter(Boolean)
+          const keywords = removeStopwords(rawWords).filter((w) => w.length >= 3)
+          console.log(`[usePdfText] Search terms:`, keywords)
+
+          // 2. Derive prefix/stem search terms for the candidate match scan
+          const candidateSearchTerms = keywords.map((word) => {
+            if (word.length >= 6) {
+              return word.slice(0, Math.max(4, Math.floor(word.length * 0.6)))
+            }
+            return word
+          })
+
+          // 3. Scan the document for matched pages using the fast legacy search
+          const searchPromises = candidateSearchTerms.map((term) =>
+            searchDocument(term, signal).catch(() => [])
+          )
+          const results = await Promise.all(searchPromises)
+
+          const pageHitsMap = new Map<number, number>()
+          for (const hitList of results) {
+            for (const hit of hitList) {
+              pageHitsMap.set(hit.page, (pageHitsMap.get(hit.page) || 0) + hit.hits)
+            }
+          }
+
+          // 4. Sort candidates by hit count and take the top 15 pages to keep search fast
+          let sortedCandidates = Array.from(pageHitsMap.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([page]) => page)
+
+          if (allowedPages) {
+            sortedCandidates = sortedCandidates.filter((p) => allowedPages.includes(p))
+          }
+          sortedCandidates = sortedCandidates.slice(0, 15)
+
+          console.log(`[usePdfText] Candidate pages found: [${sortedCandidates.join(", ")}]`)
+
+          if (sortedCandidates.length > 0) {
+            // 5. Index only these candidate pages into MiniSearch on the fly
+            await indexPages(sortedCandidates)
+          }
+        } catch (err) {
+          console.error(`[usePdfText] On-demand search failed, falling back to full index`, err)
+          await ensureSearchIndex()
+        }
+      } else {
+        // Fallback: index the entire document if searchDocument is not passed
+        await ensureSearchIndex()
+      }
+
+      const mini = miniSearchRef.current
+      if (!mini) return []
+
+      const results = mini.search(cleanQuery, {
+        combineWith: "OR",
+        prefix: true,
+        bm25: { b: 0.3, k: 1.2, d: 0.5 },
+      })
+      console.log(
+        `[usePdfText] searchPages: Search completed. Found ${results.length} matches.`,
+        results.map((r) => `Page ${r.id} (score: ${r.score.toFixed(2)})`)
+      )
+
+      return results.map((r) => ({ page: Number(r.id), score: r.score }))
+    },
+    [pdfDocument, searchDocument, ensureSearchIndex, indexPages]
+  )
+
+  const extractPageText = useCallback(
+    async (pageNumber: number): Promise<string> => {
+      if (!pdfDocument) return ""
+      if (pageNumber < 1 || pageNumber > pdfDocument.numPages) return ""
+      return extractPageTextInternal(pageNumber)
+    },
+    [pdfDocument, extractPageTextInternal]
+  )
+
   const getContextText = useCallback(
     async (currentPage: number, range = 1): Promise<string> => {
       if (!pdfDocument) return ""
-      
       const startPage = Math.max(1, currentPage - range)
       const endPage = Math.min(pdfDocument.numPages, currentPage + range)
-      
-      const pagesPromises: Promise<{ page: number; text: string }>[] = []
-      for (let p = startPage; p <= endPage; p++) {
-        pagesPromises.push(
-          extractPageText(p).then((text) => ({ page: p, text }))
+      const results = await Promise.all(
+        Array.from({ length: endPage - startPage + 1 }, (_, i) =>
+          extractPageText(startPage + i).then((text) => ({ page: startPage + i, text }))
         )
-      }
-
-      const results = await Promise.all(pagesPromises)
-      
-      return results
-        .map((r) => `[Page ${r.page}]\n${r.text}`)
-        .join("\n\n")
+      )
+      return results.map((r) => `[Page ${r.page}]\n${r.text}`).join("\n\n")
     },
     [pdfDocument, extractPageText]
   )

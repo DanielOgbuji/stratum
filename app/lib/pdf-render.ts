@@ -2,7 +2,8 @@ import type { PDFDocumentProxy } from "~/types/engine"
 
 export async function renderPageToPng(
   pdfDocument: PDFDocumentProxy,
-  pageNumber: number
+  pageNumber: number,
+  width = 600
 ): Promise<string> {
   const page = await pdfDocument.getPage(pageNumber)
   const canvas = document.createElement("canvas")
@@ -10,7 +11,7 @@ export async function renderPageToPng(
   if (!context) throw new Error("Could not create 2d canvas context")
 
   const unscaledViewport = page.getViewport({ scale: 1 })
-  const scale = 600 / unscaledViewport.width
+  const scale = width / unscaledViewport.width
   const viewport = page.getViewport({ scale })
 
   canvas.width = viewport.width

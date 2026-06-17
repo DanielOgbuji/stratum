@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react"
-import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon, SpeakerHighIcon, SpeakerXIcon } from "@phosphor-icons/react"
+import { CircleNotchIcon, CopyIcon, CheckIcon, PlayIcon, SpeakerHighIcon, SpeakerXIcon, ArrowCounterClockwiseIcon } from "@phosphor-icons/react"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "~/components/ui/popover"
 import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
@@ -18,6 +18,7 @@ interface AIChatMessagesProps {
   isSpeaking?: boolean
   speakingText?: string | null
   speakingCharIndex?: number | null
+  onRevertMessage?: (index: number) => void
 }
 
 function CopyButton({ text }: Readonly<{ text: string }>) {
@@ -106,6 +107,7 @@ export function AIChatMessages({
   isSpeaking = false,
   speakingText = null,
   speakingCharIndex = null,
+  onRevertMessage,
 }: Readonly<AIChatMessagesProps>) {
   return (
     <div className="min-h-0 flex-1">
@@ -114,8 +116,8 @@ export function AIChatMessages({
           {messages.map((message, index) => {
             const isSystemAction =
               message.role === "model" &&
-              message.content.startsWith("*(") &&
-              message.content.endsWith(")*")
+              message.content?.startsWith("*(") &&
+              message.content?.endsWith(")*")
 
             let messageStyle = "border-transparent bg-muted text-foreground"
             if (message.role === "user") {
@@ -164,6 +166,16 @@ export function AIChatMessages({
                 )}
                 <span className="text-[10px] text-muted-foreground select-none flex items-center flex-wrap gap-y-1 gap-x-2">
                   {message.role === "user" && <CopyButton text={message.content} />}
+                  {message.role === "user" && onRevertMessage && (
+                    <button
+                      type="button"
+                      onClick={() => onRevertMessage(index)}
+                      className="inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer focus-visible:outline-none text-muted-foreground"
+                      title="Revert and edit this message"
+                    >
+                      <ArrowCounterClockwiseIcon className="size-3" />
+                    </button>
+                  )}
                   <span>
                     {message.timestamp.toLocaleTimeString([], {
                       hour: "2-digit",
@@ -254,8 +266,7 @@ export function AIChatMessages({
           })}
           {isLoading && (
             <div className="flex items-center gap-2 self-start rounded-none border border-border bg-muted p-2.5 text-xs text-muted-foreground">
-              <CircleNotchIcon className="size-3.5 animate-spin text-primary" />
-              <span>Thinking...</span>
+              <span className="t-shimmer text-medium" data-text="Thinking...">Thinking...</span>
             </div>
           )}
           <div ref={scrollRef} />

@@ -5,6 +5,7 @@ import {
   GearIcon,
   MoonStarsIcon,
   SunIcon,
+  MagnifyingGlassIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import { InstallAppButton } from "~/components/ui/install-button"
@@ -20,12 +21,14 @@ interface ViewerHeaderProps {
   source: ViewerSource
   onCloseDocument: () => void
   onToggleSettings: () => void
+  onSearch?: () => void
 }
 
 export function ViewerHeader({
   source,
   onCloseDocument,
   onToggleSettings,
+  onSearch,
 }: Readonly<ViewerHeaderProps>) {
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
@@ -85,14 +88,26 @@ export function ViewerHeader({
           </Button>
 
         {hasDocument && (
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            onClick={onToggleSettings}
-            aria-label="Settings"
-          >
-            <GearIcon className="size-5" />
-          </Button>
+          <>
+            {onSearch && (
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                onClick={onSearch}
+                aria-label="Search"
+              >
+                <MagnifyingGlassIcon className="size-5" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              onClick={onToggleSettings}
+              aria-label="Settings"
+            >
+              <GearIcon className="size-5" />
+            </Button>
+          </>
         )}
       </div>
     </header>

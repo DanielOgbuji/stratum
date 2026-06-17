@@ -53,6 +53,7 @@ export function AIAssistantContainer({
       onCancelListening={() => chat.stopListening(true)}
       onStopListening={() => chat.stopListening(false)}
       onSendMessage={chat.sendMessage}
+      onAbort={chat.abortGeneration}
       onSpeak={chat.speak}
       isSpeakingLoading={chat.isSpeakingLoading}
       isSpeaking={chat.isSpeaking}
@@ -61,6 +62,7 @@ export function AIAssistantContainer({
       onPageSelect={onPageSelect}
       onClearChat={chat.clearChat}
       onQuickAction={chat.quickAction}
+      onRevertMessage={chat.revertToMessage}
       hasOutline={Boolean(outline && outline.length > 0)}
       currentPage={currentPage}
       pinnedPages={chat.pinnedPages}
@@ -83,8 +85,6 @@ export function AIAssistantContainer({
       toggleVisualPage={chat.toggleVisualPage}
       referencedPages={chat.referencedPages}
       onRemoveReferencedPage={chat.removeReferencedPage}
-      embeddingIndexedCount={chat.embeddingIndexedCount}
-      embeddingTotalCount={chat.embeddingTotalCount}
       // Sessions
       sessions={chat.sessions}
       currentSessionId={chat.currentSessionId}

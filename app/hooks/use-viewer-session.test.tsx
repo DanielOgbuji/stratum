@@ -22,13 +22,14 @@ describe("useViewerSession", () => {
 
     const { result } = renderHook(() => useViewerSession())
 
-    await waitFor(() => expect(result.current.isLoaded).toBe(true))
-
-    expect(result.current.options).toMatchObject({
-      ...DEFAULT_VIEWER_OPTIONS,
-      backgroundColor: "#fefefe",
-      maxDPI: 4,
+    await waitFor(() => {
+      expect(result.current.options).toMatchObject({
+        ...DEFAULT_VIEWER_OPTIONS,
+        backgroundColor: "#fefefe",
+        maxDPI: 4,
+      })
     })
+
     expect(result.current.isSettingsOpen).toBe(true)
   })
 
@@ -37,8 +38,6 @@ describe("useViewerSession", () => {
       type: "application/pdf",
     })
     const { result } = renderHook(() => useViewerSession())
-
-    await waitFor(() => expect(result.current.isLoaded).toBe(true))
 
     act(() => {
       result.current.updateOptions({
@@ -75,8 +74,6 @@ describe("useViewerSession", () => {
   it("stores StoredFileMeta instead of raw File object", async () => {
     await resetDatabase()
     const { result } = renderHook(() => useViewerSession())
-
-    await waitFor(() => expect(result.current.isLoaded).toBe(true))
 
     act(() => {
       result.current.openDocument(new File(["data"], "test.pdf", { type: "application/pdf" }))

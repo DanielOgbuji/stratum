@@ -28,6 +28,7 @@ export function useHomeViewer() {
     onPageSelect: viewer.gotoPage,
     isOpen: isAiOpen,
     onHighlightChange: setHighlight,
+    searchDocument: viewer.aiSearchDocument,
   })
 
   React.useEffect(() => {
@@ -63,8 +64,9 @@ export function useHomeViewer() {
   }, [session])
 
   const toggleAi = React.useCallback(() => {
+    chat.exitStepper()
     setIsAiOpen((open) => !open)
-  }, [])
+  }, [chat])
 
   const closeAi = React.useCallback(() => {
     setIsAiOpen(false)

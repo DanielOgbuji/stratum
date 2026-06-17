@@ -2,7 +2,7 @@ import * as React from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import type { ViewerOptions } from "~/hooks/use-stratum-viewer"
-import { GearIcon, BookOpenIcon, BugIcon, XIcon } from "@phosphor-icons/react"
+import { GearIcon, BookOpenIcon, RulerIcon, XIcon } from "@phosphor-icons/react"
 import { SettingsGeneral } from "./settings-general"
 import { SettingsFlipbook } from "./settings-flipbook"
 import { SettingsTesting } from "./settings-testing"
@@ -80,8 +80,8 @@ export function SettingsSidebar({
             Book
           </TabsTrigger>
           <TabsTrigger value="testing">
-            <BugIcon />
-            Test
+            <RulerIcon />
+            Render
           </TabsTrigger>
         </TabsList>
 

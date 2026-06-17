@@ -7,6 +7,7 @@ import {
 } from "./gemini-keys"
 import { tryModels } from "./try-models"
 import { GeminiError } from "~/lib/gemini-error"
+import { db } from "~/lib/db"
 
 let currentKeyIndex = 0
 
@@ -16,6 +17,9 @@ type GeminiRequestOptions = Omit<RequestInit, "headers" | "body"> & {
 }
 
 export const GEMINI_MODELS = [
+  "models/gemini-2.5-flash:generateContent",
+  "models/gemini-2.5-pro:generateContent",
+  "models/gemini-1.5-pro:generateContent",
   "models/gemini-3.1-flash-lite:generateContent",
   "models/gemini-2.5-flash-lite:generateContent",
 ]
@@ -53,37 +57,33 @@ interface RequestLogEntry {
   tokens: number
 }
 
-function getRequestLogs(): RequestLogEntry[] {
-  if (typeof window === "undefined") return []
-  try {
-    const raw = localStorage.getItem("stratum_gemini_request_logs")
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as RequestLogEntry[]
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000 // Cutoff logs older than 24 hours
-    return parsed.filter((entry) => entry.timestamp > cutoff)
-  } catch {
-    return []
-  }
+let inMemoryLogs: RequestLogEntry[] = []
+if (typeof window !== "undefined") {
+  db.requestLogs
+    .toArray()
+    .then((logs) => {
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000
+      inMemoryLogs = logs.filter((l) => l.timestamp > cutoff)
+    })
+    .catch((err) => console.error("Failed to load request logs from Dexie:", err))
 }
 
-function saveRequestLogs(logs: RequestLogEntry[]) {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.setItem("stratum_gemini_request_logs", JSON.stringify(logs))
-  } catch (e) {
-    console.error("Failed to save request logs:", e)
-  }
+function getRequestLogs(): RequestLogEntry[] {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000
+  return inMemoryLogs.filter((entry) => entry.timestamp > cutoff)
 }
 
 function logRequest(keyIndex: number, model: string, tokens: number) {
-  const logs = getRequestLogs()
-  logs.push({
-    timestamp: Date.now(),
-    keyIndex,
-    model,
-    tokens,
-  })
-  saveRequestLogs(logs)
+  const timestamp = Date.now()
+  const entry: RequestLogEntry = { timestamp, keyIndex, model, tokens }
+  inMemoryLogs.push(entry)
+
+  const cutoff = timestamp - 24 * 60 * 60 * 1000
+  inMemoryLogs = inMemoryLogs.filter((l) => l.timestamp > cutoff)
+
+  if (typeof window !== "undefined") {
+    db.requestLogs.add(entry).catch((err) => console.error("Failed to persist request log:", err))
+  }
 }
 
 export function logApiRequest(keyIndex: number, model: string, tokens: number) {
@@ -93,7 +93,6 @@ export function logApiRequest(keyIndex: number, model: string, tokens: number) {
 export interface KeyQuotaStatus {
   keyIndex: number
   keyName: string
-  embedding: { rpmUsed: number; tpmUsed: number; rpdUsed: number }
   generation: { rpmUsed: number; tpmUsed: number; rpdUsed: number }
 }
 
@@ -108,21 +107,14 @@ export function getApiKeysStatus(): KeyQuotaStatus[] {
   return keys.map((apiKey, keyIdx) => {
     const keyName = resolveKeyName(apiKey, keyIdx)
     const keyLogs = logs.filter((l) => l.keyIndex === keyIdx)
-    const embedLogs = keyLogs.filter((l) => l.model.includes("embedding"))
-    const genLogs = keyLogs.filter((l) => !l.model.includes("embedding"))
 
     return {
       keyIndex: keyIdx,
       keyName,
-      embedding: {
-        rpmUsed: embedLogs.filter((l) => l.timestamp > oneMinuteAgo).length,
-        tpmUsed: embedLogs.filter((l) => l.timestamp > oneMinuteAgo).reduce((acc, l) => acc + l.tokens, 0),
-        rpdUsed: embedLogs.filter((l) => l.timestamp > oneDayAgo).length,
-      },
       generation: {
-        rpmUsed: genLogs.filter((l) => l.timestamp > oneMinuteAgo).length,
-        tpmUsed: genLogs.filter((l) => l.timestamp > oneMinuteAgo).reduce((acc, l) => acc + l.tokens, 0),
-        rpdUsed: genLogs.filter((l) => l.timestamp > oneDayAgo).length,
+        rpmUsed: keyLogs.filter((l) => l.timestamp > oneMinuteAgo).length,
+        tpmUsed: keyLogs.filter((l) => l.timestamp > oneMinuteAgo).reduce((acc, l) => acc + l.tokens, 0),
+        rpdUsed: keyLogs.filter((l) => l.timestamp > oneDayAgo).length,
       },
     }
   })
@@ -143,48 +135,70 @@ export async function fetchGeminiContent(
   return tryModels(orderedModels, async (modelPath) =>
     geminiCoordinator.execute("chat", estTokens, async (apiKey, keyIndex, keyName, release) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
-      const res = await fetch(url, {
-        ...options,
-        headers: {
-          "Content-Type": "application/json",
-          ...options.headers,
-        },
-        body: JSON.stringify(options.body),
-      })
 
-      if (res.ok) {
-        activeModel = modelPath
-        currentKeyIndex = keyIndex
+      const MAX_RETRIES = 3
+      let lastError: Error | null = null
 
-        let totalTokens = 1000
-        try {
-          const resClone = res.clone()
-          const data = await resClone.json()
-          totalTokens = data.usageMetadata?.totalTokenCount || 1000
-          logRequest(keyIndex, modelPath, totalTokens)
-        } catch {
-          logRequest(keyIndex, modelPath, 1000)
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt - 1)))
         }
-        release(totalTokens)
+
+        const res = await fetch(url, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            ...options.headers,
+          },
+          body: JSON.stringify(options.body),
+        })
+
+        if (res.ok) {
+          activeModel = modelPath
+          currentKeyIndex = keyIndex
+
+          let totalTokens = 1000
+          try {
+            const resClone = res.clone()
+            const data = await resClone.json()
+            totalTokens = data.usageMetadata?.totalTokenCount || 1000
+            logRequest(keyIndex, modelPath, totalTokens)
+          } catch {
+            logRequest(keyIndex, modelPath, 1000)
+          }
+          release(totalTokens)
+          return res
+        }
+
+        const errorText = await res.clone().text()
+
+        if (res.status === 503) {
+          lastError = new Error(`Model overloaded (503), attempt ${attempt + 1}/${MAX_RETRIES + 1}`)
+          continue
+        }
+
+        const isModelNotFoundError =
+          res.status === 404 ||
+          (res.status === 400 &&
+            (errorText.includes("not found") ||
+              errorText.includes("not supported")))
+
+        if (isModelNotFoundError) {
+          release(estTokens)
+          throw new GeminiError("MODEL_NOT_FOUND", "MODEL_NOT_FOUND")
+        }
+
+        if (isQuotaOrKeyError(res, errorText)) {
+          release(estTokens)
+          throw new GeminiError(`Quota limit reached (Status ${res.status})`, "QUOTA_EXHAUSTED")
+        }
+
+        release(estTokens)
         return res
       }
 
-      const errorText = await res.clone().text()
-      const isModelNotFoundError =
-        res.status === 404 ||
-        (res.status === 400 &&
-          (errorText.includes("not found") ||
-            errorText.includes("not supported")))
-
-      if (isModelNotFoundError) {
-        throw new GeminiError("MODEL_NOT_FOUND", "MODEL_NOT_FOUND")
-      }
-
-      if (isQuotaOrKeyError(res, errorText)) {
-        throw new GeminiError(`Quota limit reached (Status ${res.status})`, "QUOTA_EXHAUSTED")
-      }
-
-      return res
+      release(estTokens)
+      throw lastError || new Error("Gemini request failed after retries")
     })
   , "models")
 }
@@ -207,22 +221,25 @@ export function getCoordinatorCooldown(modality: GeminiModality = "chat"): { sec
   }
 }
 
+export const GEMINI_EMBEDDING_MODELS = [
+  "models/gemini-embedding-001",
+  "models/text-embedding-004",
+]
+
 export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
   assertGeminiApiKeys()
   const estTokens = Math.ceil(text.length / 4)
 
-  return geminiCoordinator.execute(
-    "embed",
-    estTokens,
-    async (apiKey, keyIndex, keyName, release) => {
-      const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:embedContent?key=${apiKey}`
+  return tryModels(GEMINI_EMBEDDING_MODELS, async (modelPath) =>
+    geminiCoordinator.execute("embed", estTokens, async (apiKey, keyIndex, keyName, release) => {
+      const url = `https://generativelanguage.googleapis.com/v1/${modelPath}:embedContent?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "models/gemini-embedding-001",
+          model: modelPath,
           content: {
             parts: [{ text }],
           },
@@ -233,72 +250,89 @@ export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
         const data = (await response.json()) as {
           embedding: { values: number[] }
         }
-        logRequest(keyIndex, "models/gemini-embedding-001", estTokens)
-        currentKeyIndex = keyIndex
+        logRequest(keyIndex, modelPath, estTokens)
         release(estTokens)
         return data.embedding.values
       }
 
       const errorText = await response.clone().text()
       if (isQuotaOrKeyError(response, errorText)) {
+        release(estTokens)
         throw new GeminiError(`Embedding API quota limit reached`, "QUOTA_EXHAUSTED")
       }
+      release(estTokens)
       throw new GeminiError(
         `Embedding API error: ${response.statusText}. Details: ${errorText}`,
         "API_ERROR"
       )
-    }
-  )
+    })
+  , "models")
 }
 
 export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<number[][]> {
-  const keys = assertGeminiApiKeys()
-  const totalEstTokens = texts.reduce(
-    (acc, text) => acc + Math.ceil(text.length / 4),
-    0
-  )
+  const BATCH_LIMIT = 100
+  const results: number[][] = []
 
-  const maxRetries = Math.max(keys.length, 5)
+  const chunks: string[][] = []
+  for (let i = 0; i < texts.length; i += BATCH_LIMIT) {
+    chunks.push(texts.slice(i, i + BATCH_LIMIT))
+  }
 
-  return geminiCoordinator.execute(
-    "embed",
-    totalEstTokens,
-    async (apiKey, keyIndex, keyName, release) => {
-      const url = `https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001:batchEmbedContents?key=${apiKey}`
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          requests: texts.map((text) => ({
-            model: "models/gemini-embedding-001",
-            content: {
-              parts: [{ text }],
-            },
-          })),
-        }),
-      })
+  console.log(`[gemini-client] fetchGeminiEmbeddingsBatch: Chunked ${texts.length} inputs into ${chunks.length} batches of max ${BATCH_LIMIT}`)
 
-      if (response.ok) {
-        const data = (await response.json()) as {
-          embeddings: { values: number[] }[]
+  for (let c = 0; c < chunks.length; c++) {
+    const chunkTexts = chunks[c]
+    const keys = assertGeminiApiKeys()
+    const totalEstTokens = chunkTexts.reduce(
+      (acc, text) => acc + Math.ceil(text.length / 4),
+      0
+    )
+    const maxRetries = Math.max(keys.length, 5)
+
+    const chunkResults = await tryModels(GEMINI_EMBEDDING_MODELS, async (modelPath) =>
+      geminiCoordinator.execute("embed", totalEstTokens, async (apiKey, keyIndex, keyName, release) => {
+        const url = `https://generativelanguage.googleapis.com/v1/${modelPath}:batchEmbedContents?key=${apiKey}`
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            requests: chunkTexts.map((text) => ({
+              model: modelPath,
+              content: {
+                parts: [{ text }],
+              },
+            })),
+          }),
+        })
+
+        if (response.ok) {
+          const data = (await response.json()) as {
+            embeddings: { values: number[] }[]
+          }
+          logRequest(keyIndex, modelPath, totalEstTokens)
+          release(totalEstTokens)
+          return data.embeddings.map((emb) => emb.values)
         }
-        logRequest(keyIndex, "models/gemini-embedding-001", totalEstTokens)
-        currentKeyIndex = keyIndex
-        release(totalEstTokens)
-        return data.embeddings.map((emb) => emb.values)
-      }
 
-      const errorText = await response.clone().text()
-      if (isQuotaOrKeyError(response, errorText)) {
-        throw new GeminiError(`Batch Embedding API quota limit reached`, "QUOTA_EXHAUSTED")
-      }
-      throw new GeminiError(
-        `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`,
-        "API_ERROR"
-      )
-    },
-    maxRetries
-  )
+        const errorText = await response.clone().text()
+        if (isQuotaOrKeyError(response, errorText)) {
+          release(totalEstTokens)
+          throw new GeminiError(`Batch Embedding API quota limit reached`, "QUOTA_EXHAUSTED")
+        }
+        release(totalEstTokens)
+        throw new GeminiError(
+          `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`,
+          "API_ERROR"
+        )
+      }, maxRetries)
+    , "models")
+
+    results.push(...chunkResults)
+  }
+
+  return results
 }
+
+

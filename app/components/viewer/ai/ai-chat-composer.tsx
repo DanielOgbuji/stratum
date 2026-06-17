@@ -13,6 +13,7 @@ import {
   PaperPlaneRightIcon,
   PlusIcon,
   PushPinIcon,
+  Stop,
   XIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
@@ -45,6 +46,7 @@ interface AIChatComposerProps {
   suggestions: PageSuggestion[]
   suggestionIndex: number
   canSend: boolean
+  onAbort: () => void
   onSubmit: SubmitEventHandler<HTMLFormElement>
   onInputChange: ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>
   onInputKeyDown: KeyboardEventHandler<HTMLInputElement | HTMLTextAreaElement>
@@ -145,6 +147,7 @@ export function AIChatComposer({
   suggestions,
   suggestionIndex,
   canSend,
+  onAbort,
   onSubmit,
   onInputChange,
   onInputKeyDown,
@@ -302,6 +305,7 @@ export function AIChatComposer({
             isListening ? "Listening..." : "Ask AI or type @ to pin..."
           }
           disabled={disabled || isLoading || isListening}
+          spellCheck
           rows={1}
           className="min-h-9 max-h-18 w-full resize-none rounded-none border border-border bg-background px-3 py-2.25 text-xs transition-all duration-300 outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-xs dark:bg-input/30"
         />
@@ -339,14 +343,26 @@ export function AIChatComposer({
                 )}
               </Button>
             )}
-            <Button
-              type="submit"
-              size="icon"
-              disabled={!canSend}
-              className="h-9 w-9 rounded-none bg-primary text-primary-foreground shadow-sm"
-            >
-              <PaperPlaneRightIcon className="size-4" />
-            </Button>
+            {isLoading ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="destructive"
+                onClick={onAbort}
+                className="h-9 w-9 rounded-none shadow-sm"
+              >
+                <Stop className="size-4" />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                size="icon"
+                disabled={!canSend}
+                className="h-9 w-9 rounded-none bg-primary text-primary-foreground shadow-sm"
+              >
+                <PaperPlaneRightIcon className="size-4" />
+              </Button>
+            )}
           </div>
         </div>
       </form>

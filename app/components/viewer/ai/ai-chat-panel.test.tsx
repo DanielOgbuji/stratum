@@ -59,8 +59,6 @@ const baseProps = {
   toggleVisualPage: vi.fn(),
   referencedPages: [],
   onRemoveReferencedPage: vi.fn(),
-  embeddingIndexedCount: 0,
-  embeddingTotalCount: 10,
   sessions: [
     {
       id: "session-1",
@@ -82,6 +80,7 @@ const baseProps = {
   onSwitchSession: vi.fn(),
   onDeleteSession: vi.fn(),
   onRenameSession: vi.fn(),
+  onAbort: vi.fn(),
 }
 
 describe("AIChatPanel", () => {
@@ -124,21 +123,6 @@ describe("AIChatPanel", () => {
     const errorMsg = "Microphone access denied"
     render(<AIChatPanel {...baseProps} speechError={errorMsg} />)
     expect(screen.getByText(errorMsg)).toBeInTheDocument()
-  })
-
-  it("shows pages embedded count in info panel", async () => {
-    render(
-      <AIChatPanel
-        {...baseProps}
-        embeddingIndexedCount={4}
-        embeddingTotalCount={10}
-      />
-    )
-    const user = userEvent.setup()
-    await user.click(screen.getByTitle("API Info"))
-    expect(screen.getByText("Pages Embedded")).toBeInTheDocument()
-    expect(screen.getByText("4")).toBeInTheDocument()
-    expect(screen.getByText("/ 10")).toBeInTheDocument()
   })
 
   it("renders history tab with session list", async () => {

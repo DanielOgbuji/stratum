@@ -140,8 +140,8 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
   , "speech synthesis models")
 }
 
-export function cleanSpeechText(text: string): string {
-  return text
+export function cleanSpeechText(text: string | undefined): string {
+  return (text ?? "")
     .replace(/\$/g, "")
     .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
     .replace(/\\[a-zA-Z]+/g, " ")

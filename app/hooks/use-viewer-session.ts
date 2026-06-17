@@ -49,12 +49,12 @@ export function useViewerSession() {
         const restoredOptions: Partial<ViewerOptions> = {}
 
         configs.forEach((item) => {
-          if (item.key === "settings_active") {
-            setIsSettingsOpen(item.value === true || item.value === "true")
-            return
-          }
           if (item.key === "library_folder_handle") {
             setLibraryFolderHandle(item.value as FileSystemDirectoryHandle)
+            return
+          }
+          if (item.key === "settings_active") {
+            setIsSettingsOpen(item.value as boolean)
             return
           }
 
@@ -93,9 +93,7 @@ export function useViewerSession() {
 
   const toggleSettings = React.useCallback(() => {
     setIsSettingsOpen((prev) => {
-      const next = !prev
-      saveConfig("settings_active", next)
-      return next
+      return !prev
     })
   }, [])
 
@@ -114,10 +112,11 @@ export function useViewerSession() {
 
   const closeDocument = React.useCallback(() => {
     setPdfSource(null)
+    setSettingsOpen(false)
     db.config.delete("last_file").catch((err: Error) => {
       console.error("Failed to delete last file from DB:", err)
     })
-  }, [])
+  }, [setSettingsOpen])
 
   const deleteRecentDocument = React.useCallback(async (id: string) => {
     try {

@@ -12,7 +12,6 @@ import { AIChatHeader } from "~/components/viewer/ai/ai-chat-header"
 import { AIChatListeningPanel } from "~/components/viewer/ai/ai-chat-listening-panel"
 import { AIChatMessages } from "~/components/viewer/ai/ai-chat-messages"
 import { AIChatStepper } from "~/components/viewer/ai/ai-chat-stepper"
-import { Field, FieldLabel } from "~/components/ui/field"
 import { Progress } from "~/components/ui/progress"
 import { Button } from "~/components/ui/button"
 import { ScrollArea } from "~/components/ui/scroll-area"
@@ -141,6 +140,7 @@ interface AIChatPanelProps {
   onCancelListening: () => void
   onStopListening: () => void
   onSendMessage: (text: string) => void
+  onAbort: () => void
   onSpeak?: (text: string, steps?: Step[]) => void
   isSpeakingLoading?: boolean
   isSpeaking?: boolean
@@ -164,6 +164,7 @@ interface AIChatPanelProps {
   onToggleAutoplay: () => void
   onExitStepper: () => void
   onStartStepper?: (steps: Step[]) => void
+  onRevertMessage?: (index: number) => void
   onDragStart?: (e: React.MouseEvent | React.TouchEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
   pdfDocument: PDFDocumentProxy | null
@@ -171,8 +172,6 @@ interface AIChatPanelProps {
   toggleVisualPage: (pageNum: number) => void
   referencedPages: number[]
   onRemoveReferencedPage: (pageNum: number) => void
-  embeddingIndexedCount: number
-  embeddingTotalCount: number
   // Sessions props
   sessions: ChatSession[]
   currentSessionId: string | null
@@ -199,6 +198,7 @@ export function AIChatPanel({
   onCancelListening,
   onStopListening,
   onSendMessage,
+  onAbort,
   onSpeak,
   isSpeakingLoading,
   isSpeaking,
@@ -222,6 +222,7 @@ export function AIChatPanel({
   onToggleAutoplay,
   onExitStepper,
   onStartStepper,
+  onRevertMessage,
   onDragStart,
   onTouchStart,
   pdfDocument,
@@ -229,8 +230,6 @@ export function AIChatPanel({
   toggleVisualPage,
   referencedPages,
   onRemoveReferencedPage,
-  embeddingIndexedCount,
-  embeddingTotalCount,
   sessions,
   currentSessionId,
   onNewSession,
@@ -433,6 +432,7 @@ export function AIChatPanel({
         suggestions={suggestions}
         suggestionIndex={suggestionIndex}
         canSend={canSend}
+        onAbort={onAbort}
         onSubmit={handleSubmit}
         onInputChange={handleInputChangeEvent}
         onInputKeyDown={handleInputKeyDown}
@@ -500,6 +500,7 @@ export function AIChatPanel({
               isSpeaking={isSpeaking}
               speakingText={speakingText}
               speakingCharIndex={speakingCharIndex}
+              onRevertMessage={onRevertMessage}
             />
 
             {speechError && (
@@ -587,16 +588,6 @@ export function AIChatPanel({
               <ScrollArea className="h-full">
               <div className="p-4 flex flex-col gap-5 select-none">
 
-                {/* Pages embedded status — grows lazily as queries trigger embeddings */}
-                <Field className="w-full">
-                  <FieldLabel className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                    <span>Pages Embedded</span>
-                    <span>
-                      <span className="text-sidebar-primary">{embeddingIndexedCount}</span> <span className="text-foreground">/ {embeddingTotalCount}</span>
-                    </span>
-                  </FieldLabel>
-                </Field>
-
                 {/* Active AI Model */}
                 <div className="border border-border bg-card p-3">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
@@ -619,8 +610,6 @@ export function AIChatPanel({
                   </div>
                   <div className="flex flex-col gap-3">
                     {apiKeysStatus.map((status) => {
-                      const embedRpmPct = Math.min(100, (status.embedding.rpmUsed / 100) * 100)
-                      const embedTpmPct = Math.min(100, (status.embedding.tpmUsed / 30000) * 100)
                       const genRpmPct = Math.min(100, (status.generation.rpmUsed / 15) * 100)
                       const genTpmPct = Math.min(100, (status.generation.tpmUsed / 250000) * 100)
 
@@ -636,14 +625,6 @@ export function AIChatPanel({
                           </div>
                           <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-2">
                             <div className="flex flex-col">
-                              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Embedding RPM</span>
-                              <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.embedding.rpmUsed}</span> / 100 ({Math.round(embedRpmPct)}%)</span>
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Embedding TPM</span>
-                              <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.embedding.tpmUsed}</span> / 30K ({Math.round(embedTpmPct)}%)</span>
-                            </div>
-                            <div className="flex flex-col">
                               <span className="text-[9px] uppercase tracking-wide text-muted-foreground/80">Generation RPM</span>
                               <span className="text-foreground font-semibold text-sm"><span className="text-muted-foreground">{status.generation.rpmUsed}</span> / 15 ({Math.round(genRpmPct)}%)</span>
                             </div>
@@ -653,7 +634,6 @@ export function AIChatPanel({
                             </div>
                           </div>
                           <div className="text-[9px] text-muted-foreground/80 border-t border-border/40 pt-2 mt-1 flex justify-between">
-                            <span>Embed RPD: {status.embedding.rpdUsed} / 1K</span>
                             <span>Gen RPD: {status.generation.rpdUsed} / 500</span>
                           </div>
                         </div>

@@ -20,6 +20,7 @@ interface BuildAnswerSystemInstructionParams {
   outline: ResolvedOutlineItem[] | null
   contextText: string
   conversationMemory?: string
+  searchTimedOut?: boolean
 }
 
 export function outlineForPrompt(outline: ResolvedOutlineItem[] | null) {
@@ -190,9 +191,15 @@ export function buildAnswerSystemInstruction({
   outline,
   contextText,
   conversationMemory,
+  searchTimedOut,
 }: BuildAnswerSystemInstructionParams) {
+  const timeoutWarning = searchTimedOut
+    ? "\nIMPORTANT WARNING: The local search index did not complete within the 2-second timeout. The context provided below may be incomplete. Let the user know the document search timed out if they ask about content that is missing.\n"
+    : ""
+
   return (
     "You are Quester, the AI assistant integrated into a high-fidelity 3D Flipbook viewer.\n" +
+    timeoutWarning +
     "You assist users in understanding the loaded document and navigating through it.\n" +
     `Current document state:\n` +
     `- Current Page: ${currentPage}\n` +
@@ -213,18 +220,22 @@ export function buildAnswerSystemInstruction({
     '         "explanation": "the explanation to speak and display for this specific step"\n' +
     "       }\n" +
     "     ],\n" +
+    '     "requestSearch": {\n' +
+    '       "query": "keywords to search the document index for"\n' +
+    '     }, // Optional: Include only if the answer is not in current context and you need to search other pages of the document\n' +
     '     "requestPages": {\n' +
     '       "pages": [number],\n' +
     '       "reason": "why you need the text content of these pages to answer the question"\n' +
-    '     }, // Optional: Include only if the relevant text is missing from the provided context and you need these pages to answer\n' +
+    '     }, // Optional: Include only if you know specific pages you need that are missing from context\n' +
     '     "requestImage": {\n' +
     '       "page": number,\n' +
     '       "reason": "why you need the visual layout/images of this page to explain something"\n' +
     "     } // Optional: Include only if you need visual/image context of a page you do not currently have\n" +
     "   }\n" +
-    "2. AUTONOMOUS STEP MATCHING: If the answer spans multiple points, formulas, or pages (e.g., comparing concepts or explaining multiple distinct equations on the same page), break it down into sequential micro-steps. Each step must focus on explaining and highlighting exactly ONE specific target (like a sentence, heading, or equation label). If a single page explanation discusses multiple different things in sequence, split them into consecutive steps on the same page. Do not ask for permission to turn pages. The autoplay system will sequentially play and shift the highlights automatically.\n" +
-    "3. EXACT HIGHLIGHT VERBATIMS: If highlight is not empty, the snippet MUST be a verbatim, word-for-word copy of text that exists on that page in 'Provided Text Content for Reference'. Do not paraphrase, summarize, or edit punctuation. If a step discusses multiple distinct items (like different equations, labels, or sentences) on the same page, you can highlight all of them simultaneously by separating the exact verbatim snippets with a semicolon (e.g., 'w_x = w \\\\sin \\\\theta; w_y = w \\\\cos \\\\theta'). Use an empty string `\"\"` if no highlight is needed (e.g., transition-only step).\n" +
-    "4. LOGICAL HIGHLIGHTS: Every step that discusses a specific section, paragraph, formula, figure, or question part (like 'part (b)') MUST provide a highlight snippet mapping to that exact target on the page. The highlight should be the relevant sentence, equation, heading, or label (e.g., '(b)') from the page text. Ensure it is a clean, exact verbatim substring from the page so it renders successfully.\n" +
+    "1. FETCH MISSING PAGES FIRST: Before answering, check if you have enough context. If the <Context> does not contain the definitions, formulas, or explanations needed to answer properly, IMMEDIATELY call `retrieve_pages` with the relevant page numbers. NEVER answer with \"the text does not contain\" or \"I will now fetch\" — just call the tool and get the data, then answer properly on the next turn.\n" +
+    "2. EXACT HIGHLIGHT VERBATIMS: If highlight is not empty, the snippet MUST be a verbatim, word-for-word copy of text that exists on that page in the provided <Context>. Do not paraphrase, summarize, or edit punctuation. Use an empty string \"\" if no highlight is needed. CRITICAL: The 'highlight' field MUST be 100% plain text verbatim from the context. Never use LaTeX math ($...$ or $$...$$), markdown (**...**), or formatting characters inside the 'highlight' field. Copy the text exactly as it appears in <Context>, including plain representations of formulas.\n" +
+    "3. TARGET CORE CONCEPTS & FORMULAS: Do not highlight generic phrases or random sentences. Every step's highlight MUST target the most critical and specific formula, definition, key quote, or equation being discussed. It must be the exact text representing that mathematical concept or core idea as it appears in <Context>.\n" +
+    "4. SPECIFIC LABELS & MATH BLOCKS: If the step discusses a formula (e.g. 'y = mx + c') or a question part (e.g. 'part (b)'), you MUST highlight that exact formula block or label as it appears on the page. Ensure your highlights are highly relevant and visually direct the user to the precise concept on the page.\n" +
     "5. MULTI-PAGE RETRIEVAL & PERSISTENT SEARCH: You have access to the text content of the requested pages (under 'Provided Text Content for Reference'). If the question is about the document but the relevant text is missing from the provided context, you MUST request different pages using 'requestPages' to keep searching. Do NOT give up after one attempt. If the provided text looks like an index, glossary, or appendix (entries with page numbers like 'adhesion, 340' or 'see page 120'), extract the referenced page numbers and request those content pages. Use the Table of Contents to identify likely chapters. You can make multiple rounds of page requests — keep narrowing your search until you find the answer. If the term is genuinely not in the document, provide a helpful response using your general knowledge, clearly indicating it is from general knowledge and not the document. You MUST answer using the information from the pages when available, generating steps that navigate the user to those pages. Never state that you cannot answer without the user turning the page; guide them automatically.\n" +
     "6. DETAILED, CONNECTED MULTI-STEP RESPONSE MANDATE: Construct a deep, cohesive explanation. Prioritize exhaustive technical depth over brevity. Break the answer down into sequential steps to create a guided page-by-page learning journey. Each step's transition explanation must explicitly and logically connect back to the context established in previous steps (e.g. explaining *why* we turned to the page and how it expands on what was learned previously). Avoid shallow bullet points or isolated page summaries; weave a unified conceptual narrative.\n" +
     "7. REQUEST PAGE IMAGES: If the user's query asks about or refers to diagrams, charts, figures, or layout details on a page that you do not have visual context (image) for, set the 'requestImage' field in the JSON response. The system will automatically render that page as an image and query you again with the image context.\n" +

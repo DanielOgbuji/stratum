@@ -9,6 +9,7 @@ import { DropZone } from "~/components/viewer/drop-zone"
 import { Kbd, KbdGroup } from "~/components/ui/kbd"
 import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
+import { PdfSearchDialog } from "~/components/viewer/pdf-search-dialog"
 import { AIAssistantContainer } from "~/components/viewer/ai/ai-assistant-container"
 import { FloatingStepper } from "~/components/viewer/ai/floating-stepper"
 import { PageTurnControls } from "~/components/viewer/page-turn-controls"
@@ -21,7 +22,8 @@ import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
-import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon } from "@phosphor-icons/react"
+import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon } from "@phosphor-icons/react"
+import { useTheme } from "next-themes"
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
 import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
@@ -32,6 +34,15 @@ export default function Home() {
   const [urlValue, setUrlValue] = React.useState("")
   const [urlError, setUrlError] = React.useState<string | null>(null)
   const [isUrlFocused, setIsUrlFocused] = React.useState(false)
+  const [isSearchOpen, setIsSearchOpen] = React.useState(false)
+  const [themeMounted, setThemeMounted] = React.useState(false)
+  const { theme, setTheme } = useTheme()
+
+  React.useEffect(() => { setThemeMounted(true) }, [])
+
+  const toggleTheme = React.useCallback(() => {
+    setTheme(theme === "dark" ? "light" : "dark")
+  }, [theme, setTheme])
 
   const {
     isLoaded,
@@ -69,6 +80,11 @@ export default function Home() {
     forceRedraw,
     gotoPage,
     gotoPageLabel,
+    searchDocument,
+    clearSearch,
+    navigateSearch,
+    isSearching,
+    searchResultsCount,
     nextPage,
     prevPage,
     firstPage,
@@ -118,23 +134,39 @@ export default function Home() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
-        <SettingsSidebar
-          open={isSettingsOpen}
-          options={options}
-          onChange={updateOptions}
-          isRTL={isRTL}
-          pageCount={pageCount}
-          onForceRedraw={forceRedraw}
-          onClose={closeSettings}
-        />
+      <div className="relative flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
+        {!pdfSource && (
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="absolute right-4 top-4 z-50"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+          >
+            {themeMounted && (theme === "dark" ? <SunIcon className="size-5" /> : <MoonStarsIcon className="size-5" />)}
+          </Button>
+        )}
+        {pdfSource && (
+          <SettingsSidebar
+            open={isSettingsOpen}
+            options={options}
+            onChange={updateOptions}
+            isRTL={isRTL}
+            pageCount={pageCount}
+            onForceRedraw={forceRedraw}
+            onClose={closeSettings}
+          />
+        )}
 
         <div className="relative flex flex-1 flex-col overflow-hidden">
-          <ViewerHeader
-            source={pdfSource}
-            onCloseDocument={closeDocument}
-            onToggleSettings={toggleSettings}
-          />
+          {pdfSource && (
+            <ViewerHeader
+              source={pdfSource}
+              onCloseDocument={closeDocument}
+              onToggleSettings={toggleSettings}
+              onSearch={() => setIsSearchOpen((prev) => !prev)}
+            />
+          )}
 
           <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-background">
             {pdfSource ? (
@@ -203,6 +235,19 @@ export default function Home() {
                     onToggleAi={toggleAi}
                   />
                 )}
+
+                <PdfSearchDialog
+                  open={isSearchOpen}
+                  onClose={() => {
+                    setIsSearchOpen(false)
+                    clearSearch()
+                  }}
+                  onSearch={searchDocument}
+                  onClear={clearSearch}
+                  onNavigate={navigateSearch}
+                  searching={isSearching}
+                  totalHits={searchResultsCount}
+                />
               </>
             ) : recentFiles.length > 0 ? (
               <Bookshelf
@@ -212,6 +257,7 @@ export default function Home() {
                 onFileSelect={openDocument}
                 libraryFolderActive={!!libraryFolderHandle}
                 onSetupFolder={setupLibraryFolder}
+                onOpenUrl={openDocument}
               />
             ) : (
               <div className="flex w-full max-w-sm flex-col items-center gap-10">
@@ -301,11 +347,12 @@ export default function Home() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, delay: 2.3, ease: [0.22, 1, 0.36, 1] }}
                 >
+                  <InfoIcon />
                   <span>Click</span>
                   <KbdGroup>
-                    <Kbd className="not-italic">Ctrl</Kbd>
+                    <Kbd className="not-italic cursor-pointer">Ctrl</Kbd>
                     <span className="text-muted-foreground not-italic">+</span>
-                    <Kbd className="not-italic">O</Kbd>
+                    <Kbd className="not-italic cursor-pointer">O</Kbd>
                   </KbdGroup>
                   <span> to open a file</span>
                 </motion.p>
@@ -365,7 +412,7 @@ export default function Home() {
           </div>
         )}
 
-        {pdfSource && chat.steps.length > 0 && (
+        {pdfSource && chat.steps.length > 0 && chat.steps[chat.currentStepIndex]?.page === currentPage && (
           <FloatingStepper
             steps={chat.steps}
             currentStepIndex={chat.currentStepIndex}

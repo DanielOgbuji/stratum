@@ -75,6 +75,14 @@ export function FloatingStepper({
     setPosition({ left: targetLeft, top: targetTop, placement, arrowLeft: arrowLeftPercentage })
   }, [coords])
 
+  const textScrollRef = React.useRef<HTMLDivElement | null>(null)
+
+  React.useEffect(() => {
+    if (!speakingText || speakingCharIndex === null) return
+    const active = textScrollRef.current?.querySelector<HTMLElement>(".font-semibold")
+    active?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  }, [speakingText, speakingCharIndex])
+
   const [dragOffset, setDragOffset] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = React.useState(false)
   const dragStartRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -201,7 +209,7 @@ export function FloatingStepper({
       </div>
 
       {/* Explanation Text */}
-      <div className="max-h-36 overflow-y-auto p-3 text-[11px] leading-relaxed text-foreground bg-popover/50 z-10 scrollbar-thin scrollbar-thumb-muted">
+      <div key={currentStepIndex} ref={textScrollRef} className="max-h-36 overflow-y-auto p-3 text-[11px] leading-relaxed text-foreground bg-popover/50 z-10 scrollbar-thin scrollbar-thumb-muted">
         <AudioHighlightText
           content={steps[currentStepIndex]?.explanation ?? ""}
           speakingText={speakingText}

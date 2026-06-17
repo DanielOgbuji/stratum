@@ -1,5 +1,5 @@
 export { db, evictStaleData } from "./db"
-export type { ChatMessage, ChatSession, DocumentMetadata, FileHistory, Step, VectorCache, SpeechCache } from "./db"
+export type { ChatMessage, ChatSession, DocumentMetadata, FileHistory, Step, SpeechCache } from "./db"
 export { cosineSimilarity } from "./math"
 export { isPdfFile, getFirstPdfFile } from "./pdf-file"
 export { flattenResolvedOutline } from "./pdf-outline"

@@ -21,6 +21,7 @@ import {
   CaretDoubleRightIcon,
   MagnifyingGlassPlusIcon,
   MagnifyingGlassMinusIcon,
+  MagnifyingGlassIcon,
   CameraIcon,
   VideoCameraIcon,
   PlayIcon,

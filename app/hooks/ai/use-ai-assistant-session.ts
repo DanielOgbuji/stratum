@@ -14,6 +14,7 @@ interface UseAiAssistantSessionParams {
   onPageSelect: (page: number) => void
   isOpen: boolean
   onHighlightChange?: (highlight: HighlightRequest) => void
+  searchDocument?: (query: string) => Promise<{ page: number; hits: number }[]>
 }
 
 interface DocumentWithFingerprint {
@@ -29,6 +30,7 @@ export function useAiAssistantSession({
   onPageSelect,
   isOpen,
   onHighlightChange,
+  searchDocument,
 }: UseAiAssistantSessionParams) {
   const documentFingerprint = React.useMemo(
     () => getDocumentFingerprint(pdfDocument),
@@ -42,6 +44,7 @@ export function useAiAssistantSession({
     outline,
     onPageSelect,
     documentFingerprint,
+    searchDocument,
   })
 
   const lastHighlightRef = React.useRef<HighlightRequest>(null)

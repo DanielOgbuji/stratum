@@ -25,7 +25,9 @@ export async function saveDocumentToBookshelf(
         savedToFolder = true
       }
     } catch (err) {
-      console.error("Failed to save to library folder:", err)
+      if (!(err instanceof DOMException && err.name === "SecurityError")) {
+        console.error("Failed to save to library folder:", err)
+      }
     }
   }
 

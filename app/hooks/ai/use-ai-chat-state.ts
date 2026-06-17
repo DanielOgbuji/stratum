@@ -28,6 +28,7 @@ interface UseAiChatStateProps {
   outline: ResolvedOutlineItem[] | null
   onPageSelect: (page: number) => void
   documentFingerprint: string | null
+  searchDocument?: (query: string) => Promise<{ page: number; hits: number }[]>
 }
 
 export function useAiChatState({
@@ -37,6 +38,7 @@ export function useAiChatState({
   outline,
   onPageSelect,
   documentFingerprint,
+  searchDocument,
 }: UseAiChatStateProps) {
   const sendMessageRef = useRef<((text: string) => Promise<void>) | undefined>(undefined)
 
@@ -58,6 +60,7 @@ export function useAiChatState({
     onSpeakResponse: speech.handleSpeak,
     exitStepper: speech.exitStepper,
     startStepper: speech.startStepper,
+    searchDocument,
   })
 
   sendMessageRef.current = messages.sendMessage
@@ -100,8 +103,10 @@ export function useAiChatState({
     speechError: speech.speechError,
     toggleListening: speech.toggleListening,
     sendMessage: messages.sendMessage,
+    revertToMessage: messages.revertToMessage,
     clearChat,
     quickAction: messages.quickAction,
+    abortGeneration: messages.abortGeneration,
     activeHighlight: highlight.activeHighlight,
     highlightCoords: highlight.highlightCoords,
     speak: speech.handleSpeak,
@@ -131,8 +136,8 @@ export function useAiChatState({
     activeVisualPages: messages.activeVisualPages,
     toggleVisualPage: messages.toggleVisualPage,
     referencedPages: messages.referencedPages,
-    embeddingIndexedCount: messages.embeddingIndexedCount,
-    embeddingTotalCount: messages.embeddingTotalCount,
     removeReferencedPage: messages.removeReferencedPage,
+    searchPages: messages.searchPages,
+    extractPageText: messages.extractPageText,
   }
 }

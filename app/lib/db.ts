@@ -50,19 +50,27 @@ export interface ChatSession {
   updatedAt: number
 }
 
-export interface VectorCache {
-  id?: number
-  documentId: string
-  pageNumber: number
-  text: string
-  vector: number[]
-  updatedAt: number
-}
-
 export interface SpeechCache {
   text: string
   audioData: Blob
   updatedAt: number
+}
+
+export interface RequestLog {
+  id?: number
+  timestamp: number
+  keyIndex: number
+  model: string
+  tokens: number
+}
+
+export interface TocEmbedding {
+  id?: number
+  fingerprint: string
+  sectionIndex: number
+  vector: number[]
+  lastUpdated: number
+  version: number
 }
 
 class StratumDatabase extends Dexie {
@@ -70,59 +78,27 @@ class StratumDatabase extends Dexie {
   config!: Table<AppConfig>
   chatHistory!: Table<ChatMessage>
   chatSessions!: Table<ChatSession>
-  vectorCache!: Table<VectorCache>
   speechCache!: Table<SpeechCache>
   documents!: Table<DocumentMetadata>
+  requestLogs!: Table<RequestLog>
+  tocEmbeddings!: Table<TocEmbedding>
 
   constructor() {
     super("stratum")
-    this.version(1).stores({
-      file: "id, page",
-      config: "key,value",
-    })
-    this.version(2).stores({
-      file: "id, page",
-      config: "key",
-    })
     this.version(3).stores({
       file: "id, page",
       config: "key",
-      chatHistory: "++id, documentId",
-    })
-    this.version(4).stores({
-      file: "id, page",
-      config: "key",
-      chatHistory: "++id, documentId",
-      vectorCache: "++id, documentId, [documentId+pageNumber]",
-    })
-    this.version(5).stores({
-      file: "id, page",
-      config: "key",
       chatHistory: "++id, documentId, sessionId",
       chatSessions: "id, documentId",
-      vectorCache: "++id, documentId, [documentId+pageNumber]",
-    })
-    this.version(6).stores({
-      file: "id, page",
-      config: "key",
-      chatHistory: "++id, documentId, sessionId",
-      chatSessions: "id, documentId",
-      vectorCache: "++id, documentId, [documentId+pageNumber]",
-      speechCache: "text",
-    })
-    this.version(7).stores({
-      file: "id, page",
-      config: "key",
-      chatHistory: "++id, documentId, sessionId",
-      chatSessions: "id, documentId",
-      vectorCache: "++id, documentId, [documentId+pageNumber]",
+      vectorCache: null,
       speechCache: "text",
       documents: "id, lastOpened",
+      requestLogs: "++id, timestamp, keyIndex",
+      tocEmbeddings: "++id, fingerprint, sectionIndex, version",
     })
   }
 }
 
-const MAX_VECTOR_DOCUMENTS = 10
 const MAX_SPEECH_CACHE = 500
 const MAX_MESSAGES_PER_SESSION = 200
 const MAX_DOCUMENTS_COUNT = 10
@@ -158,23 +134,7 @@ export async function evictStaleData(): Promise<void> {
         }
       }
     }
-    // Evict vector cache: keep only 10 most recently accessed documents
-    const allVectors = await db.vectorCache.toArray()
-    const docMap = new Map<string, number>()
-    for (const v of allVectors) {
-      const existing = docMap.get(v.documentId) ?? 0
-      docMap.set(v.documentId, Math.max(existing, v.updatedAt ?? 0))
-    }
-    if (docMap.size > MAX_VECTOR_DOCUMENTS) {
-      const sorted = [...docMap.entries()].sort((a, b) => b[1] - a[1])
-      const keep = new Set(sorted.slice(0, MAX_VECTOR_DOCUMENTS).map(([id]) => id))
-      const idsToDelete = allVectors
-        .filter((v) => !keep.has(v.documentId))
-        .map((v) => v.id!)
-      if (idsToDelete.length > 0) {
-        await db.vectorCache.bulkDelete(idsToDelete)
-      }
-    }
+
 
     // Evict speech cache: keep newest MAX_SPEECH_CACHE entries
     const speechCount = await db.speechCache.count()
@@ -199,10 +159,22 @@ export async function evictStaleData(): Promise<void> {
         await db.chatHistory.bulkDelete(ids)
       }
     }
+
+    // Evict old request logs: older than 24 hours
+    const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000
+    await db.requestLogs.where("timestamp").below(oneDayAgo).delete()
+
+    // Evict orphaned toc embeddings
+    const validDocIds = (await db.documents.toArray()).map((d) => d.id)
+    if (validDocIds.length > 0) {
+      const orphaned = await db.tocEmbeddings.where("fingerprint").noneOf(validDocIds).toArray()
+      if (orphaned.length > 0) {
+        await db.tocEmbeddings.bulkDelete(orphaned.map((e) => e.id!).filter(Boolean))
+      }
+    }
   } catch (err) {
     if (err instanceof DOMException && err.name === "QuotaExceededError") {
       console.warn("IndexedDB quota exceeded; evicting aggressively")
-      await db.vectorCache.clear()
       await db.speechCache.clear()
     }
   }

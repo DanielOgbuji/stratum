@@ -23,20 +23,10 @@ vi.mock("~/lib/ai/chat-context", () => ({
   gatherChatContext: vi.fn(),
 }))
 
-// PDF.js dependency mocks (real PDF binary unavailable in jsdom)
-vi.mock("~/hooks/ai/use-pdf-embeddings", () => ({
-  usePdfEmbeddings: vi.fn(() => ({
-    isIndexing: false,
-    indexedCount: 0,
-    totalCount: 0,
-    searchVectors: vi.fn(async () => []),
-  })),
-}))
-
 vi.mock("~/hooks/viewer/use-pdf-text", () => ({
   usePdfText: vi.fn(() => ({
     extractPageText: vi.fn(async () => null),
-    searchPages: vi.fn(async () => []),
+    searchPages: vi.fn(async () => [] as { page: number; score: number }[]),
   })),
 }))
 
@@ -392,5 +382,102 @@ describe("useAiChatState (behavior)", () => {
       result.current.toggleVisualPage(2)
     })
     expect(result.current.activeVisualPages).toEqual([])
+  })
+
+  it("aborts generation correctly", async () => {
+    const { result } = renderHook(() =>
+      useAiChatState({
+        pdfDocument: mockPdf as PDFDocumentProxy,
+        documentFingerprint: "test-fp-abort",
+        currentPage: 1,
+        pageCount: 5,
+        outline: [],
+        onPageSelect,
+      })
+    )
+
+    await waitFor(() => {
+      expect(result.current.currentSessionId).not.toBeNull()
+    })
+
+    let resolveFetch: (value: Response) => void = () => {}
+    const fetchPromise = new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    })
+    vi.mocked(fetchGeminiContent).mockReturnValue(fetchPromise)
+
+    let sendPromise: Promise<void>
+    act(() => {
+      sendPromise = result.current.sendMessage("long running query")
+    })
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(true)
+    })
+
+    act(() => {
+      result.current.abortGeneration()
+    })
+
+    // Resolve the promise so that the act() call can settle
+    resolveFetch({
+      ok: false,
+      status: 499,
+      statusText: "Client Closed Request",
+      json: async () => ({}),
+    } as Response)
+
+    await sendPromise!
+
+    expect(result.current.isLoading).toBe(false)
+  })
+
+  it("reverts to a message and deletes subsequent history", async () => {
+    const { result } = renderHook(() =>
+      useAiChatState({
+        pdfDocument: mockPdf as PDFDocumentProxy,
+        documentFingerprint: "test-fp-revert",
+        currentPage: 1,
+        pageCount: 5,
+        outline: [],
+        onPageSelect,
+      })
+    )
+
+    await waitFor(() => {
+      expect(result.current.currentSessionId).not.toBeNull()
+    })
+
+    const sessionId = result.current.currentSessionId!
+
+    // Send a couple of messages
+    await act(async () => {
+      await result.current.sendMessage("First message")
+    })
+
+    await act(async () => {
+      await result.current.sendMessage("Second message")
+    })
+
+    expect(result.current.messages).toHaveLength(5)
+
+    // Revert to "First message" (index 1)
+    await act(async () => {
+      await result.current.revertToMessage(1)
+    })
+
+    // Input text should be set back to "First message"
+    expect(result.current.inputText).toBe("First message")
+
+    // Messages after index 1 (exclusive) should be deleted, so we should only have messages[0] (welcome message)
+    expect(result.current.messages).toHaveLength(1)
+    expect(result.current.messages[0].role).toBe("model")
+
+    // Verify DB reflects deletion
+    const savedMessages = await db.chatHistory
+      .where("sessionId")
+      .equals(sessionId)
+      .sortBy("timestamp")
+    expect(savedMessages).toHaveLength(0)
   })
 })

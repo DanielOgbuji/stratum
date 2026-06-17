@@ -1,0 +1,769 @@
+{
+  "version": "1.0.0",
+  "project": {
+    "name": "stratum",
+    "languages": ["TypeScript", "JavaScript", "CSS"],
+    "frameworks": ["React 19", "React Router v7", "TanStack Query", "Tailwind CSS", "Vite", "Vitest"],
+    "description": "A web-based PDF/eBook reader with AI-powered chat assistant, speech capabilities, and bookshelf management",
+    "analyzedAt": "2026-06-17T00:00:00.000Z",
+    "gitCommitHash": "452ab36a017bb6410f2ebf77112f8e59017385de"
+  },
+  "nodes": [
+    {
+      "id": "domain:document-viewer",
+      "type": "domain",
+      "name": "Document Viewer",
+      "summary": "Core document rendering engine using Stratum engine (pdfjs-dist based) with page navigation, zoom, search, outline extraction, settings management, keyboard shortcuts, screenshot capture, and screen recording. Central hub that orchestrates all other domains via the home route.",
+      "tags": ["pdf", "rendering", "navigation", "search", "settings"],
+      "complexity": "complex",
+      "domainMeta": {
+        "entities": ["PDFDocument", "StratumEngine", "ViewerPage", "ViewerOptions", "DocumentOutline", "PageThumbnail", "SearchResults", "HighlightRequest"],
+        "businessRules": [
+          "Viewer options persisted to IndexedDB config table on every change",
+          "Current page persisted per document fingerprint via session progress",
+          "Documents auto-saved to bookshelf on first open",
+          "Search uses batched page-by-page regex with 25-page chunks",
+          "Keyboard shortcuts Ctrl+O, arrow keys, and number keys for navigation"
+        ],
+        "crossDomainInteractions": [
+          "Provides page context (text, outline) to AI Assistant for question answering",
+          "Receives highlight requests from AI Assistant to highlight text on pages",
+          "Receives navigation commands (gotoPage) from AI Assistant stepper flow",
+          "Persists viewer options and document metadata to Data Persistence layer"
+        ]
+      }
+    },
+    {
+      "id": "domain:ai-assistant",
+      "type": "domain",
+      "name": "AI Assistant (Quester)",
+      "summary": "AI-powered document Q&A assistant using Google Gemini API. Manages multi-turn conversations with context gathering (surrounding pages, search hits, pinned pages), sliding window message history with conversation memory compression, automatic page retrieval on insufficient context, and multi-step guided explanations with page navigation and highlights.",
+      "tags": ["gemini", "chat", "llm", "quester", "multistep"],
+      "complexity": "complex",
+      "domainMeta": {
+        "entities": ["ChatMessage", "ChatSession", "GeminiClient", "GeminiKeyCoordinator", "Step", "LLMResponse", "HighlightRequest", "DocumentContext"],
+        "businessRules": [
+          "Sliding window keeps last 8 messages (4 exchanges) for prompt context",
+          "Older messages compressed into conversation memory (capped at 1000 chars)",
+          "Rate-limited with multi-key rotation via GeminiKeyCoordinator",
+          "Response must be valid JSON matching schema with text, steps, and optional page requests",
+          "Auto-retry up to 2 rounds: fetches missing page text/images then re-queries Gemini",
+          "Prompt injection protection via XML wrapping and regex pattern sanitization"
+        ],
+        "crossDomainInteractions": [
+          "Gathers page text context from Document Viewer via extractPageText",
+          "Sends page navigation commands and highlight requests to Document Viewer",
+          "Triggers text-to-speech via Speech Engine for spoken responses and step explanations",
+          "Persists chat messages and sessions to Data Persistence layer"
+        ]
+      }
+    },
+    {
+      "id": "domain:speech-engine",
+      "type": "domain",
+      "name": "Speech Engine",
+      "summary": "Text-to-speech and speech-to-text subsystem using Google Gemini TTS/STT as primary with Web Speech API fallback. Features LRU in-memory audio cache backed by IndexedDB persistent cache, preload queue with API pacing, and automatic cache eviction.",
+      "tags": ["tts", "stt", "audio", "gemini", "cache"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entities": ["SpeechSynthesizer", "SpeechRecognizer", "AudioCache", "SpeechCacheRecord", "AudioBlob", "MediaRecorder"],
+        "businessRules": [
+          "Gemini TTS primary with Web Speech API (SpeechSynthesis) fallback on error",
+          "LRU memory cache (50 entries) + IndexedDB persistent cache with eviction",
+          "Preload queue (max 20 items) processed sequentially with 100ms API gap pacing",
+          "Text cleaned before TTS: removes LaTeX, markdown, math symbols",
+          "Speech-to-text via MediaRecorder capture then Gemini transcription"
+        ],
+        "crossDomainInteractions": [
+          "Receives speak requests from AI Assistant for response TTS",
+          "Receives preload requests from AI Assistant for step explanations",
+          "Returns transcribed text to AI Assistant via callback",
+          "Caches audio blobs to Data Persistence layer"
+        ]
+      }
+    },
+    {
+      "id": "domain:bookshelf-library",
+      "type": "domain",
+      "name": "Bookshelf & Library Management",
+      "summary": "Document collection management with recent files list, file system library folder integration via File System Access API, file import (drag-drop, file picker, URL fetch), and document metadata persistence.",
+      "tags": ["library", "files", "import", "recent"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entities": ["DocumentMetadata", "RecentFile", "LibraryFolder", "FileHandle"],
+        "businessRules": [
+          "Max 10 recent documents stored (with eviction)",
+          "Max 500MB total blob storage across documents",
+          "Library folder stored as FileSystemDirectoryHandle in IndexedDB config",
+          "Documents opened from library folder re-use file handles for permission",
+          "URL-imported PDFs fetched via fetch() then opened as File objects"
+        ],
+        "crossDomainInteractions": [
+          "Supplies document source to Document Viewer for opening",
+          "Persists document metadata to Data Persistence layer",
+          "Provides recent document list for bookshelf UI"
+        ]
+      }
+    },
+    {
+      "id": "domain:data-persistence",
+      "type": "domain",
+      "name": "Data Persistence",
+      "summary": "IndexedDB (Dexie.js) backed storage layer for viewer configuration, document metadata, chat history/sessions, speech audio cache, and page progress tracking. Implements automatic eviction policies for storage quotas.",
+      "tags": ["indexeddb", "dexie", "storage", "cache", "eviction"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entities": ["AppConfig", "DocumentMetadata", "ChatMessage", "ChatSession", "SpeechCacheRecord", "FileHistory"],
+        "businessRules": [
+          "Max 10 document records with 500MB total blob cap",
+          "Max 200 messages per chat session",
+          "Max 500 speech cache entries, evicted oldest-first",
+          "QuotaExceededError triggers aggressive speech cache clearing",
+          "Viewer config stored as key-value pairs in config table"
+        ],
+        "crossDomainInteractions": [
+          "Persists viewer options for Document Viewer",
+          "Persists chat history and sessions for AI Assistant",
+          "Persists speech audio cache for Speech Engine",
+          "Persists document metadata and file handles for Bookshelf"
+        ]
+      }
+    },
+    {
+      "id": "flow:open-document",
+      "type": "flow",
+      "name": "Open Document",
+      "summary": "Flow from document selection (file picker, drag-drop, URL fetch, or recent document) through PDF loading, Stratum engine initialization, session restoration, and bookshelf saving.",
+      "tags": ["pdf", "loading", "engine"],
+      "complexity": "complex",
+      "domainMeta": {
+        "entryPoint": "User selects file / drops file / enters URL / clicks recent document",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:navigate-document",
+      "type": "flow",
+      "name": "Navigate Document",
+      "summary": "Page navigation flow including absolute gotoPage, relative next/prev/first/last, page label navigation, zoom in/out, screenshot capture, and session progress persistence.",
+      "tags": ["navigation", "pagination", "zoom"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "User clicks page turn controls / toolbar buttons / keyboard shortcut / AI stepper command",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:search-document",
+      "type": "flow",
+      "name": "Search Document",
+      "summary": "Text search across PDF pages using batched regex matching. Searches 25 pages at a time, highlights results with violet spans, and provides next/prev result navigation.",
+      "tags": ["search", "text", "highlight"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "User opens search dialog (Ctrl+F / toolbar button) and enters query",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:manage-viewer-options",
+      "type": "flow",
+      "name": "Manage Viewer Options",
+      "summary": "Options management flow where user changes viewer settings (background, page mode, zoom, 3D, sound) which are persisted to IndexedDB and synced to the Stratum engine in real-time.",
+      "tags": ["settings", "configuration", "persistence"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "User toggles settings sidebar / changes a viewer option",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:send-chat-message",
+      "type": "flow",
+      "name": "Send Chat Message",
+      "summary": "Core AI Q&A flow: user sends query, context is gathered (nearby pages, search hits, pinned pages), system instruction built with conversation memory, Gemini API called with key coordination, response parsed for text+steps, auto-retries with missing page fetch if needed, then updates UI and triggers stepper/speech.",
+      "tags": ["ai", "gemini", "chat", "context", "retry"],
+      "complexity": "complex",
+      "domainMeta": {
+        "entryPoint": "User types or speaks a question and sends it",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:manage-chat-sessions",
+      "type": "flow",
+      "name": "Manage Chat Sessions",
+      "summary": "CRUD flow for AI chat sessions associated with a document. Sessions are stored in IndexedDB and provide isolated conversation histories.",
+      "tags": ["chat", "sessions", "crud"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entryPoint": "User creates / switches / renames / deletes a chat session from the AI panel",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:run-interactive-stepper",
+      "type": "flow",
+      "name": "Run Interactive Stepper",
+      "summary": "Multi-step guided explanation flow: receives steps from AI response, navigates to each page, highlights text, speaks explanation, and optionally auto-advances through steps with countdown timer.",
+      "tags": ["stepper", "navigation", "speech", "autoplay"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "AI response contains steps array; triggers automatically after message response",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:text-to-speech",
+      "type": "flow",
+      "name": "Text-to-Speech",
+      "summary": "Synthesizes text to spoken audio: cleans text (removes math/markdown), checks in-memory LRU cache then IndexedDB, calls Gemini TTS API if uncached, stores result in cache, and plays via HTMLAudioElement with char-level progress tracking.",
+      "tags": ["tts", "audio", "gemini", "cache"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "AI assistant triggers speak(text) or stepper triggers speak(explanation)",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:speech-to-text",
+      "type": "flow",
+      "name": "Speech-to-Text",
+      "summary": "Transcribes user speech to text: requests microphone permission, records audio via MediaRecorder, captures as WebM blob, sends to Gemini for transcription, and returns result text via callback.",
+      "tags": ["stt", "audio", "recording", "gemini"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "User clicks microphone button in AI chat composer",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "flow:manage-recent-documents",
+      "type": "flow",
+      "name": "Manage Recent Documents",
+      "summary": "Lists, opens, and deletes recently opened documents from the bookshelf. Supports opening from IndexedDB blob storage, library folder file handles, or stored FileSystemFileHandle permissions.",
+      "tags": ["recent", "library", "crud"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "User views bookshelf / opens recent document / deletes document",
+        "entryType": "event"
+      }
+    },
+    {
+      "id": "step:open-document:select-source",
+      "type": "step",
+      "name": "Select Document Source",
+      "summary": "User selects a PDF document via file picker (native or Ctrl+O), drag-drop, URL input (fetches and creates File object), or recent document click.",
+      "tags": ["input", "file", "url"],
+      "complexity": "simple",
+      "filePath": "app/components/viewer/drop-zone.tsx",
+      "lineRange": [1, 50]
+    },
+    {
+      "id": "step:open-document:load-pdf",
+      "type": "step",
+      "name": "Load PDF with pdfjs-dist",
+      "summary": "PDF file is loaded via pdfjs-dist (through Stratum engine wrapper), creating PDFDocumentProxy with pages, outline, and metadata.",
+      "tags": ["pdfjs", "loading"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [256, 508]
+    },
+    {
+      "id": "step:open-document:initialize-engine",
+      "type": "step",
+      "name": "Initialize Stratum Engine",
+      "summary": "Stratum flipbook engine is created in the container div with the loaded PDF source and current viewer options. Engine session manages rendering lifecycle.",
+      "tags": ["engine", "initialization"],
+      "complexity": "complex",
+      "filePath": "app/lib/stratum-engine.ts",
+      "lineRange": [1, 50]
+    },
+    {
+      "id": "step:open-document:restore-session",
+      "type": "step",
+      "name": "Restore Reading Session",
+      "summary": "On document load, fetches the last-visited page for this document fingerprint from IndexedDB and navigates to it.",
+      "tags": ["session", "restore"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-viewer-session-progress.ts",
+      "lineRange": [1, 50]
+    },
+    {
+      "id": "step:open-document:save-to-bookshelf",
+      "type": "step",
+      "name": "Save to Bookshelf",
+      "summary": "Document metadata (name, size, page count, cover thumbnail, file data) is saved to IndexedDB documents table for bookshelf display.",
+      "tags": ["bookshelf", "persistence"],
+      "complexity": "simple",
+      "filePath": "app/lib/save-document.ts",
+      "lineRange": [1, 50]
+    },
+    {
+      "id": "step:open-document:resolve-outline",
+      "type": "step",
+      "name": "Resolve Document Outline",
+      "summary": "Extracts and resolves the PDF outline/TOC tree from the loaded PDF document proxy for navigation panel.",
+      "tags": ["outline", "toc"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/viewer/engine/pdf-document.ts",
+      "lineRange": [1, 50]
+    },
+    {
+      "id": "step:navigate-document:goto-page",
+      "type": "step",
+      "name": "Go To Specific Page",
+      "summary": "Navigates to an absolute page number using engine's gotoPage method, or navigates by page label via gotoStratumPageLabel.",
+      "tags": ["navigation", "pagination"],
+      "complexity": "simple",
+      "filePath": "app/hooks/viewer/engine/actions.ts",
+      "lineRange": [1, 30]
+    },
+    {
+      "id": "step:navigate-document:relative-navigation",
+      "type": "step",
+      "name": "Relative Page Navigation",
+      "summary": "Handles next/prev/first/last page navigation via engine methods (next, prev, start, end).",
+      "tags": ["navigation", "pagination"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [650, 653]
+    },
+    {
+      "id": "step:navigate-document:update-state",
+      "type": "step",
+      "name": "Update Page State",
+      "summary": "On page change event, updates React state (currentPage, currentPageLabel, isRTL) and triggers search highlight re-render for the active page.",
+      "tags": ["state", "sync"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [324, 340]
+    },
+    {
+      "id": "step:navigate-document:save-progress",
+      "type": "step",
+      "name": "Save Reading Progress",
+      "summary": "Persists the current page number to IndexedDB file history table keyed by document fingerprint.",
+      "tags": ["progress", "persistence"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-viewer-session-progress.ts",
+      "lineRange": [1, 50]
+    },
+    {
+      "id": "step:navigate-document:zoom",
+      "type": "step",
+      "name": "Zoom In/Out",
+      "summary": "Adjusts zoom level via engine zoom method and syncs zoom state (current value and min/max bounds) to React state.",
+      "tags": ["zoom", "viewer"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [654, 661]
+    },
+    {
+      "id": "step:search-document:enter-query",
+      "type": "step",
+      "name": "Enter Search Query",
+      "summary": "User enters search query in PdfSearchDialog. Queries shorter than 3 characters are ignored.",
+      "tags": ["search", "input"],
+      "complexity": "simple",
+      "filePath": "app/components/viewer/pdf-search-dialog.tsx",
+      "lineRange": [1, 30]
+    },
+    {
+      "id": "step:search-document:batch-search",
+      "type": "step",
+      "name": "Batch Search Pages",
+      "summary": "Searches PDF pages in batches of 25 using regex matching on extracted text content. Accumulates hits per page with total count.",
+      "tags": ["search", "regex", "batching"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [112, 198]
+    },
+    {
+      "id": "step:search-document:display-results",
+      "type": "step",
+      "name": "Display Search Results",
+      "summary": "Renders search highlight spans (violet background) on matching text in active page by re-rendering text layer with highlight markup.",
+      "tags": ["highlight", "render"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [200, 253]
+    },
+    {
+      "id": "step:search-document:navigate-results",
+      "type": "step",
+      "name": "Navigate Search Results",
+      "summary": "Cycles through matched pages in next/prev direction, wrapping around at boundaries, and navigates the engine to the target page.",
+      "tags": ["navigation", "search"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [589, 621]
+    },
+    {
+      "id": "step:manage-viewer-options:update-option",
+      "type": "step",
+      "name": "Update Option State",
+      "summary": "User changes a viewer option (background color, page mode, zoom, 3D, sound, etc.) which updates React state.",
+      "tags": ["settings", "state"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-viewer-session.ts",
+      "lineRange": [74, 87]
+    },
+    {
+      "id": "step:manage-viewer-options:persist-config",
+      "type": "step",
+      "name": "Persist Config to IndexedDB",
+      "summary": "Each option change is persisted individually to the IndexedDB config table as key-value pairs via saveConfig.",
+      "tags": ["persistence", "config"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-viewer-session.ts",
+      "lineRange": [16, 20]
+    },
+    {
+      "id": "step:manage-viewer-options:sync-engine",
+      "type": "step",
+      "name": "Sync Options to Engine",
+      "summary": "Option changes that affect rendering are synced to the Stratum engine instance via syncDynamicViewerOptions and syncMockupModeOptions effects.",
+      "tags": ["engine", "sync"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-stratum-viewer.ts",
+      "lineRange": [510, 557]
+    },
+    {
+      "id": "step:send-chat-message:gather-context",
+      "type": "step",
+      "name": "Gather Document Context",
+      "summary": "Collects text from current page ±5 neighbors, pinned pages, search hit pages, and visual page screenshots. Extracts and filters outline tree for relevant sections.",
+      "tags": ["context", "pages", "text", "outline"],
+      "complexity": "moderate",
+      "filePath": "app/lib/ai/chat-context.ts",
+      "lineRange": [26, 128]
+    },
+    {
+      "id": "step:send-chat-message:build-prompt",
+      "type": "step",
+      "name": "Build System Prompt",
+      "summary": "Constructs system instruction for Gemini with current page info, outline, context text, conversation memory, and 9 strict rules for JSON response format including security, math, and multi-step guidance.",
+      "tags": ["prompt", "system-instruction"],
+      "complexity": "moderate",
+      "filePath": "app/lib/ai/quester-prompts.ts",
+      "lineRange": [187, 238]
+    },
+    {
+      "id": "step:send-chat-message:call-gemini",
+      "type": "step",
+      "name": "Call Gemini API",
+      "summary": "Sends request to Gemini API via fetchGeminiContent with key coordination, model fallback chain, and rate-limit handling. Includes retry logic for 503 overloads.",
+      "tags": ["api", "gemini", "rate-limit"],
+      "complexity": "complex",
+      "filePath": "app/lib/ai/gemini-client.ts",
+      "lineRange": [126, 207]
+    },
+    {
+      "id": "step:send-chat-message:parse-response",
+      "type": "step",
+      "name": "Parse JSON Response",
+      "summary": "Extracts JSON from Gemini response text (handles malformed JSON with sanitizeJsonString), parses into text, steps, requestImage, requestPages, and requestSearch fields.",
+      "tags": ["parsing", "json"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/ai/use-ai-messages.ts",
+      "lineRange": [302, 325]
+    },
+    {
+      "id": "step:send-chat-message:handle-retry",
+      "type": "step",
+      "name": "Handle Missing Context Retry",
+      "summary": "If AI requests additional pages (requestPages), search (requestSearch), or images (requestImage), fetches the missing content and re-queries Gemini up to 2 retry rounds.",
+      "tags": ["retry", "context", "pages", "search"],
+      "complexity": "complex",
+      "filePath": "app/hooks/ai/use-ai-messages.ts",
+      "lineRange": [327, 505]
+    },
+    {
+      "id": "step:send-chat-message:display-result",
+      "type": "step",
+      "name": "Display AI Response",
+      "summary": "Saves message to IndexedDB history, adds to message list in UI, and triggers stepper (if steps present) or speech (if enabled) for the response.",
+      "tags": ["ui", "display", "stepper", "speech"],
+      "complexity": "simple",
+      "filePath": "app/hooks/ai/use-ai-messages.ts",
+      "lineRange": [506, 545]
+    },
+    {
+      "id": "step:manage-chat-sessions:load",
+      "type": "step",
+      "name": "Load Sessions from DB",
+      "summary": "Loads all chat sessions for the current document from IndexedDB, sorted by updatedAt desc.",
+      "tags": ["sessions", "load"],
+      "complexity": "simple",
+      "filePath": "app/hooks/ai/use-chat-sessions.ts",
+      "lineRange": [1, 30]
+    },
+    {
+      "id": "step:manage-chat-sessions:switch",
+      "type": "step",
+      "name": "Switch Active Session",
+      "summary": "Switches to a different chat session, loading its message history and resetting conversation memory.",
+      "tags": ["sessions", "switch"],
+      "complexity": "simple",
+      "filePath": "app/hooks/ai/use-chat-sessions.ts",
+      "lineRange": [1, 30]
+    },
+    {
+      "id": "step:manage-chat-sessions:create",
+      "type": "step",
+      "name": "Create New Session",
+      "summary": "Creates a new chat session with a UUID, associates it with current document fingerprint, and persists to IndexedDB.",
+      "tags": ["sessions", "create"],
+      "complexity": "simple",
+      "filePath": "app/lib/ai-history-db.ts",
+      "lineRange": [76, 97]
+    },
+    {
+      "id": "step:manage-chat-sessions:delete",
+      "type": "step",
+      "name": "Delete Session",
+      "summary": "Deletes a chat session and all its associated messages from IndexedDB.",
+      "tags": ["sessions", "delete"],
+      "complexity": "simple",
+      "filePath": "app/lib/ai-history-db.ts",
+      "lineRange": [99, 111]
+    },
+    {
+      "id": "step:run-interactive-stepper:receive",
+      "type": "step",
+      "name": "Receive Steps from AI",
+      "summary": "Receives steps array from AI response, resets stepper state, and activates autoplay mode. Each step has page, highlight, and explanation.",
+      "tags": ["stepper", "init"],
+      "complexity": "simple",
+      "filePath": "app/hooks/ai/use-ai-stepper.ts",
+      "lineRange": [90, 108]
+    },
+    {
+      "id": "step:run-interactive-stepper:navigate",
+      "type": "step",
+      "name": "Navigate to Step Page",
+      "summary": "Navigates the document viewer to the page specified in the current step. Sets a 2-second page turn timeout for progress tracking.",
+      "tags": ["navigation", "stepper"],
+      "complexity": "simple",
+      "filePath": "app/hooks/ai/use-ai-stepper.ts",
+      "lineRange": [153, 203]
+    },
+    {
+      "id": "step:run-interactive-stepper:speak",
+      "type": "step",
+      "name": "Speak Step Explanation",
+      "summary": "Once the target page is reached, triggers TTS for the step's explanation text via the speech bridge's speak function.",
+      "tags": ["speech", "stepper"],
+      "complexity": "simple",
+      "filePath": "app/hooks/ai/use-ai-stepper.ts",
+      "lineRange": [196, 201]
+    },
+    {
+      "id": "step:run-interactive-stepper:advance",
+      "type": "step",
+      "name": "Advance to Next Step",
+      "summary": "Advances to next step (manual via buttons or autoplay with 2-second countdown timer and progress bar). After last step, autoplay stops.",
+      "tags": ["stepper", "autoplay", "progress"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/ai/use-ai-stepper.ts",
+      "lineRange": [59, 87]
+    },
+    {
+      "id": "step:text-to-speech:clean-text",
+      "type": "step",
+      "name": "Clean Speech Text",
+      "summary": "Strips LaTeX commands, math symbols ($, _, {, }, \\), markdown formatting (*, #, `, [, ]), and normalizes whitespace.",
+      "tags": ["text", "cleaning"],
+      "complexity": "simple",
+      "filePath": "app/lib/speech/speech-engine.ts",
+      "lineRange": [143, 153]
+    },
+    {
+      "id": "step:text-to-speech:check-cache",
+      "type": "step",
+      "name": "Check Audio Cache",
+      "summary": "Looks up cleaned text in in-memory LRU cache (50 entries), then falls back to IndexedDB speechCache table. Returns cached blob URL if found.",
+      "tags": ["cache", "lookup"],
+      "complexity": "simple",
+      "filePath": "app/lib/speech/speech-engine.ts",
+      "lineRange": [159, 177]
+    },
+    {
+      "id": "step:text-to-speech:call-gemini-tts",
+      "type": "step",
+      "name": "Synthesize with Gemini TTS",
+      "summary": "Calls Gemini TTS API with the cleaned text, requesting audio response with 'Puck' voice. Retries with model fallback chain if model not found. Uses speech modality rate limits.",
+      "tags": ["gemini", "tts", "audio"],
+      "complexity": "moderate",
+      "filePath": "app/lib/speech/speech-engine.ts",
+      "lineRange": [68, 141]
+    },
+    {
+      "id": "step:text-to-speech:cache-audio",
+      "type": "step",
+      "name": "Cache Audio Result",
+      "summary": "Converts Gemini base64 audio response to WAV blob, creates object URL, stores in memory cache and IndexedDB. Handles QuotaExceededError by evicting oldest entries.",
+      "tags": ["cache", "persistence"],
+      "complexity": "simple",
+      "filePath": "app/lib/speech/speech-engine.ts",
+      "lineRange": [186, 206]
+    },
+    {
+      "id": "step:text-to-speech:play-audio",
+      "type": "step",
+      "name": "Play Audio with HTMLAudioElement",
+      "summary": "Creates HTMLAudioElement from cached or fresh URL, plays with char-level progress tracking based on audio duration ratio. Falls back to Web Speech API on playback error.",
+      "tags": ["audio", "playback"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-text-to-speech.ts",
+      "lineRange": [130, 262]
+    },
+    {
+      "id": "step:speech-to-text:start-recording",
+      "type": "step",
+      "name": "Start Microphone Recording",
+      "summary": "Requests getUserMedia audio permission, creates MediaRecorder, and starts recording audio chunks. Handles permission denial with user-friendly error.",
+      "tags": ["microphone", "recording"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-speech-to-text.ts",
+      "lineRange": [130, 213]
+    },
+    {
+      "id": "step:speech-to-text:capture-audio",
+      "type": "step",
+      "name": "Capture Audio Blob",
+      "summary": "On MediaRecorder stop, combines recorded chunks into a WebM audio Blob. Optional discard mode bypasses processing.",
+      "tags": ["audio", "blob"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-speech-to-text.ts",
+      "lineRange": [160, 178]
+    },
+    {
+      "id": "step:speech-to-text:call-gemini-stt",
+      "type": "step",
+      "name": "Transcribe with Gemini STT",
+      "summary": "Converts audio blob to base64, sends to Gemini for verbatim transcription with temperature 0.0. Uses speech modality rate limits with model fallback.",
+      "tags": ["gemini", "transcription"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-speech-to-text.ts",
+      "lineRange": [24, 91]
+    },
+    {
+      "id": "step:speech-to-text:return-transcript",
+      "type": "step",
+      "name": "Return Transcript to AI",
+      "summary": "Passes the transcribed text to the onResult callback, which triggers sendMessage in the AI chat state, sending the spoken query as a chat message.",
+      "tags": ["transcript", "callback"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-speech-to-text.ts",
+      "lineRange": [180, 186]
+    },
+    {
+      "id": "step:manage-recent-documents:list",
+      "type": "step",
+      "name": "Load Recent Documents",
+      "summary": "Queries IndexedDB documents table sorted by lastOpened desc, displays in bookshelf as cards with cover thumbnails, names, and sizes.",
+      "tags": ["list", "bookshelf"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-viewer-session.ts",
+      "lineRange": [32, 43]
+    },
+    {
+      "id": "step:manage-recent-documents:open",
+      "type": "step",
+      "name": "Open Recent Document",
+      "summary": "Attempts to open a recent document from multiple sources in priority order: IndexedDB blob, library folder file handle, stored FileSystemFileHandle. Requests permission if needed.",
+      "tags": ["open", "file-handle"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-viewer-session.ts",
+      "lineRange": [165, 210]
+    },
+    {
+      "id": "step:manage-recent-documents:delete",
+      "type": "step",
+      "name": "Delete Recent Document",
+      "summary": "Removes document metadata from IndexedDB documents table and refreshes the bookshelf list.",
+      "tags": ["delete", "bookshelf"],
+      "complexity": "simple",
+      "filePath": "app/hooks/use-viewer-session.ts",
+      "lineRange": [121, 128]
+    },
+    {
+      "id": "step:manage-recent-documents:setup-folder",
+      "type": "step",
+      "name": "Setup Library Folder",
+      "summary": "Uses File System Access API showDirectoryPicker to select a folder, creates/create 'Stratum Flipbook Library' subfolder, stores handle in IndexedDB config.",
+      "tags": ["folder", "filesystem"],
+      "complexity": "moderate",
+      "filePath": "app/hooks/use-viewer-session.ts",
+      "lineRange": [140, 158]
+    }
+  ],
+  "edges": [
+    { "source": "domain:document-viewer", "target": "flow:open-document", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:document-viewer", "target": "flow:navigate-document", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:document-viewer", "target": "flow:search-document", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:document-viewer", "target": "flow:manage-viewer-options", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:ai-assistant", "target": "flow:send-chat-message", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:ai-assistant", "target": "flow:manage-chat-sessions", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:ai-assistant", "target": "flow:run-interactive-stepper", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:speech-engine", "target": "flow:text-to-speech", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:speech-engine", "target": "flow:speech-to-text", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:bookshelf-library", "target": "flow:manage-recent-documents", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:open-document", "target": "step:open-document:select-source", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:open-document", "target": "step:open-document:load-pdf", "type": "flow_step", "direction": "forward", "weight": 0.14 },
+    { "source": "flow:open-document", "target": "step:open-document:initialize-engine", "type": "flow_step", "direction": "forward", "weight": 0.29 },
+    { "source": "flow:open-document", "target": "step:open-document:restore-session", "type": "flow_step", "direction": "forward", "weight": 0.43 },
+    { "source": "flow:open-document", "target": "step:open-document:resolve-outline", "type": "flow_step", "direction": "forward", "weight": 0.57 },
+    { "source": "flow:open-document", "target": "step:open-document:save-to-bookshelf", "type": "flow_step", "direction": "forward", "weight": 0.71 },
+    { "source": "flow:navigate-document", "target": "step:navigate-document:goto-page", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:navigate-document", "target": "step:navigate-document:relative-navigation", "type": "flow_step", "direction": "forward", "weight": 0.17 },
+    { "source": "flow:navigate-document", "target": "step:navigate-document:zoom", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:navigate-document", "target": "step:navigate-document:update-state", "type": "flow_step", "direction": "forward", "weight": 0.5 },
+    { "source": "flow:navigate-document", "target": "step:navigate-document:save-progress", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:search-document", "target": "step:search-document:enter-query", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:search-document", "target": "step:search-document:batch-search", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:search-document", "target": "step:search-document:display-results", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:search-document", "target": "step:search-document:navigate-results", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:manage-viewer-options", "target": "step:manage-viewer-options:update-option", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:manage-viewer-options", "target": "step:manage-viewer-options:persist-config", "type": "flow_step", "direction": "forward", "weight": 0.5 },
+    { "source": "flow:manage-viewer-options", "target": "step:manage-viewer-options:sync-engine", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:send-chat-message", "target": "step:send-chat-message:gather-context", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:send-chat-message", "target": "step:send-chat-message:build-prompt", "type": "flow_step", "direction": "forward", "weight": 0.17 },
+    { "source": "flow:send-chat-message", "target": "step:send-chat-message:call-gemini", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:send-chat-message", "target": "step:send-chat-message:parse-response", "type": "flow_step", "direction": "forward", "weight": 0.5 },
+    { "source": "flow:send-chat-message", "target": "step:send-chat-message:handle-retry", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:send-chat-message", "target": "step:send-chat-message:display-result", "type": "flow_step", "direction": "forward", "weight": 0.83 },
+    { "source": "flow:manage-chat-sessions", "target": "step:manage-chat-sessions:load", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:manage-chat-sessions", "target": "step:manage-chat-sessions:switch", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:manage-chat-sessions", "target": "step:manage-chat-sessions:create", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:manage-chat-sessions", "target": "step:manage-chat-sessions:delete", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:run-interactive-stepper", "target": "step:run-interactive-stepper:receive", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:run-interactive-stepper", "target": "step:run-interactive-stepper:navigate", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:run-interactive-stepper", "target": "step:run-interactive-stepper:speak", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:run-interactive-stepper", "target": "step:run-interactive-stepper:advance", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:text-to-speech", "target": "step:text-to-speech:clean-text", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:text-to-speech", "target": "step:text-to-speech:check-cache", "type": "flow_step", "direction": "forward", "weight": 0.2 },
+    { "source": "flow:text-to-speech", "target": "step:text-to-speech:call-gemini-tts", "type": "flow_step", "direction": "forward", "weight": 0.4 },
+    { "source": "flow:text-to-speech", "target": "step:text-to-speech:cache-audio", "type": "flow_step", "direction": "forward", "weight": 0.6 },
+    { "source": "flow:text-to-speech", "target": "step:text-to-speech:play-audio", "type": "flow_step", "direction": "forward", "weight": 0.8 },
+    { "source": "flow:speech-to-text", "target": "step:speech-to-text:start-recording", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:speech-to-text", "target": "step:speech-to-text:capture-audio", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:speech-to-text", "target": "step:speech-to-text:call-gemini-stt", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:speech-to-text", "target": "step:speech-to-text:return-transcript", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:manage-recent-documents", "target": "step:manage-recent-documents:list", "type": "flow_step", "direction": "forward", "weight": 0.0 },
+    { "source": "flow:manage-recent-documents", "target": "step:manage-recent-documents:open", "type": "flow_step", "direction": "forward", "weight": 0.33 },
+    { "source": "flow:manage-recent-documents", "target": "step:manage-recent-documents:delete", "type": "flow_step", "direction": "forward", "weight": 0.67 },
+    { "source": "flow:manage-recent-documents", "target": "step:manage-recent-documents:setup-folder", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:document-viewer", "target": "domain:ai-assistant", "type": "cross_domain", "direction": "forward", "description": "Provides page text context and outline for AI question answering; receives navigation commands and highlight requests", "weight": 0.6 },
+    { "source": "domain:ai-assistant", "target": "domain:speech-engine", "type": "cross_domain", "direction": "forward", "description": "Triggers TTS for AI responses and stepper explanations; receives transcribed speech as chat input", "weight": 0.6 },
+    { "source": "domain:document-viewer", "target": "domain:bookshelf-library", "type": "cross_domain", "direction": "forward", "description": "Opens documents from bookshelf; saves opened documents to bookshelf", "weight": 0.5 },
+    { "source": "domain:document-viewer", "target": "domain:data-persistence", "type": "cross_domain", "direction": "forward", "description": "Persists viewer options, document metadata, reading progress to IndexedDB", "weight": 0.4 },
+    { "source": "domain:ai-assistant", "target": "domain:data-persistence", "type": "cross_domain", "direction": "forward", "description": "Persists chat messages, session metadata to IndexedDB", "weight": 0.4 },
+    { "source": "domain:speech-engine", "target": "domain:data-persistence", "type": "cross_domain", "direction": "forward", "description": "Caches synthesized audio blobs in IndexedDB speech cache table", "weight": 0.3 },
+    { "source": "domain:bookshelf-library", "target": "domain:data-persistence", "type": "cross_domain", "direction": "forward", "description": "Persists document metadata and file handles to IndexedDB documents table", "weight": 0.4 }
+  ],
+  "layers": [],
+  "tour": []
+}
