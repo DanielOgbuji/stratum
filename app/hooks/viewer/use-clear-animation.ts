@@ -3,18 +3,18 @@ import { useCallback, useRef } from "react"
 /**
  * useClearAnimation
  *
- * Drives the Transitions.dev "input clear with dissolve" effect.
- * Reads timing variables from :root CSS custom properties so live
- * tweaks apply on next clear without a code reload.
+ * Faithful implementation of the Transitions.dev "input clear with dissolve"
+ * gallery routine. Reads all timing/easing vars from :root at call-time so
+ * live CSS tweaks apply on the next clear without a reload.
  *
- * Returns `triggerClear(query)` — call this with the current query
- * string at the moment the user clears the input.
+ * Contract (mirrors the spec exactly):
+ *   - wrapperRef  → .t-clear element  (has-value / is-clearing classes live here)
+ *   - mirrorRef   → .t-clear-mirror   (direct child of .t-clear, pre-filled with query)
+ *   - placeholderRef → .t-clear-placeholder (direct child of .t-clear)
+ *   - glowRef     → .t-clear-glow     (direct child of .t-clear)
  *
- * Refs the caller must forward:
- *   - wrapperRef   → the .t-clear element
- *   - mirrorRef    → the .t-clear-mirror element
- *   - placeholderRef → the .t-clear-placeholder element
- *   - glowRef      → the .t-clear-glow element
+ * The `> input` CSS rule requires the real <input> to be a direct child of
+ * .t-clear — keep it so in JSX.
  */
 
 interface ClearAnimationRefs {
@@ -24,19 +24,24 @@ interface ClearAnimationRefs {
   glowRef: React.RefObject<HTMLDivElement | null>
 }
 
-function readVar(root: Element, name: string, fallback: number): number {
-  const raw = getComputedStyle(root).getPropertyValue(name).trim()
-  if (!raw) return fallback
-  // handle "400ms" / "0.15" / "12px"
-  return parseFloat(raw)
+function readVar(name: string, fallback: number): number {
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim()
+  return raw ? parseFloat(raw) : fallback
 }
 
-function easeOutQuint(t: number): number {
-  return 1 - Math.pow(1 - t, 5)
+// Approximates cubic-bezier(0.22, 1, 0.36, 1) — the spec's --clear-out/in-ease
+function easeOutExpo(t: number): number {
+  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t)
 }
 
 function easeInQuint(t: number): number {
   return Math.pow(t, 5)
+}
+
+function easeOutQuint(t: number): number {
+  return 1 - Math.pow(1 - t, 5)
 }
 
 export function useClearAnimation({
@@ -60,50 +65,68 @@ export function useClearAnimation({
       if (rafRef.current !== undefined) cancelAnimationFrame(rafRef.current)
       if (glowRafRef.current !== undefined) cancelAnimationFrame(glowRafRef.current)
 
-      const root = document.documentElement
+      // Read CSS vars at call-time (spec: parseFloat(getComputedStyle(root)...))
+      const outDur    = readVar("--clear-out-dur",   400)
+      const inDur     = readVar("--clear-in-dur",    400)
+      const outFly    = readVar("--clear-out-fly",    12)
+      const inFly     = readVar("--clear-in-fly",     12)
+      const clearBlur = readVar("--clear-blur",        2)
+      const glowDelay = readVar("--glow-delay",       50)
+      const glowDur   = readVar("--clear-dur",      1000)
+      const peakAt    = readVar("--glow-peak-at",    0.15)
+      const glowOp    = readVar("--glow-opacity",    0.85)
+      const spread    = readVar("--glow-spread",      1.5)
 
-      const outDur = readVar(root, "--clear-out-dur", 400)
-      const inDur = readVar(root, "--clear-in-dur", 400)
-      const outFly = readVar(root, "--clear-out-fly", 12)
-      const inFly = readVar(root, "--clear-in-fly", 12)
-      const clearBlur = readVar(root, "--clear-blur", 2)
-      const glowDelay = readVar(root, "--glow-delay", 50)
-      const glowPeakAt = readVar(root, "--glow-peak-at", 0.15)
-      const glowOpacity = readVar(root, "--glow-opacity", 0.85)
-      const glowSpread = readVar(root, "--glow-spread", 1.5)
+      // ── CRITICAL: pin placeholder to invisible BEFORE the class swap.
+      // The CSS rule `.has-value .t-clear-placeholder { opacity:0 }` stops
+      // applying the moment we remove `has-value` — without this the
+      // placeholder snaps to opacity:1 immediately and is visible the whole
+      // time the mirror is animating out.
+      placeholder.style.opacity = "0"
+      placeholder.style.transform = `translateY(${inFly}px)`
 
+      // Flip classes per spec
+      wrapper.classList.remove("has-value")
       wrapper.classList.add("is-clearing")
 
-      // Populate mirror with current text
+      // Populate mirror with the text that is about to dissolve
       mirror.textContent = query
 
-      // ── Build glow gradient stack from words ──────────────────────────
-      const words = query.split(/\s+/).filter(Boolean)
+      // ── Glow: per-word radial-gradient stack ─────────────────────────
       const wrapW = wrapper.offsetWidth
       const wrapH = wrapper.offsetHeight
 
-      // Estimate word positions by measuring widths in the mirror
-      // (mirror is already set to full query text; we just measure substrings)
-      const spans: Array<{ cx: number }> = []
-      if (words.length > 0) {
-        // Create an off-screen measuring canvas
-        const canvas = document.createElement("canvas")
-        const ctx = canvas.getContext("2d")
-        if (ctx) {
-          const cs = getComputedStyle(mirror)
-          ctx.font = `${cs.fontSize} ${cs.fontFamily}`
-          let cursor = 0
-          for (const word of words) {
-            const wordW = ctx.measureText(word).width
-            spans.push({ cx: cursor + wordW / 2 })
-            cursor += wordW + ctx.measureText(" ").width
-          }
+      // Measure word centers via canvas (mirror has the right font)
+      const words = query.split(/\s+/).filter(Boolean)
+      const spans: Array<{ cx: number; hw: number }> = []
+      const canvas = document.createElement("canvas")
+      const ctx = canvas.getContext("2d")
+      if (ctx && words.length > 0) {
+        const cs = getComputedStyle(mirror)
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+        let cursor = 0
+        for (const word of words) {
+          const w = ctx.measureText(word).width
+          spans.push({ cx: cursor + w / 2, hw: w / 2 })
+          cursor += w + ctx.measureText(" ").width
         }
       }
 
-      const glowDur = outDur + inDur
-      const glowStart = performance.now()
+      // Fallback: one wide gradient covering full width
+      const buildGradients = () => {
+        if (spans.length === 0) {
+          return `radial-gradient(ellipse ${wrapW * 0.6}px ${wrapH}px at 50% 50%, oklch(0.88 0.18 60 / 0.9), transparent 80%)`
+        }
+        return spans
+          .map(({ cx, hw }) => {
+            const rx = (hw + spread * wrapH) * 1.4
+            const ry = wrapH * 0.9
+            return `radial-gradient(ellipse ${rx}px ${ry}px at ${cx}px 50%, oklch(0.88 0.18 60 / 0.9), transparent 75%)`
+          })
+          .join(", ")
+      }
 
+      const glowStart = performance.now()
       const animateGlow = (now: number) => {
         const elapsed = now - glowStart - glowDelay
         if (elapsed < 0) {
@@ -112,29 +135,16 @@ export function useClearAnimation({
         }
         const t = Math.min(elapsed / glowDur, 1)
 
-        // Envelope: rise to glowPeakAt then fall
+        // Rise to peakAt then fall — the rise/peak/fall envelope from the spec
         let envelope: number
-        if (t < glowPeakAt) {
-          envelope = easeOutQuint(t / glowPeakAt)
+        if (t < peakAt) {
+          envelope = easeOutQuint(t / peakAt)
         } else {
-          envelope = 1 - easeInQuint((t - glowPeakAt) / (1 - glowPeakAt))
+          envelope = 1 - easeInQuint((t - peakAt) / (1 - peakAt))
         }
 
-        const opacity = envelope * glowOpacity
-
-        if (spans.length > 0) {
-          const gradients = spans.map(({ cx }) => {
-            const rx = (glowSpread * wrapH) / 2
-            const ry = wrapH * 0.6
-            const cy = wrapH          // bottom edge
-            return `radial-gradient(ellipse ${rx}px ${ry}px at ${cx}px ${cy}px, oklch(0.75 0.15 200 / 0.7), transparent 80%)`
-          })
-          glow.style.background = gradients.join(", ")
-        } else {
-          // fallback: full-width soft streak at bottom
-          glow.style.background = `radial-gradient(ellipse 60% 60% at 50% 100%, oklch(0.75 0.15 200 / 0.7), transparent 80%)`
-        }
-        glow.style.opacity = String(opacity)
+        glow.style.background = buildGradients()
+        glow.style.opacity = String(envelope * glowOp)
 
         if (t < 1) {
           glowRafRef.current = requestAnimationFrame(animateGlow)
@@ -145,46 +155,49 @@ export function useClearAnimation({
       }
       glowRafRef.current = requestAnimationFrame(animateGlow)
 
-      // ── Mirror fly-up + fade out ──────────────────────────────────────
+      // ── Mirror-out + placeholder-in run simultaneously ("mirrors the math")
+      // Both share the same rAF tick; each uses its own duration.
       const animStart = performance.now()
 
-      const animateOut = (now: number) => {
-        const t = Math.min((now - animStart) / outDur, 1)
-        const ease = easeOutQuint(t)
-        // slide DOWN as it exits (positive Y)
-        mirror.style.transform = `translateY(${ease * outFly}px)`
-        mirror.style.opacity = String(1 - ease)
-        mirror.style.filter = t > 0.3 ? `blur(${ease * clearBlur}px)` : ""
+      const animate = (now: number) => {
+        const elapsed = now - animStart
 
-        if (t < 1) {
-          rafRef.current = requestAnimationFrame(animateOut)
+        // Mirror: fly down + fade out
+        if (elapsed <= outDur) {
+          const tOut = elapsed / outDur
+          const eOut = easeOutExpo(tOut)
+          mirror.style.transform = `translateY(${eOut * outFly}px)`
+          mirror.style.opacity   = String(1 - eOut)
+          mirror.style.filter    = `blur(${eOut * clearBlur}px)`
         } else {
-          // Phase 2: placeholder fly-in
-          mirror.style.opacity = "0"
-          mirror.style.transform = ""
-          mirror.style.filter = ""
+          mirror.style.transform = `translateY(${outFly}px)`
+          mirror.style.opacity   = "0"
+          mirror.style.filter    = `blur(${clearBlur}px)`
+        }
 
-          const inStart = performance.now()
-          const animateIn = (now2: number) => {
-            const t2 = Math.min((now2 - inStart) / inDur, 1)
-            const ease2 = easeOutQuint(t2)
-            // enters from above, slides DOWN into place (negative Y → 0)
-            placeholder.style.transform = `translateY(-${(1 - ease2) * inFly}px)`
-            placeholder.style.opacity = String(ease2)
+        // Placeholder: fly in from above (negative Y → 0) + fade in
+        // "mirrors the math" = same easing, opposite direction, same timing
+        if (elapsed <= inDur) {
+          const tIn  = elapsed / inDur
+          const eIn  = easeOutExpo(tIn)
+          placeholder.style.transform = `translateY(${(1 - eIn) * inFly}px)`
+          placeholder.style.opacity   = String(eIn)
+        } else {
+          placeholder.style.transform = ""
+          placeholder.style.opacity   = "1"
+        }
 
-            if (t2 < 1) {
-              rafRef.current = requestAnimationFrame(animateIn)
-            } else {
-              placeholder.style.transform = ""
-              placeholder.style.opacity = ""
-              wrapper.classList.remove("is-clearing")
-              wrapper.classList.remove("has-value")
-            }
-          }
-          rafRef.current = requestAnimationFrame(animateIn)
+        const done = elapsed >= Math.max(outDur, inDur)
+        if (!done) {
+          rafRef.current = requestAnimationFrame(animate)
+        } else {
+          // Reset all inline styles; let CSS take over again
+          mirror.style.cssText      = ""
+          placeholder.style.cssText = ""
+          wrapper.classList.remove("is-clearing")
         }
       }
-      rafRef.current = requestAnimationFrame(animateOut)
+      rafRef.current = requestAnimationFrame(animate)
     },
     [wrapperRef, mirrorRef, placeholderRef, glowRef]
   )

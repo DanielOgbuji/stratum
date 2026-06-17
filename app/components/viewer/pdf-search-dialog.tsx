@@ -6,7 +6,6 @@ import {
   CaretRightIcon,
   CircleNotchIcon,
 } from "@phosphor-icons/react"
-import { Input } from "~/components/ui/input"
 import { Button } from "~/components/ui/button"
 import { useClearAnimation } from "~/hooks/viewer/use-clear-animation"
 
@@ -30,14 +29,15 @@ export function PdfSearchDialog({
   totalHits = -1,
 }: Readonly<PdfSearchDialogProps>) {
   const [query, setQuery] = useState("")
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef   = useRef<HTMLInputElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  // t-clear dissolve animation refs
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const mirrorRef = useRef<HTMLDivElement>(null)
+  // t-clear refs — wrapperRef targets the .t-clear element that directly
+  // contains the <input>; the CSS `> input` selector depends on this.
+  const wrapperRef     = useRef<HTMLDivElement>(null)
+  const mirrorRef      = useRef<HTMLDivElement>(null)
   const placeholderRef = useRef<HTMLDivElement>(null)
-  const glowRef = useRef<HTMLDivElement>(null)
+  const glowRef        = useRef<HTMLDivElement>(null)
 
   const { triggerClear } = useClearAnimation({
     wrapperRef,
@@ -58,13 +58,9 @@ export function PdfSearchDialog({
 
   useEffect(() => {
     if (!open) return
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose()
-      }
+      if (e.key === "Escape") onClose()
     }
-
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [open, onClose])
@@ -73,10 +69,8 @@ export function PdfSearchDialog({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value
       setQuery(value)
-      // Sync has-value class so the mirror/glyph hiding is always accurate
-      if (wrapperRef.current) {
-        wrapperRef.current.classList.toggle("has-value", value.length > 0)
-      }
+      // Keep has-value in sync so CSS hides/shows mirror & placeholder correctly
+      wrapperRef.current?.classList.toggle("has-value", value.length > 0)
       if (debounceRef.current) clearTimeout(debounceRef.current)
       if (value.trim()) {
         debounceRef.current = setTimeout(() => onSearch(value.trim()), 300)
@@ -100,9 +94,7 @@ export function PdfSearchDialog({
   const handleClearOrClose = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     if (query) {
-      // Fire dissolve animation before state wipe — animation owns the
-      // class removal (.has-value / .is-clearing) so we don't touch them here.
-      triggerClear(query)
+      triggerClear(query)   // animation owns class removal
       setQuery("")
       onClear()
       inputRef.current?.focus()
@@ -115,37 +107,45 @@ export function PdfSearchDialog({
 
   return (
     <div className="absolute right-3 top-3 z-50 w-80">
-      {/* t-clear wrapper — overflow:hidden clips glow to rounded box */}
-      <div
-        ref={wrapperRef}
-        className={`t-clear flex items-center border border-border bg-popover/95 pl-2 shadow-lg backdrop-blur-md${query ? " has-value" : ""}`}
-      >
+      {/*
+        Outer bar: plain flex container — NOT .t-clear.
+        Icon and buttons sit here so they are outside the clipping box.
+      */}
+      <div className="flex items-center border border-border bg-popover/95 pl-2 shadow-lg backdrop-blur-md">
+
         {searching ? (
           <CircleNotchIcon className="mr-2 size-4 shrink-0 animate-spin text-muted-foreground" />
         ) : (
           <MagnifyingGlassIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
         )}
 
-        {/* Inner container scopes absolute layers (mirror/placeholder/glow)
-            to the input region only — prevents overlap with the leading icon */}
-        <div className="relative flex-1">
-          {/* Real input — glyphs hidden via CSS when mirror is active */}
-          <Input
+        {/*
+          .t-clear wraps ONLY the input area — spec requires the real <input>
+          to be a DIRECT child so `.t-clear.has-value > input` applies.
+          overflow:hidden here clips the glow to this region.
+        */}
+        <div
+          ref={wrapperRef}
+          className={`t-clear flex-1 h-7 min-w-0${query ? " has-value" : ""}`}
+        >
+          {/* Direct child <input> — CSS `> input` hides glyphs while mirror is live */}
+          <input
             ref={inputRef}
             value={query}
             onChange={handleInputChange}
             onKeyDown={handleInputKeyDown}
-            className="h-7 w-full border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className="h-full w-full bg-transparent px-0 text-xs outline-none"
+            aria-label="Search document"
           />
 
-          {/* Mirror: shows current text during fly-up phase */}
+          {/* Mirror: cloned text that dissolves out on clear */}
           <div
             ref={mirrorRef}
             className="t-clear-mirror text-xs text-foreground"
             aria-hidden="true"
           />
 
-          {/* Placeholder: fades in as empty state after clear */}
+          {/* Placeholder: fades in as the empty state */}
           <div
             ref={placeholderRef}
             className="t-clear-placeholder text-xs text-muted-foreground"
@@ -154,10 +154,11 @@ export function PdfSearchDialog({
             Search...
           </div>
 
-          {/* Glow streak overlay — background written by JS each frame */}
+          {/* Glow: JS writes radial-gradient stack here each frame */}
           <div ref={glowRef} className="t-clear-glow" aria-hidden="true" />
         </div>
 
+        {/* Hit count + navigation + close — all outside .t-clear */}
         <div className="ml-2 mr-1 flex items-center gap-1 text-xs text-muted-foreground">
           {searching ? (
             <span className="tabular-nums">...</span>
@@ -167,6 +168,7 @@ export function PdfSearchDialog({
             </span>
           ) : null}
         </div>
+
         {query.trim() && (
           <>
             <Button
@@ -189,6 +191,7 @@ export function PdfSearchDialog({
             </Button>
           </>
         )}
+
         <Button
           variant="ghost"
           size="icon-xs"
