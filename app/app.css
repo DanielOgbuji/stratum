@@ -503,7 +503,6 @@
   white-space: nowrap;
   overflow: hidden;
   z-index: 2;
-  padding-inline: 0.5rem;
 }
 
 .t-clear-mirror { opacity: 0; }

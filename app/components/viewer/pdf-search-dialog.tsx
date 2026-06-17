@@ -126,33 +126,37 @@ export function PdfSearchDialog({
           <MagnifyingGlassIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
         )}
 
-        {/* Real input — glyphs hidden via CSS when mirror is active */}
-        <Input
-          ref={inputRef}
-          value={query}
-          onChange={handleInputChange}
-          onKeyDown={handleInputKeyDown}
-          className="h-7 flex-1 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
-        />
+        {/* Inner container scopes absolute layers (mirror/placeholder/glow)
+            to the input region only — prevents overlap with the leading icon */}
+        <div className="relative flex-1">
+          {/* Real input — glyphs hidden via CSS when mirror is active */}
+          <Input
+            ref={inputRef}
+            value={query}
+            onChange={handleInputChange}
+            onKeyDown={handleInputKeyDown}
+            className="h-7 w-full border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
+          />
 
-        {/* Mirror: shows current text during fly-up phase */}
-        <div
-          ref={mirrorRef}
-          className="t-clear-mirror text-xs text-foreground"
-          aria-hidden="true"
-        />
+          {/* Mirror: shows current text during fly-up phase */}
+          <div
+            ref={mirrorRef}
+            className="t-clear-mirror text-xs text-foreground"
+            aria-hidden="true"
+          />
 
-        {/* Placeholder: fades in as empty state after clear */}
-        <div
-          ref={placeholderRef}
-          className="t-clear-placeholder text-xs text-muted-foreground"
-          aria-hidden="true"
-        >
-          Search...
+          {/* Placeholder: fades in as empty state after clear */}
+          <div
+            ref={placeholderRef}
+            className="t-clear-placeholder text-xs text-muted-foreground"
+            aria-hidden="true"
+          >
+            Search...
+          </div>
+
+          {/* Glow streak overlay — background written by JS each frame */}
+          <div ref={glowRef} className="t-clear-glow" aria-hidden="true" />
         </div>
-
-        {/* Glow streak overlay — background written by JS each frame */}
-        <div ref={glowRef} className="t-clear-glow" aria-hidden="true" />
 
         <div className="ml-2 mr-1 flex items-center gap-1 text-xs text-muted-foreground">
           {searching ? (
