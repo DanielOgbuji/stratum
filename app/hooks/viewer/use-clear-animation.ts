@@ -125,14 +125,14 @@ export function useClearAnimation({
         if (spans.length > 0) {
           const gradients = spans.map(({ cx }) => {
             const rx = (glowSpread * wrapH) / 2
-            const ry = wrapH / 2
-            const cy = wrapH / 2
+            const ry = wrapH * 0.6
+            const cy = wrapH          // bottom edge
             return `radial-gradient(ellipse ${rx}px ${ry}px at ${cx}px ${cy}px, oklch(0.75 0.15 200 / 0.7), transparent 80%)`
           })
           glow.style.background = gradients.join(", ")
         } else {
-          // fallback: full-width soft streak
-          glow.style.background = `radial-gradient(ellipse 60% 100% at 50% 50%, oklch(0.75 0.15 200 / 0.7), transparent 80%)`
+          // fallback: full-width soft streak at bottom
+          glow.style.background = `radial-gradient(ellipse 60% 60% at 50% 100%, oklch(0.75 0.15 200 / 0.7), transparent 80%)`
         }
         glow.style.opacity = String(opacity)
 
@@ -151,7 +151,8 @@ export function useClearAnimation({
       const animateOut = (now: number) => {
         const t = Math.min((now - animStart) / outDur, 1)
         const ease = easeOutQuint(t)
-        mirror.style.transform = `translateY(-${ease * outFly}px)`
+        // slide DOWN as it exits (positive Y)
+        mirror.style.transform = `translateY(${ease * outFly}px)`
         mirror.style.opacity = String(1 - ease)
         mirror.style.filter = t > 0.3 ? `blur(${ease * clearBlur}px)` : ""
 
@@ -167,7 +168,8 @@ export function useClearAnimation({
           const animateIn = (now2: number) => {
             const t2 = Math.min((now2 - inStart) / inDur, 1)
             const ease2 = easeOutQuint(t2)
-            placeholder.style.transform = `translateY(${(1 - ease2) * inFly}px)`
+            // enters from above, slides DOWN into place (negative Y → 0)
+            placeholder.style.transform = `translateY(-${(1 - ease2) * inFly}px)`
             placeholder.style.opacity = String(ease2)
 
             if (t2 < 1) {
