@@ -132,7 +132,6 @@ export function PdfSearchDialog({
           value={query}
           onChange={handleInputChange}
           onKeyDown={handleInputKeyDown}
-          placeholder="Search..."
           className="h-7 flex-1 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
 
