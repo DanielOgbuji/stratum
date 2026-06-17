@@ -69,8 +69,12 @@ export function PdfSearchDialog({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value
       setQuery(value)
-      // Keep has-value in sync so CSS hides/shows mirror & placeholder correctly
+      // has-value makes the real <input> glyphs transparent via -webkit-text-fill-color.
+      // The mirror must show the text instead (gallery `sync` pattern).
       wrapperRef.current?.classList.toggle("has-value", value.length > 0)
+      if (mirrorRef.current) {
+        mirrorRef.current.textContent = value.replace(/ /g, "\u00a0")
+      }
       if (debounceRef.current) clearTimeout(debounceRef.current)
       if (value.trim()) {
         debounceRef.current = setTimeout(() => onSearch(value.trim()), 300)
