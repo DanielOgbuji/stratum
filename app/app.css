@@ -484,8 +484,13 @@
   --clear-blur: 2px;
   --glow-delay: 50ms;
   --glow-peak-at: 0.15;
-  --glow-opacity: 0.85;
+  --glow-opacity: 0.42;
   --glow-spread: 1.5;
+}
+
+/* Dark mode: bump glow opacity (screen blend is mathematically weaker) */
+.dark {
+  --glow-opacity: 0.85;
 }
 
 .t-clear {
@@ -514,7 +519,6 @@
 .t-clear.has-value > input,
 .t-clear.is-clearing > input {
   -webkit-text-fill-color: transparent;
-  color: transparent;
 }
 
 .t-clear.has-value .t-clear-placeholder { opacity: 0; }
@@ -529,7 +533,8 @@
   mix-blend-mode: multiply;
 }
 
-/* Dark mode: lighten instead of darken */
+/* Dark mode: JS writes white radial-gradients (rgb=255,255,255) for screen-blend effect */
+/* mix-blend-mode stays multiply in both modes — color direction drives light/dark behavior */
 .dark .t-clear-glow {
   mix-blend-mode: screen;
 }
