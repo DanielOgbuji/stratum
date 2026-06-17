@@ -1,3 +1,4 @@
+export * from "./use-clear-animation"
 export * from "./use-document-navigation"
 export * from "./use-document-outline"
 export * from "./use-draggable-resizable"
