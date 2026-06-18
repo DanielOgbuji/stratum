@@ -4,7 +4,7 @@ import {
   filterOutlineTree,
 } from "./quester-prompts"
 import { renderPageToPng } from "~/lib/pdf-render"
-import type { ResolvedOutlineItem } from "~/types/engine"
+import type { PDFDocumentProxy, ResolvedOutlineItem } from "~/types/engine"
 import { db } from "~/lib/db"
 import { cosineSimilarity } from "~/lib/math"
 import { fetchGeminiEmbedding, fetchGeminiEmbeddingsBatch } from "./gemini-client"
@@ -18,7 +18,7 @@ export interface GatherContextParams {
   activeVisualPages: number[]
   extractPageText: (page: number) => Promise<string | null>
   searchPages: (text: string, signal?: AbortSignal, allowedPages?: number[]) => Promise<{ page: number; score: number }[]>
-  pdfDocument: unknown
+  pdfDocument: PDFDocumentProxy | null
   /** Number of neighboring pages to include on each side of the current page */
   contextRange?: number
   documentFingerprint?: string | null
@@ -326,10 +326,12 @@ export async function gatherChatContext({
   if (pagesToCapture.length > 0) {
     console.log(`[gatherChatContext] Rendering page screenshots for: [${pagesToCapture.join(", ")}]`)
   }
-  const visualParts = await Promise.all(
-    pagesToCapture.map(async (pageNum) => {
-      try {
-        const dataUrl = await renderPageToPng(pdfDocument, pageNum, 300)
+  let visualParts: { inlineData: { mimeType: string; data: string } }[] = []
+  if (pdfDocument) {
+    visualParts = await Promise.all(
+      pagesToCapture.map(async (pageNum) => {
+        try {
+          const dataUrl = await renderPageToPng(pdfDocument, pageNum, 300)
         const base64Data = dataUrl.split(",")[1]
         return {
           inlineData: {
@@ -347,6 +349,7 @@ export async function gatherChatContext({
       (p): p is { inlineData: { mimeType: string; data: string } } => p !== null
     )
   )
+  }
 
   return {
     uniquePages,
@@ -360,7 +363,7 @@ export async function gatherChatContext({
 
 export interface SearchRetrievalParams {
   query: string
-  pdfDocument: unknown
+  pdfDocument: PDFDocumentProxy | null
   outline: ResolvedOutlineItem[] | null
   pageCount: number
   searchPages: (query: string, signal?: AbortSignal, allowedPages?: number[]) => Promise<{ page: number; score: number }[]>

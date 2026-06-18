@@ -81,10 +81,9 @@ export function usePDFPageThumbnail(
           return
         }
 
-        // We want a thumbnail width of around 120px to 140px.
-        // Let's determine the scale to fit target width of 120px.
         const unscaledViewport = page.getViewport({ scale: 1 })
-        const scale = 120 / unscaledViewport.width
+        const dpr = window.devicePixelRatio || 1
+        const scale = (120 * dpr) / unscaledViewport.width
         const viewport = page.getViewport({ scale })
 
         canvas.width = viewport.width

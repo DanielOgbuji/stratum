@@ -130,7 +130,7 @@ function patchEngineInstanceForSearch(
       const currentSearchText = text
       let pageNum = 1
       const totalPages = provider.pageCount || 0
-      const BATCH_SIZE = 25
+      const BATCH_SIZE = 1
 
       const searchBatch = () => {
         if (provider.textSearch !== currentSearchText) return

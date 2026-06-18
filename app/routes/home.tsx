@@ -26,6 +26,16 @@ import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon,
 import { useTheme } from "next-themes"
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
 
 export default function Home() {
@@ -36,6 +46,7 @@ export default function Home() {
   const [isUrlFocused, setIsUrlFocused] = React.useState(false)
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const [themeMounted, setThemeMounted] = React.useState(false)
+  const [disconnectDialogOpen, setDisconnectDialogOpen] = React.useState(false)
   const { theme, setTheme } = useTheme()
 
   React.useEffect(() => { setThemeMounted(true) }, [])
@@ -97,7 +108,13 @@ export default function Home() {
     openRecentDocument,
     libraryFolderHandle,
     setupLibraryFolder,
+    removeLibraryFolder,
   } = useHomeViewer()
+
+  const folderBackedCount = React.useMemo(() => {
+    if (!libraryFolderHandle) return 0
+    return recentFiles.filter(doc => !doc.fileData && !doc.fileHandle).length
+  }, [recentFiles, libraryFolderHandle])
 
   const handleOpenRecent = React.useCallback(async (id: string) => {
     const success = await openRecentDocument(id)
@@ -141,7 +158,13 @@ export default function Home() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={setupLibraryFolder}
+                onClick={() => {
+                  if (libraryFolderHandle) {
+                    setDisconnectDialogOpen(true)
+                  } else {
+                    setupLibraryFolder()
+                  }
+                }}
                 aria-label={libraryFolderHandle ? "Library folder active" : "Set library folder"}
                 className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
               >
@@ -269,6 +292,7 @@ export default function Home() {
                 onDeleteDocument={deleteRecentDocument}
                 onFileSelect={openDocument}
                 onOpenUrl={openDocument}
+                libraryFolderHandle={libraryFolderHandle}
               />
             ) : (
               <div className="flex w-full max-w-sm flex-col items-center gap-10">
@@ -456,6 +480,25 @@ export default function Home() {
           onClose={() => setLargeFileDoc(null)}
           onFileSelect={openDocument}
         />
+
+        <AlertDialog open={disconnectDialogOpen} onOpenChange={setDisconnectDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Disconnect library folder?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {folderBackedCount > 0
+                  ? `${folderBackedCount} document(s) stored in this folder will be removed from your library. The files remain on disk — reconnect the folder later to restore them.`
+                  : "No documents are currently stored in this folder. Disconnect anyway?"}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={removeLibraryFolder}>
+                Disconnect
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </TooltipProvider>
   )

@@ -127,6 +127,7 @@ describe("useAiChatState (behavior)", () => {
       visualParts: [],
       filteredOutline: [],
       pagesToCapture: [],
+      searchTimedOut: false,
     })
     vi.mocked(fetchGeminiContent).mockResolvedValue({
       ok: true,

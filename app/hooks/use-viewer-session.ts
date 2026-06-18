@@ -4,6 +4,7 @@ import {
   type ViewerOptions,
 } from "~/types/engine"
 import { db, type DocumentMetadata } from "~/lib/db"
+import { toast } from "sonner"
 
 export type ViewerSource = File | string | null
 
@@ -11,6 +12,27 @@ interface StoredFileMeta {
   name: string
   lastModified: number
   size: number
+}
+
+interface FolderBackedDocMeta {
+  id: string
+  name: string
+  size: number
+  pageCount: number
+  lastOpened: number
+  coverUrl: string
+}
+
+const FOLDER_BACKED_DOCS_KEY = "folder_backed_docs"
+
+export function getDocumentStorageStatus(
+  doc: DocumentMetadata,
+  folderHandle: FileSystemDirectoryHandle | null
+): "local" | "in-folder" | "linked" | "unlinked" {
+  if (doc.fileData) return "local"
+  if (doc.fileHandle) return "linked"
+  if (folderHandle) return "in-folder"
+  return "unlinked"
 }
 
 function saveConfig(key: string, value: unknown) {
@@ -148,6 +170,72 @@ export function useViewerSession() {
     try {
       const parentHandle = await win.showDirectoryPicker({ mode: "readwrite" })
       const handle = await parentHandle.getDirectoryHandle(LIBRARY_FOLDER_NAME, { create: true })
+
+      // Restore previously disconnected docs
+      const disconnectedCfg = await db.config.get(FOLDER_BACKED_DOCS_KEY)
+      let restoredCount = 0
+      if (disconnectedCfg?.value) {
+        const docs = disconnectedCfg.value as FolderBackedDocMeta[]
+        for (const doc of docs) {
+          try {
+            await handle.getFileHandle(`${doc.id}.pdf`)
+            await db.documents.put(doc as DocumentMetadata)
+            restoredCount++
+          } catch {
+            // File no longer on disk, skip
+          }
+        }
+        await db.config.delete(FOLDER_BACKED_DOCS_KEY)
+      }
+
+      // Scan folder for PDFs not yet tracked
+      let discoveredCount = 0
+      try {
+        for await (const [name, entry] of (handle as any).entries()) {
+          if (entry.kind !== "file") continue
+          if (!name.endsWith(".pdf")) continue
+          const fingerprint = name.slice(0, -4)
+          const existing = await db.documents.get(fingerprint)
+          if (!existing) {
+            await db.documents.put({
+              id: fingerprint,
+              name: fingerprint,
+              size: 0,
+              pageCount: 0,
+              coverUrl: "",
+              lastOpened: 0,
+            } as DocumentMetadata)
+            discoveredCount++
+          }
+        }
+      } catch (scanErr) {
+        console.error("Failed to scan library folder:", scanErr)
+      }
+
+      // Migrate in-browser blobs to the folder
+      let migratedCount = 0
+      const allDocs = await db.documents.toArray()
+      for (const doc of allDocs) {
+        if (!doc.fileData) continue
+        try {
+          const fileHandle = await handle.getFileHandle(`${doc.id}.pdf`, { create: true })
+          const writable = await fileHandle.createWritable()
+          await writable.write(doc.fileData)
+          await writable.close()
+          delete doc.fileData
+          await db.documents.put(doc)
+          migratedCount++
+        } catch (migrateErr) {
+          console.error(`Failed to migrate ${doc.name} to folder:`, migrateErr)
+        }
+      }
+
+      const msgs: string[] = []
+      if (restoredCount > 0) msgs.push(`Restored ${restoredCount} document(s)`)
+      if (discoveredCount > 0) msgs.push(`Found ${discoveredCount} new document(s)`)
+      if (migratedCount > 0) msgs.push(`Migrated ${migratedCount} file(s) to folder`)
+      if (msgs.length > 0) toast.success(msgs.join(" · "))
+
       setLibraryFolderHandle(handle)
       await db.config.put({ key: "library_folder_handle", value: handle })
       return true
@@ -158,8 +246,28 @@ export function useViewerSession() {
   }, [])
 
   const removeLibraryFolder = React.useCallback(async () => {
+    const allDocs = await db.documents.toArray()
+    const folderBackedDocs = allDocs.filter(doc => !doc.fileData && !doc.fileHandle)
+
+    if (folderBackedDocs.length > 0) {
+      const meta: FolderBackedDocMeta[] = folderBackedDocs.map(doc => ({
+        id: doc.id,
+        name: doc.name,
+        size: doc.size,
+        pageCount: doc.pageCount,
+        lastOpened: doc.lastOpened,
+        coverUrl: doc.coverUrl,
+      }))
+      await db.config.put({ key: FOLDER_BACKED_DOCS_KEY, value: meta })
+      await db.documents.bulkDelete(folderBackedDocs.map(d => d.id))
+    }
+
     setLibraryFolderHandle(null)
     await db.config.delete("library_folder_handle")
+
+    toast(`Disconnected. ${folderBackedDocs.length} document(s) removed from library.`, {
+      description: "Files remain on disk. Reconnect the folder to restore them.",
+    })
   }, [])
 
   const openRecentDocument = React.useCallback(async (id: string): Promise<boolean> => {
@@ -190,6 +298,13 @@ export function useViewerSession() {
           }
         } catch (err) {
           console.error("Failed to get file from library folder handle:", err)
+          if (err instanceof DOMException && err.name === "NotFoundError") {
+            toast.error("Library folder not found", {
+              description: "The folder may have been moved or deleted. Reconnect it to access your documents.",
+            })
+            setLibraryFolderHandle(null)
+            await db.config.delete("library_folder_handle")
+          }
         }
       }
 

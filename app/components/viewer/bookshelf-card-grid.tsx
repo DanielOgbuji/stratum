@@ -29,8 +29,23 @@ interface BookshelfCardGridProps {
   remainingPages: number
   fileSizeStr: string
   timeLeft: string
+  storageStatus: "local" | "in-folder" | "linked" | "unlinked"
   onOpen: () => void
   onDelete: () => void
+}
+
+const statusLabel: Record<BookshelfCardGridProps["storageStatus"], string> = {
+  local: "Local",
+  "in-folder": "In Folder",
+  linked: "Linked",
+  unlinked: "Unlinked",
+}
+
+const statusColor: Record<BookshelfCardGridProps["storageStatus"], string> = {
+  local: "text-emerald-600",
+  "in-folder": "text-sky-600",
+  linked: "text-muted-foreground",
+  unlinked: "text-amber-600",
 }
 
 export function BookshelfCardGrid({
@@ -43,14 +58,18 @@ export function BookshelfCardGrid({
   remainingPages,
   fileSizeStr,
   timeLeft,
+  storageStatus,
   onOpen,
   onDelete,
 }: BookshelfCardGridProps) {
   return (
     <Card className="group relative w-full max-w-md gap-0 overflow-hidden p-0 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
       <CardHeader className="flex flex-row items-center justify-between gap-3 px-6 pt-6 pb-5">
-        <CardTitle className="font-heading text-lg leading-none tracking-tight text-foreground">
+        <CardTitle className="flex items-center gap-2 font-heading text-lg leading-none tracking-tight text-foreground">
           Opened {lastOpenedRelative}
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${statusColor[storageStatus]}`}>
+            {statusLabel[storageStatus]}
+          </span>
         </CardTitle>
         <span className="text-xs text-muted-foreground shrink-0 font-medium">
           {remainingPages.toLocaleString()} pages remaining

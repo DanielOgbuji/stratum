@@ -43,6 +43,7 @@ interface BookshelfProps {
   onDeleteDocument: (id: string) => void
   onFileSelect: (file: File) => void
   onOpenUrl: (file: File) => void
+  libraryFolderHandle: FileSystemDirectoryHandle | null
 }
 
 function formatSize(bytes: number): string {
@@ -57,6 +58,7 @@ export function Bookshelf({
   onDeleteDocument,
   onFileSelect,
   onOpenUrl,
+  libraryFolderHandle,
 }: BookshelfProps) {
   const [viewMode, setViewMode] = React.useState<"grid" | "compact">(() => {
     if (typeof window !== "undefined") {
@@ -230,6 +232,7 @@ export function Bookshelf({
               key={doc.id}
               doc={doc}
               viewMode={viewMode}
+              libraryFolderHandle={libraryFolderHandle}
               onOpen={() => onOpenDocument(doc.id)}
               onDelete={() => onDeleteDocument(doc.id)}
             />

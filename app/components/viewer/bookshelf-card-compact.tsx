@@ -16,8 +16,23 @@ interface BookshelfCardCompactProps {
   currentPage: number
   totalPages: number
   readPercent: number
+  storageStatus: "local" | "in-folder" | "linked" | "unlinked"
   onOpen: () => void
   onDelete: () => void
+}
+
+const statusLabel: Record<BookshelfCardCompactProps["storageStatus"], string> = {
+  local: "Local",
+  "in-folder": "In Folder",
+  linked: "Linked",
+  unlinked: "Unlinked",
+}
+
+const statusColor: Record<BookshelfCardCompactProps["storageStatus"], string> = {
+  local: "text-emerald-600",
+  "in-folder": "text-sky-600",
+  linked: "text-muted-foreground",
+  unlinked: "text-amber-600",
 }
 
 export function BookshelfCardCompact({
@@ -26,6 +41,7 @@ export function BookshelfCardCompact({
   currentPage,
   totalPages,
   readPercent,
+  storageStatus,
   onOpen,
   onDelete,
 }: BookshelfCardCompactProps) {
@@ -49,12 +65,17 @@ export function BookshelfCardCompact({
       </div>
 
       <div className="flex justify-between h-full min-w-0 flex-1 flex-col gap-2 cursor-pointer" onClick={onOpen}>
-        <p
-          className="line-clamp-2 text-sm font-medium leading-snug text-pretty text-foreground"
-          title={name}
-        >
-          {name}
-        </p>
+        <div className="flex items-start gap-2">
+          <p
+            className="line-clamp-2 text-sm font-medium leading-snug text-pretty text-foreground"
+            title={name}
+          >
+            {name}
+          </p>
+          <span className={`shrink-0 text-[10px] font-mono uppercase tracking-wider ${statusColor[storageStatus]}`}>
+            {statusLabel[storageStatus]}
+          </span>
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <Progress value={readPercent} aria-label="Reading progress" className="rounded-none h-1" />
