@@ -30,8 +30,8 @@ export function getDocumentStorageStatus(
   folderHandle: FileSystemDirectoryHandle | null
 ): "local" | "in-folder" | "linked" | "unlinked" {
   if (doc.fileData) return "local"
-  if (doc.fileHandle) return "linked"
   if (folderHandle) return "in-folder"
+  if (doc.fileHandle) return "linked"
   return "unlinked"
 }
 

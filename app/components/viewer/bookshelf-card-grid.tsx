@@ -6,6 +6,10 @@ import {
   FileTextIcon,
   PlayIcon,
   ImageSquareIcon,
+  DatabaseIcon,
+  FolderOpenIcon,
+  LinkSimpleIcon,
+  WarningIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog"
@@ -39,14 +43,21 @@ interface BookshelfCardGridProps {
   onDelete: () => void
 }
 
-const statusDot: Record<BookshelfCardGridProps["storageStatus"], string> = {
-  local: "bg-emerald-500",
-  "in-folder": "bg-sky-500",
-  linked: "bg-muted-foreground/50",
-  unlinked: "bg-amber-500",
+const statusIcon: Record<BookshelfCardGridProps["storageStatus"], React.ComponentType<{ className?: string }>> = {
+  local: DatabaseIcon,
+  "in-folder": FolderOpenIcon,
+  linked: LinkSimpleIcon,
+  unlinked: WarningIcon,
 }
 
-const statusDotLabel: Record<BookshelfCardGridProps["storageStatus"], string> = {
+const statusIconColor: Record<BookshelfCardGridProps["storageStatus"], string> = {
+  local: "text-emerald-500",
+  "in-folder": "text-sky-500",
+  linked: "text-muted-foreground/50",
+  unlinked: "text-amber-500",
+}
+
+const statusIconTooltip: Record<BookshelfCardGridProps["storageStatus"], string> = {
   local: "Stored in browser",
   "in-folder": "Stored in library folder",
   linked: "Linked to original file",
@@ -70,16 +81,8 @@ export function BookshelfCardGrid({
   return (
     <Card className="group relative w-full max-w-md gap-0 overflow-hidden p-0 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
       <CardHeader className="flex flex-row items-center justify-between gap-3 px-6 pt-6 pb-5">
-        <CardTitle className="flex items-center gap-2 font-heading text-lg leading-none tracking-tight text-foreground">
+        <CardTitle className="font-heading text-lg leading-none tracking-tight text-foreground">
           Opened {lastOpenedRelative}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className={`mt-1 size-1.5 shrink-0 rounded-full ${statusDot[storageStatus]}`} />
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {statusDotLabel[storageStatus]}
-            </TooltipContent>
-          </Tooltip>
         </CardTitle>
         <span className="text-xs text-muted-foreground shrink-0 font-medium">
           {remainingPages.toLocaleString()} pages remaining
@@ -119,6 +122,19 @@ export function BookshelfCardGrid({
                 className="size-1 rounded-full bg-border"
               />
               <span>{fileSizeStr}</span>
+              <span className="size-1 rounded-full bg-border" aria-hidden="true" />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    {React.createElement(statusIcon[storageStatus], {
+                      className: `size-3.5 ${statusIconColor[storageStatus]}`,
+                    })}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  {statusIconTooltip[storageStatus]}
+                </TooltipContent>
+              </Tooltip>
             </div>
           </div>
 

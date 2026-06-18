@@ -4,6 +4,10 @@ import {
   BookOpenIcon,
   PlayIcon,
   ImageSquareIcon,
+  DatabaseIcon,
+  FolderOpenIcon,
+  LinkSimpleIcon,
+  WarningIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import { Card } from "~/components/ui/card"
@@ -26,14 +30,21 @@ interface BookshelfCardCompactProps {
   onDelete: () => void
 }
 
-const statusDot: Record<BookshelfCardCompactProps["storageStatus"], string> = {
-  local: "bg-emerald-500",
-  "in-folder": "bg-sky-500",
-  linked: "bg-muted-foreground/50",
-  unlinked: "bg-amber-500",
+const statusIcon: Record<BookshelfCardCompactProps["storageStatus"], React.ComponentType<{ className?: string }>> = {
+  local: DatabaseIcon,
+  "in-folder": FolderOpenIcon,
+  linked: LinkSimpleIcon,
+  unlinked: WarningIcon,
 }
 
-const statusDotLabel: Record<BookshelfCardCompactProps["storageStatus"], string> = {
+const statusIconColor: Record<BookshelfCardCompactProps["storageStatus"], string> = {
+  local: "text-emerald-500",
+  "in-folder": "text-sky-500",
+  linked: "text-muted-foreground/50",
+  unlinked: "text-amber-500",
+}
+
+const statusIconTooltip: Record<BookshelfCardCompactProps["storageStatus"], string> = {
   local: "Stored in browser",
   "in-folder": "Stored in library folder",
   linked: "Linked to original file",
@@ -70,22 +81,12 @@ export function BookshelfCardCompact({
       </div>
 
       <div className="flex justify-between h-full min-w-0 flex-1 flex-col gap-2 cursor-pointer" onClick={onOpen}>
-        <div className="flex items-start gap-2">
-          <p
-            className="line-clamp-2 text-sm font-medium leading-snug text-pretty text-foreground"
-            title={name}
-          >
-            {name}
-          </p>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className={`mt-0.5 size-1.5 shrink-0 rounded-full ${statusDot[storageStatus]}`} />
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {statusDotLabel[storageStatus]}
-            </TooltipContent>
-          </Tooltip>
-        </div>
+        <p
+          className="line-clamp-2 text-sm font-medium leading-snug text-pretty text-foreground"
+          title={name}
+        >
+          {name}
+        </p>
 
         <div className="flex flex-col gap-1.5">
           <Progress value={readPercent} aria-label="Reading progress" className="rounded-none h-1" />
@@ -94,7 +95,21 @@ export function BookshelfCardCompact({
               <BookOpenIcon className="size-3.5" aria-hidden="true" />
               {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
             </span>
-            <span className="font-mono">{readPercent}%</span>
+            <span className="flex items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    {React.createElement(statusIcon[storageStatus], {
+                      className: `size-3 ${statusIconColor[storageStatus]}`,
+                    })}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  {statusIconTooltip[storageStatus]}
+                </TooltipContent>
+              </Tooltip>
+              <span className="font-mono">{readPercent}%</span>
+            </span>
           </div>
         </div>
       </div>
