@@ -246,6 +246,8 @@ export function useViewerSession() {
   }, [])
 
   const removeLibraryFolder = React.useCallback(async () => {
+    setLibraryFolderHandle(null)
+
     const allDocs = await db.documents.toArray()
     const folderBackedDocs = allDocs.filter(doc => !doc.fileData && !doc.fileHandle)
 
@@ -262,7 +264,6 @@ export function useViewerSession() {
       await db.documents.bulkDelete(folderBackedDocs.map(d => d.id))
     }
 
-    setLibraryFolderHandle(null)
     await db.config.delete("library_folder_handle")
 
     toast(`Disconnected. ${folderBackedDocs.length} document(s) removed from library.`, {

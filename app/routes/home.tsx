@@ -116,6 +116,11 @@ export default function Home() {
     return recentFiles.filter(doc => !doc.fileData && !doc.fileHandle).length
   }, [recentFiles, libraryFolderHandle])
 
+  const handleDisconnect = React.useCallback(async () => {
+    setDisconnectDialogOpen(false)
+    await removeLibraryFolder()
+  }, [removeLibraryFolder])
+
   const handleOpenRecent = React.useCallback(async (id: string) => {
     const success = await openRecentDocument(id)
     if (!success) {
@@ -493,7 +498,7 @@ export default function Home() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={removeLibraryFolder}>
+              <AlertDialogAction onClick={handleDisconnect}>
                 Disconnect
               </AlertDialogAction>
             </AlertDialogFooter>
