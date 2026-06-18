@@ -93,6 +93,67 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
+                var MIN_WIDTH = 768;
+                var blockEl = null;
+                var cachedIsDark = null;
+                function getIsDark() {
+                  if (cachedIsDark !== null) return cachedIsDark;
+                  var stored;
+                  try { stored = localStorage.getItem("theme") } catch(e) {}
+                  cachedIsDark = stored === "dark" || (!stored && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                  return cachedIsDark;
+                }
+                var colors = {};
+                function updateColors() {
+                  var isDark = getIsDark();
+                  colors = {
+                    bg: isDark ? "#090B0C" : "#ffffff",
+                    fg: isDark ? "#f5f5f5" : "#1a1c1e",
+                    muted: isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.5)",
+                    border: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)",
+                  };
+                }
+                function checkScreen() {
+                  updateColors();
+                  if (window.innerWidth >= MIN_WIDTH) {
+                    if (blockEl) {
+                      blockEl.remove();
+                      blockEl = null;
+                      document.documentElement.style.overflow = "";
+                    }
+                    return;
+                  }
+                  if (blockEl) {
+                    blockEl.style.background = colors.bg;
+                    return;
+                  }
+                  blockEl = document.createElement("div");
+                  blockEl.id = "stratum-block-overlay";
+                  var isDark = getIsDark();
+                  blockEl.innerHTML = \`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;height:100vh;padding:2rem;text-align:center;box-sizing:border-box"><img src="/icons/wordmark-\${isDark ? "dark" : "light"}.svg" alt="" style="width:auto;height:52px;display:block;opacity:0.9"/><div style="display:flex;flex-direction:column;gap:0.5rem;max-width:20rem"><p style="margin:0;font-family:'Instrument Serif',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:1rem;line-height:1.6;color:\${colors.muted}">Stratum is not accessible on mobile devices.<br/>Please use a desktop or laptop to access the site.</p></div></div>\`;
+                  Object.assign(blockEl.style, {
+                    position: "fixed",
+                    inset: "0",
+                    zIndex: "999999",
+                    background: colors.bg,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  });
+                  document.documentElement.style.overflow = "hidden";
+                  document.documentElement.appendChild(blockEl);
+                }
+                checkScreen();
+                window.addEventListener("resize", checkScreen);
+                window.addEventListener("storage", function() { cachedIsDark = null; checkScreen(); });
+              })();
+            `,
+          }}
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
                 var t = (function() {
                   try { return localStorage.getItem("theme") } catch(e) {}
                 })();

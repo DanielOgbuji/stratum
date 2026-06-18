@@ -2,9 +2,6 @@ import * as React from "react"
 import { motion, AnimatePresence } from "motion/react"
 import {
   PlusIcon,
-  FolderOpenIcon,
-  SquaresFourIcon,
-  RowsIcon,
   MagnifyingGlassIcon,
   XIcon,
   Spinner,
@@ -12,11 +9,6 @@ import {
   ArrowRightIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip"
 import {
   Dialog,
   DialogContent,
@@ -32,10 +24,6 @@ import { Progress } from "~/components/ui/progress"
 import { cn } from "~/lib/utils"
 
 interface BookshelfHeaderProps {
-  viewMode: "grid" | "compact"
-  toggleViewMode: () => void
-  libraryFolderActive: boolean
-  onSetupFolder: () => void
   onFileSelect: (file: File) => void
   searchQuery: string
   onSearchChange: (value: string) => void
@@ -43,10 +31,6 @@ interface BookshelfHeaderProps {
 }
 
 export function BookshelfHeader({
-  viewMode,
-  toggleViewMode,
-  libraryFolderActive,
-  onSetupFolder,
   onFileSelect,
   searchQuery,
   onSearchChange,
@@ -59,8 +43,6 @@ export function BookshelfHeader({
   const [urlError, setUrlError] = React.useState<string | null>(null)
   const [urlLoading, setUrlLoading] = React.useState(false)
   const [isUrlFocused, setIsUrlFocused] = React.useState(false)
-
-  const isFolderSyncSupported = typeof window !== "undefined" && "showDirectoryPicker" in window
 
   const handleUrlSubmit = React.useCallback(
     async (e: React.FormEvent) => {
@@ -132,113 +114,82 @@ export function BookshelfHeader({
     [closeSearch]
   )
 
+  const searchButton = isSearching ? (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={closeSearch}
+      className="rounded-none text-muted-foreground"
+      title="Close search"
+    >
+      <XIcon />
+    </Button>
+  ) : (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={openSearch}
+      className="rounded-none text-muted-foreground"
+      title="Search documents"
+    >
+      <MagnifyingGlassIcon className="size-5" />
+    </Button>
+  )
+
   return (
-    <div className="mb-6 flex items-end justify-between border-b border-border pb-6 pt-16 gap-4 flex-wrap">
-      <AnimatePresence mode="wait">
-        {isSearching ? (
-          <motion.div
-            key="search"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.15, ease: "easeInOut" }}
-            className="flex-1"
-          >
-            <input
-              ref={searchInputRef}
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              placeholder="Search documents..."
-              autoFocus
-              className="h-16 w-full bg-transparent -mb-6 mt-2 pr-6 text-6xl font-heading italic text-foreground placeholder:text-muted-foreground/30 outline-none"
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="title"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.15, ease: "easeInOut" }}
-            className="flex items-center gap-4"
-          >
-            <img
-              src="/icons/logo-light.svg"
-              alt="Stratum"
-              className="h-14.5 w-auto dark:hidden"
-            />
-            <img
-              src="/icons/logo-dark.svg"
-              alt="Stratum"
-              className="hidden h-14.5 w-auto dark:block"
-            />
-            <div>
-              <h1 className="font-heading italic text-4xl text-foreground">Library</h1>
-              <p className="mt-1.75 text-sm text-muted-foreground">
-                All your saved documents in one place
-              </p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="flex items-center gap-4">
-        {isSearching ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={closeSearch}
-            className="rounded-none text-muted-foreground"
-            title="Close search"
-          >
-            <XIcon />
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={openSearch}
-            className="rounded-none text-muted-foreground"
-            title="Search documents"
-          >
-            <MagnifyingGlassIcon className="size-5" />
-          </Button>
-        )}
-
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleViewMode}
-          className="rounded-none text-muted-foreground"
-          title={viewMode === "grid" ? "Switch to compact view" : "Switch to grid view"}
-        >
-          {viewMode === "grid" ? (
-            <RowsIcon className="size-5" />
+    <div className="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between pb-6 pt-12 gap-8 lg:gap-4">
+      <div className="flex items-center gap-4 w-full lg:flex-1">
+        <AnimatePresence mode="wait">
+          {isSearching ? (
+            <motion.div
+              key="search"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.15, ease: "easeInOut" }}
+              className="flex items-center w-full lg:flex-1 min-h-18"
+            >
+              <input
+                ref={searchInputRef}
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search documents..."
+                autoFocus
+                className="h-16 w-full bg-transparent pr-6 text-6xl font-heading italic text-foreground placeholder:text-muted-foreground/30 outline-none"
+              />
+            </motion.div>
           ) : (
-            <SquaresFourIcon className="size-5" />
+            <motion.div
+              key="title"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.15, ease: "easeInOut" }}
+              className="flex items-center gap-4 w-full lg:flex-1 min-h-18"
+          >
+            <img
+                src="/icons/logo-light.svg"
+                alt="Stratum"
+                className="h-14.5 w-auto dark:hidden"
+              />
+              <img
+                src="/icons/logo-dark.svg"
+                alt="Stratum"
+                className="hidden h-14.5 w-auto dark:block"
+              />
+              <div>
+                <h1 className="font-heading italic text-4xl text-foreground">Library</h1>
+                <p className="mt-1.75 text-sm text-muted-foreground">
+                  All your saved documents in one place
+                </p>
+              </div>
+            </motion.div>
           )}
-        </Button>
+        </AnimatePresence>
 
-        {isFolderSyncSupported && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                onClick={onSetupFolder}
-                className="gap-2"
-              >
-                <FolderOpenIcon className={libraryFolderActive ? "size-4 text-emerald-600" : "size-4 text-muted-foreground"} />
-                <span>{libraryFolderActive ? "Active" : "Set Library Folder"}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="rounded-none max-w-64">
-              {libraryFolderActive
-                ? "Library folder is configured and connected"
-                : "Pick a folder — Stratum creates a subfolder to store documents locally, avoiding repeated file-access prompts"}
-            </TooltipContent>
-          </Tooltip>
-        )}
+        {searchButton}
+
         <input
           ref={inputRef}
           type="file"
@@ -246,7 +197,7 @@ export function BookshelfHeader({
           className="hidden"
           onChange={handleFileChange}
         />
-        <div className="flex items-center">
+        <div className="flex items-center shrink-0">
           <ButtonGroup>
             <Button onClick={triggerSelect} variant="secondary">
               <PlusIcon />

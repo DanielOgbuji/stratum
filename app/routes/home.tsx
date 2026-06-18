@@ -22,7 +22,7 @@ import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
-import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon } from "@phosphor-icons/react"
+import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, FolderOpenIcon } from "@phosphor-icons/react"
 import { useTheme } from "next-themes"
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
@@ -136,15 +136,28 @@ export default function Home() {
     <TooltipProvider delayDuration={300}>
       <div className="relative flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
         {!pdfSource && (
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            className="absolute right-4 top-4 z-50"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-          >
-            {themeMounted && (theme === "dark" ? <SunIcon className="size-5" /> : <MoonStarsIcon className="size-5" />)}
-          </Button>
+          <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
+            {typeof window !== "undefined" && "showDirectoryPicker" in window && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={setupLibraryFolder}
+                aria-label={libraryFolderHandle ? "Library folder active" : "Set library folder"}
+                className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
+              >
+                <FolderOpenIcon className={libraryFolderHandle ? "size-5 text-emerald-600" : "size-5"} />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
+            >
+              {themeMounted && (theme === "dark" ? <SunIcon className="size-5" /> : <MoonStarsIcon className="size-5" />)}
+            </Button>
+          </div>
         )}
         {pdfSource && (
           <SettingsSidebar
@@ -255,8 +268,6 @@ export default function Home() {
                 onOpenDocument={handleOpenRecent}
                 onDeleteDocument={deleteRecentDocument}
                 onFileSelect={openDocument}
-                libraryFolderActive={!!libraryFolderHandle}
-                onSetupFolder={setupLibraryFolder}
                 onOpenUrl={openDocument}
               />
             ) : (

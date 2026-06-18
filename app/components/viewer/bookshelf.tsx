@@ -10,6 +10,8 @@ import {
   LinkSimpleIcon,
   FileSearchIcon,
   MagnifyingGlassIcon,
+  SquaresFourIcon,
+  RowsIcon,
 } from "@phosphor-icons/react"
 import { type DocumentMetadata } from "~/lib/db"
 import { BookshelfCard } from "./bookshelf-card"
@@ -40,8 +42,6 @@ interface BookshelfProps {
   onOpenDocument: (id: string) => void
   onDeleteDocument: (id: string) => void
   onFileSelect: (file: File) => void
-  libraryFolderActive: boolean
-  onSetupFolder: () => void
   onOpenUrl: (file: File) => void
 }
 
@@ -56,8 +56,6 @@ export function Bookshelf({
   onOpenDocument,
   onDeleteDocument,
   onFileSelect,
-  libraryFolderActive,
-  onSetupFolder,
   onOpenUrl,
 }: BookshelfProps) {
   const [viewMode, setViewMode] = React.useState<"grid" | "compact">(() => {
@@ -124,10 +122,6 @@ export function Bookshelf({
   return (
     <div className="flex h-full w-full max-w-7xl flex-col p-8 lg:p-12 xl:p-16 py-0 lg:py-0 xl:py-0 mx-auto overflow-y-auto">
       <BookshelfHeader
-        viewMode={viewMode}
-        toggleViewMode={toggleViewMode}
-        libraryFolderActive={libraryFolderActive}
-        onSetupFolder={onSetupFolder}
         onFileSelect={onFileSelect}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -192,6 +186,20 @@ export function Bookshelf({
           title={sortOrder === "asc" ? "Ascending" : "Descending"}
         >
           {sortOrder === "asc" ? <ArrowUpIcon /> : <ArrowDownIcon />}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={toggleViewMode}
+          title={viewMode === "grid" ? "Switch to compact view" : "Switch to grid view"}
+          className="text-muted-foreground"
+        >
+          {viewMode === "grid" ? (
+            <RowsIcon className="size-5" />
+          ) : (
+            <SquaresFourIcon className="size-5" />
+          )}
         </Button>
       </div>
 
