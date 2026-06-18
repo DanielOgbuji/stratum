@@ -18,6 +18,11 @@ import {
 } from "~/components/ui/card"
 import { Progress } from "~/components/ui/progress"
 import { Separator } from "~/components/ui/separator"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip"
 
 interface BookshelfCardGridProps {
   name: string
@@ -34,18 +39,18 @@ interface BookshelfCardGridProps {
   onDelete: () => void
 }
 
-const statusLabel: Record<BookshelfCardGridProps["storageStatus"], string> = {
-  local: "Local",
-  "in-folder": "In Folder",
-  linked: "Linked",
-  unlinked: "Unlinked",
+const statusDot: Record<BookshelfCardGridProps["storageStatus"], string> = {
+  local: "bg-emerald-500",
+  "in-folder": "bg-sky-500",
+  linked: "bg-muted-foreground/50",
+  unlinked: "bg-amber-500",
 }
 
-const statusColor: Record<BookshelfCardGridProps["storageStatus"], string> = {
-  local: "text-emerald-600",
-  "in-folder": "text-sky-600",
-  linked: "text-muted-foreground",
-  unlinked: "text-amber-600",
+const statusDotLabel: Record<BookshelfCardGridProps["storageStatus"], string> = {
+  local: "Stored in browser",
+  "in-folder": "Stored in library folder",
+  linked: "Linked to original file",
+  unlinked: "Source not accessible",
 }
 
 export function BookshelfCardGrid({
@@ -67,9 +72,14 @@ export function BookshelfCardGrid({
       <CardHeader className="flex flex-row items-center justify-between gap-3 px-6 pt-6 pb-5">
         <CardTitle className="flex items-center gap-2 font-heading text-lg leading-none tracking-tight text-foreground">
           Opened {lastOpenedRelative}
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${statusColor[storageStatus]}`}>
-            {statusLabel[storageStatus]}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className={`mt-1 size-1.5 shrink-0 rounded-full ${statusDot[storageStatus]}`} />
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={4}>
+              {statusDotLabel[storageStatus]}
+            </TooltipContent>
+          </Tooltip>
         </CardTitle>
         <span className="text-xs text-muted-foreground shrink-0 font-medium">
           {remainingPages.toLocaleString()} pages remaining
