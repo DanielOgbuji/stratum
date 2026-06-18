@@ -28,7 +28,6 @@ import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -498,9 +497,12 @@ export default function Home() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDisconnect}>
+              <Button
+                variant="destructive"
+                onClick={handleDisconnect}
+              >
                 Disconnect
-              </AlertDialogAction>
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
