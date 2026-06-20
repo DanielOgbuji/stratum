@@ -53,7 +53,8 @@ export function LibrarySettingsModal({
     const info = await getUsageRatio()
     setUsageInfo(info)
     onSaved?.()
-  }, [nameValue, userName, onUserNameChange, pendingLimitMb, onSaved])
+    onOpenChange(false)
+  }, [nameValue, userName, onUserNameChange, pendingLimitMb, onSaved, onOpenChange])
 
   const usedGb = (usageInfo.used / 1024 / 1024 / 1024).toFixed(1)
   const limitGb = (usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)
