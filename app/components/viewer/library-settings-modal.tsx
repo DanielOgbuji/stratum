@@ -10,7 +10,6 @@ import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Separator } from "~/components/ui/separator"
-import { CheckIcon } from "@phosphor-icons/react"
 import { StorageLimitConfig } from "./storage-limit-config"
 import { getUsageRatio, setLimitMb } from "~/lib/opfs"
 
@@ -30,31 +29,27 @@ export function LibrarySettingsModal({
   const [usageInfo, setUsageInfo] = React.useState({ used: 0, limit: 1, ratio: 0 })
   const [pendingLimitMb, setPendingLimitMb] = React.useState(5120)
   const [nameValue, setNameValue] = React.useState(userName)
-  const [nameSaved, setNameSaved] = React.useState(false)
 
   React.useEffect(() => {
     if (!open) return
     setNameValue(userName)
-    setNameSaved(false)
     getUsageRatio().then((info) => {
       setUsageInfo(info)
       setPendingLimitMb(info.limit > 0 ? info.limit / (1024 * 1024) : 5120)
     })
   }, [open, userName])
 
-  const handleSaveLimit = React.useCallback(async () => {
-    await setLimitMb(pendingLimitMb)
-    const info = await getUsageRatio()
-    setUsageInfo(info)
-  }, [pendingLimitMb])
+  const hasChanges = nameValue.trim() !== userName || pendingLimitMb !== (usageInfo.limit > 0 ? usageInfo.limit / (1024 * 1024) : 5120)
 
-  const handleSaveName = React.useCallback(() => {
+  const handleSave = React.useCallback(async () => {
     const trimmed = nameValue.trim()
     if (trimmed && trimmed !== userName) {
       onUserNameChange(trimmed)
     }
-    setNameSaved(true)
-  }, [nameValue, userName, onUserNameChange])
+    await setLimitMb(pendingLimitMb)
+    const info = await getUsageRatio()
+    setUsageInfo(info)
+  }, [nameValue, userName, onUserNameChange, pendingLimitMb])
 
   const usedGb = (usageInfo.used / 1024 / 1024 / 1024).toFixed(1)
   const limitGb = (usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)
@@ -84,22 +79,12 @@ export function LibrarySettingsModal({
                 <Input
                   id="settings-username"
                   value={nameValue}
-                  onChange={(e) => { setNameValue(e.target.value); setNameSaved(false) }}
-                  onBlur={handleSaveName}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleSaveName() }}
+                  onChange={(e) => setNameValue(e.target.value)}
                   placeholder="Enter your name"
                   maxLength={10}
                   className="flex-1"
                 />
                 <span className="text-[10px] font-mono text-muted-foreground shrink-0">{nameValue.length}/10</span>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={handleSaveName}
-                  title="Save name"
-                >
-                  <CheckIcon className="size-4" />
-                </Button>
               </div>
             </Field>
           </div>
@@ -150,13 +135,14 @@ export function LibrarySettingsModal({
               valueMb={pendingLimitMb}
               onChange={setPendingLimitMb}
             />
+          </div>
 
-            <div className="flex justify-end">
-              <Button onClick={handleSaveLimit} className="rounded-none gap-1.5">
-                <CheckIcon className="size-4" />
-                Save Limit
-              </Button>
-            </div>
+          <Separator />
+
+          <div className="flex justify-end">
+            <Button onClick={handleSave} disabled={!hasChanges} className="rounded-none gap-1.5">
+              Save Changes
+            </Button>
           </div>
         </div>
       </DialogContent>
