@@ -20,6 +20,7 @@ import {
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
 import { ButtonGroup, ButtonGroupSeparator } from "~/components/ui/button-group"
+import { Tooltip, TooltipTrigger, TooltipContent } from "~/components/ui/tooltip"
 import { Progress } from "~/components/ui/progress"
 import { cn } from "~/lib/utils"
 
@@ -171,8 +172,8 @@ export function BookshelfHeader({
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.15, ease: "easeInOut" }}
               className="flex items-center gap-4 w-full lg:flex-1 min-h-18"
-          >
-            <img
+            >
+              <img
                 src="/icons/logo-light.svg"
                 alt="Stratum"
                 className="h-14.5 w-auto dark:hidden"
@@ -194,35 +195,6 @@ export function BookshelfHeader({
 
         {searchButton}
 
-        <div
-          className="flex items-center text-xs text-muted-foreground"
-          title={usageInfo.limit > 0 ? `${(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB of ${(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB` : "No limit set"}
-        >
-          <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
-            <path
-              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeOpacity="0.15"
-            />
-            <path
-              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeDasharray={`${Math.min(usageInfo.ratio, 1) * 100}, 100`}
-              className={
-                usageInfo.ratio >= 1
-                  ? "stroke-destructive"
-                  : usageInfo.ratio > 0.8
-                    ? "stroke-orange-500"
-                    : "stroke-foreground"
-              }
-            />
-          </svg>
-        </div>
-
         <input
           ref={inputRef}
           type="file"
@@ -237,50 +209,86 @@ export function BookshelfHeader({
               <span>Open Document</span>
             </Button>
             <ButtonGroupSeparator />
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="secondary" size="icon">
-                    <LinkSimpleIcon />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Open from URL</DialogTitle>
-                    <DialogDescription>Paste a link to a PDF document to open it.</DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleUrlSubmit}>
-                    <Field data-invalid={!!urlError || undefined}>
-                      <div className="flex items-center gap-0">
-                        <div className="relative flex-1">
-                          <LinkSimpleIcon className={cn("pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 transition-colors", isUrlFocused ? "text-sidebar-primary" : "text-muted-foreground/30")} />
-                          <Input
-                            type="url"
-                            value={urlValue}
-                            disabled={urlLoading}
-                            aria-invalid={!!urlError || undefined}
-                            onChange={(e) => { setUrlValue(e.target.value); setUrlError(null) }}
-                            onFocus={() => setIsUrlFocused(true)}
-                            onBlur={() => setIsUrlFocused(false)}
-                            placeholder="Paste a PDF link"
-                            className="pl-8"
-                          />
-                        </div>
-                        <Button type="submit" variant="outline" size="icon" disabled={!urlValue.trim() || urlLoading} className="-ml-px border-l-0">
-                          {urlLoading ? <Spinner className="animate-spin" /> : <ArrowRightIcon />}
-                        </Button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="secondary" size="icon">
+                  <LinkSimpleIcon />
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Open from URL</DialogTitle>
+                  <DialogDescription>Paste a link to a PDF document to open it.</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleUrlSubmit}>
+                  <Field data-invalid={!!urlError || undefined}>
+                    <div className="flex items-center gap-0">
+                      <div className="relative flex-1">
+                        <LinkSimpleIcon className={cn("pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 transition-colors", isUrlFocused ? "text-sidebar-primary" : "text-muted-foreground/30")} />
+                        <Input
+                          type="url"
+                          value={urlValue}
+                          disabled={urlLoading}
+                          aria-invalid={!!urlError || undefined}
+                          onChange={(e) => { setUrlValue(e.target.value); setUrlError(null) }}
+                          onFocus={() => setIsUrlFocused(true)}
+                          onBlur={() => setIsUrlFocused(false)}
+                          placeholder="Paste a PDF link"
+                          className="pl-8"
+                        />
                       </div>
-                      {urlLoading ? (
-                        <Progress className="mt-2" />
-                      ) : (
-                        <FieldDescription>e.g. https://example.com/document.pdf</FieldDescription>
-                      )}
-                      {urlError && <FieldError>{urlError}</FieldError>}
-                    </Field>
-                  </form>
-                </DialogContent>
-              </Dialog>
+                      <Button type="submit" variant="outline" size="icon" disabled={!urlValue.trim() || urlLoading} className="-ml-px border-l-0">
+                        {urlLoading ? <Spinner className="animate-spin" /> : <ArrowRightIcon />}
+                      </Button>
+                    </div>
+                    {urlLoading ? (
+                      <Progress className="mt-2" />
+                    ) : (
+                      <FieldDescription>e.g. https://example.com/document.pdf</FieldDescription>
+                    )}
+                    {urlError && <FieldError>{urlError}</FieldError>}
+                  </Field>
+                </form>
+              </DialogContent>
+            </Dialog>
           </ButtonGroup>
         </div>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              className="flex items-center text-xs text-muted-foreground"
+            >
+              <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
+                <path
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="5"
+                  strokeOpacity="0.15"
+                />
+                <path
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="5"
+                  strokeDasharray={`${Math.min(usageInfo.ratio, 1) * 100}, 100`}
+                  className={
+                    usageInfo.ratio >= 1
+                      ? "stroke-destructive"
+                      : usageInfo.ratio > 0.8
+                        ? "stroke-orange-500"
+                        : "stroke-foreground"
+                  }
+                />
+              </svg>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent className="rounded-none">
+            {usageInfo.limit > 0 ? `${(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB of ${(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB` : "No limit set"}
+          </TooltipContent>
+        </Tooltip>
+
       </div>
     </div >
   )
