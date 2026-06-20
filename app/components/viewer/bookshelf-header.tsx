@@ -29,6 +29,7 @@ interface BookshelfHeaderProps {
   onSearchChange: (value: string) => void
   onOpenUrl: (file: File) => void
   userName?: string
+  usageInfo: { used: number; limit: number; ratio: number }
 }
 
 export function BookshelfHeader({
@@ -37,6 +38,7 @@ export function BookshelfHeader({
   onSearchChange,
   onOpenUrl,
   userName,
+  usageInfo,
 }: BookshelfHeaderProps) {
   const inputRef = React.useRef<HTMLInputElement | null>(null)
   const searchInputRef = React.useRef<HTMLInputElement | null>(null)
@@ -191,6 +193,35 @@ export function BookshelfHeader({
         </AnimatePresence>
 
         {searchButton}
+
+        <div
+          className="flex items-center text-xs text-muted-foreground"
+          title={usageInfo.limit > 0 ? `${(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB of ${(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB` : "No limit set"}
+        >
+          <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
+            <path
+              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeOpacity="0.15"
+            />
+            <path
+              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeDasharray={`${Math.min(usageInfo.ratio, 1) * 100}, 100`}
+              className={
+                usageInfo.ratio >= 1
+                  ? "stroke-destructive"
+                  : usageInfo.ratio > 0.8
+                    ? "stroke-orange-500"
+                    : "stroke-foreground"
+              }
+            />
+          </svg>
+        </div>
 
         <input
           ref={inputRef}
