@@ -25,6 +25,20 @@ export function useDraggableResizable() {
     }
   }, [])
 
+  // Snap back to default position on viewport resize (orientation change, window resize)
+  React.useEffect(() => {
+    if (globalThis.window === undefined) return
+
+    const resetPosition = () => {
+      const defaultLeft = Math.max(20, window.innerWidth / 2 - 240)
+      const defaultTop = window.innerHeight - 580 - 64
+      setPosition({ x: defaultLeft, y: defaultTop })
+    }
+
+    globalThis.addEventListener("resize", resetPosition)
+    return () => globalThis.removeEventListener("resize", resetPosition)
+  }, [])
+
   // Dragging logic (supports mouse and touch)
   const handleDragStart = React.useCallback(
     (e: React.MouseEvent | React.TouchEvent) => {
