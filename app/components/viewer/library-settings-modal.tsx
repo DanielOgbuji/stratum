@@ -70,6 +70,9 @@ export function LibrarySettingsModal({
         </DialogHeader>
 
         <div className="flex flex-col gap-6">
+
+          <Separator />
+
           {/* Profile */}
           <div className="flex flex-col gap-3">
             <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -85,8 +88,10 @@ export function LibrarySettingsModal({
                   onBlur={handleSaveName}
                   onKeyDown={(e) => { if (e.key === "Enter") handleSaveName() }}
                   placeholder="Enter your name"
+                  maxLength={10}
                   className="flex-1"
                 />
+                <span className="text-[10px] font-mono text-muted-foreground shrink-0">{nameValue.length}/10</span>
                 <Button
                   variant="outline"
                   size="icon"
