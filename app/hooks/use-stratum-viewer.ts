@@ -258,8 +258,6 @@ export function useStratumViewer(
   source: string | File | null,
   options: ViewerOptions,
   highlight: HighlightRequest = null,
-  pendingFileHandleRef?: RefObject<FileSystemFileHandle | null>,
-  libraryFolderHandle?: FileSystemDirectoryHandle | null
 ) {
   const [app, setApp] = useState<StratumAppInstance | null>(null)
   const [isReady, setIsReady] = useState(false)
@@ -425,7 +423,7 @@ export function useStratumViewer(
 
           if (source instanceof File && savedSourceRef.current !== source) {
             savedSourceRef.current = source
-            saveDocumentToBookshelf(instance, wrappedPdfDoc, source, libraryFolderHandle ?? null, { current: pendingFileHandleRef?.current ?? null }).catch(console.error)
+            saveDocumentToBookshelf(instance, wrappedPdfDoc, source).catch(console.error)
           }
         }
 

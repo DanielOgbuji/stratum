@@ -14,8 +14,6 @@ export interface DocumentMetadata {
   pageCount: number
   lastOpened: number
   coverUrl: string
-  fileData?: Blob
-  fileHandle?: FileSystemFileHandle
 }
 
 export interface AppConfig {
@@ -85,12 +83,11 @@ class StratumDatabase extends Dexie {
 
   constructor() {
     super("stratum")
-    this.version(3).stores({
+    this.version(1).stores({
       file: "id, page",
       config: "key",
       chatHistory: "++id, documentId, sessionId",
       chatSessions: "id, documentId",
-      vectorCache: null,
       speechCache: "text",
       documents: "id, lastOpened",
       requestLogs: "++id, timestamp, keyIndex",
@@ -102,7 +99,6 @@ class StratumDatabase extends Dexie {
 const MAX_SPEECH_CACHE = 500
 const MAX_MESSAGES_PER_SESSION = 200
 const MAX_DOCUMENTS_COUNT = 10
-const MAX_DOCUMENTS_BLOB_BYTES = 500 * 1024 * 1024 // 500MB
 
 export async function evictStaleData(): Promise<void> {
   try {
@@ -111,7 +107,6 @@ export async function evictStaleData(): Promise<void> {
     if (allDocs.length > 0) {
       allDocs.sort((a, b) => a.lastOpened - b.lastOpened)
 
-      // 1. Count eviction (max 10 total records)
       if (allDocs.length > MAX_DOCUMENTS_COUNT) {
         const excess = allDocs.length - MAX_DOCUMENTS_COUNT
         const keysToDelete = allDocs.slice(0, excess).map(d => d.id)
@@ -120,21 +115,7 @@ export async function evictStaleData(): Promise<void> {
         }
         allDocs.splice(0, excess)
       }
-
-      // 2. Size eviction (max 100MB of blobs)
-      let totalBlobSize = allDocs.reduce((acc, doc) => acc + (doc.fileData?.size || 0), 0)
-      if (totalBlobSize > MAX_DOCUMENTS_BLOB_BYTES) {
-        for (const doc of allDocs) {
-          if (totalBlobSize <= MAX_DOCUMENTS_BLOB_BYTES) break
-          if (doc.fileData) {
-            totalBlobSize -= doc.fileData.size
-            delete doc.fileData
-            await db.documents.put(doc)
-          }
-        }
-      }
     }
-
 
     // Evict speech cache: keep newest MAX_SPEECH_CACHE entries
     const speechCount = await db.speechCache.count()

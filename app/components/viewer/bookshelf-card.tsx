@@ -1,7 +1,7 @@
 import * as React from "react"
 import { type DocumentMetadata } from "~/lib/db"
-import { getDocumentStorageStatus } from "~/hooks/use-viewer-session"
 import { useViewerSessionProgress } from "~/hooks/use-viewer-session-progress"
+import { existsInOpfs } from "~/lib/opfs"
 import { BookshelfCardGrid } from "./bookshelf-card-grid"
 import { BookshelfCardCompact } from "./bookshelf-card-compact"
 
@@ -10,7 +10,6 @@ interface BookshelfCardProps {
   onOpen: () => void
   onDelete: () => void
   viewMode: "grid" | "compact"
-  libraryFolderHandle: FileSystemDirectoryHandle | null
 }
 
 function formatRelativeTime(timestamp: number): string {
@@ -30,9 +29,15 @@ export function BookshelfCard({
   onOpen,
   onDelete,
   viewMode,
-  libraryFolderHandle,
 }: BookshelfCardProps) {
   const { loadProgress } = useViewerSessionProgress()
+  const [fileMissing, setFileMissing] = React.useState(false)
+
+  React.useEffect(() => {
+    existsInOpfs(doc.id).then((exists) => {
+      setFileMissing(!exists)
+    })
+  }, [doc.id])
   const [currentPage, setCurrentPage] = React.useState<number>(1)
 
   React.useEffect(() => {
@@ -59,7 +64,6 @@ export function BookshelfCard({
 
   const fileSizeStr = (doc.size / (1024 * 1024)).toFixed(1) + " MB"
   const lastOpenedRelative = formatRelativeTime(doc.lastOpened)
-  const storageStatus = getDocumentStorageStatus(doc, libraryFolderHandle)
 
   if (viewMode === "compact") {
     return (
@@ -69,7 +73,8 @@ export function BookshelfCard({
         currentPage={currentPage}
         totalPages={totalPages}
         readPercent={readPercent}
-        storageStatus={storageStatus}
+        fileSizeStr={fileSizeStr}
+        fileMissing={fileMissing}
         onOpen={onOpen}
         onDelete={onDelete}
       />
@@ -87,7 +92,7 @@ export function BookshelfCard({
       remainingPages={remainingPages}
       fileSizeStr={fileSizeStr}
       timeLeft={timeLeft}
-      storageStatus={storageStatus}
+      fileMissing={fileMissing}
       onOpen={onOpen}
       onDelete={onDelete}
     />

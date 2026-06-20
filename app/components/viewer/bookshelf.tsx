@@ -6,12 +6,13 @@ import {
   TextAaIcon,
   HardDriveIcon,
   FileIcon,
-  DatabaseIcon,
-  LinkSimpleIcon,
   FileSearchIcon,
   MagnifyingGlassIcon,
   SquaresFourIcon,
   RowsIcon,
+  GearIcon,
+  XIcon,
+  CheckIcon,
 } from "@phosphor-icons/react"
 import { type DocumentMetadata } from "~/lib/db"
 import { BookshelfCard } from "./bookshelf-card"
@@ -26,16 +27,24 @@ import {
 } from "~/components/ui/select"
 import { Button } from "~/components/ui/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "~/components/ui/dialog"
+import {
   Empty,
   EmptyHeader,
   EmptyTitle,
   EmptyDescription,
   EmptyMedia,
 } from "~/components/ui/empty"
+import { StorageLimitConfig } from "./storage-limit-config"
+import { getLimitMb, setLimitMb, getUsageRatio } from "~/lib/opfs"
 
 type SortKey = "name" | "lastOpened" | "size" | "pageCount"
 type SortOrder = "asc" | "desc"
-type FilterKey = "all" | "local" | "linked"
 
 interface BookshelfProps {
   documents: DocumentMetadata[]
@@ -43,7 +52,7 @@ interface BookshelfProps {
   onDeleteDocument: (id: string) => void
   onFileSelect: (file: File) => void
   onOpenUrl: (file: File) => void
-  libraryFolderHandle: FileSystemDirectoryHandle | null
+  userName?: string
 }
 
 function formatSize(bytes: number): string {
@@ -58,7 +67,7 @@ export function Bookshelf({
   onDeleteDocument,
   onFileSelect,
   onOpenUrl,
-  libraryFolderHandle,
+  userName,
 }: BookshelfProps) {
   const [viewMode, setViewMode] = React.useState<"grid" | "compact">(() => {
     if (typeof window !== "undefined") {
@@ -71,7 +80,30 @@ export function Bookshelf({
   const [searchQuery, setSearchQuery] = React.useState("")
   const [sortBy, setSortBy] = React.useState<SortKey>("lastOpened")
   const [sortOrder, setSortOrder] = React.useState<SortOrder>("desc")
-  const [filterBy, setFilterBy] = React.useState<FilterKey>("all")
+  const [usageDialogOpen, setUsageDialogOpen] = React.useState(false)
+  const [pendingLimitMb, setPendingLimitMb] = React.useState(5120)
+  const [usageInfo, setUsageInfo] = React.useState({ used: 0, limit: 1, ratio: 0 })
+
+  const loadUsage = React.useCallback(async () => {
+    const info = await getUsageRatio()
+    setUsageInfo(info)
+  }, [])
+
+  React.useEffect(() => {
+    loadUsage()
+  }, [loadUsage])
+
+  const handleUsageDialogDone = React.useCallback(async (newLimitMb: number) => {
+    await setLimitMb(newLimitMb)
+    setUsageDialogOpen(false)
+    setPendingLimitMb(5120)
+    loadUsage()
+  }, [loadUsage])
+
+  const handleUsageDialogOpen = React.useCallback(() => {
+    setPendingLimitMb(usageInfo.limit > 0 ? usageInfo.limit / (1024 * 1024) : 5120)
+    setUsageDialogOpen(true)
+  }, [usageInfo.limit])
 
   const toggleViewMode = React.useCallback(() => {
     setViewMode((prev) => {
@@ -91,12 +123,6 @@ export function Bookshelf({
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       result = result.filter((d) => d.name.toLowerCase().includes(q))
-    }
-
-    if (filterBy === "local") {
-      result = result.filter((d) => !!d.fileData)
-    } else if (filterBy === "linked") {
-      result = result.filter((d) => !!d.fileHandle)
     }
 
     result = [...result].sort((a, b) => {
@@ -119,15 +145,17 @@ export function Bookshelf({
     })
 
     return result
-  }, [documents, searchQuery, sortBy, sortOrder, filterBy])
+  }, [documents, searchQuery, sortBy, sortOrder])
 
   return (
+    <>
     <div className="flex h-full w-full max-w-7xl flex-col p-8 lg:p-12 xl:p-16 py-0 lg:py-0 xl:py-0 mx-auto overflow-y-auto">
       <BookshelfHeader
         onFileSelect={onFileSelect}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onOpenUrl={onOpenUrl}
+        userName={userName}
       />
 
       <div className="mb-12 flex items-center gap-3">
@@ -158,29 +186,6 @@ export function Bookshelf({
           </SelectContent>
         </Select>
 
-        <Select
-          value={filterBy}
-          onValueChange={(v) => setFilterBy(v as FilterKey)}
-        >
-          <SelectTrigger className="w-35">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">
-              <DatabaseIcon />
-              All files
-            </SelectItem>
-            <SelectItem value="local">
-              <HardDriveIcon />
-              Stored locally
-            </SelectItem>
-            <SelectItem value="linked">
-              <LinkSimpleIcon />
-              Linked files
-            </SelectItem>
-          </SelectContent>
-        </Select>
-
         <Button
           variant="outline"
           size="icon"
@@ -203,6 +208,45 @@ export function Bookshelf({
             <SquaresFourIcon className="size-5" />
           )}
         </Button>
+
+        <button
+          type="button"
+          onClick={() => handleUsageDialogOpen()}
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto cursor-pointer"
+          title={usageInfo.limit > 0 ? `${(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB of ${(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB` : "No limit set"}
+        >
+          <svg viewBox="0 0 36 36" className="size-5 -rotate-90">
+            <path
+              d="M18 2.0845
+                a 15.9155 15.9155 0 0 1 0 31.831
+                a 15.9155 15.9155 0 0 1 0 -31.831"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeOpacity="0.15"
+            />
+            <path
+              d="M18 2.0845
+                a 15.9155 15.9155 0 0 1 0 31.831
+                a 15.9155 15.9155 0 0 1 0 -31.831"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeDasharray={`${Math.min(usageInfo.ratio, 1) * 100}, 100`}
+              className={
+                usageInfo.ratio >= 1
+                  ? "stroke-destructive"
+                  : usageInfo.ratio > 0.8
+                    ? "stroke-orange-500"
+                    : "stroke-foreground"
+              }
+            />
+          </svg>
+          <span className="font-mono font-semibold">
+            {(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB
+            {usageInfo.limit > 0 && <span className="text-muted-foreground/50"> / {(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB</span>}
+          </span>
+        </button>
       </div>
 
       {filtered.length === 0 ? (
@@ -232,7 +276,6 @@ export function Bookshelf({
               key={doc.id}
               doc={doc}
               viewMode={viewMode}
-              libraryFolderHandle={libraryFolderHandle}
               onOpen={() => onOpenDocument(doc.id)}
               onDelete={() => onDeleteDocument(doc.id)}
             />
@@ -240,5 +283,30 @@ export function Bookshelf({
         </div>
       )}
     </div>
+
+      <Dialog open={usageDialogOpen} onOpenChange={(open) => {
+        if (!open) setPendingLimitMb(5120)
+        setUsageDialogOpen(open)
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Storage limit</DialogTitle>
+            <DialogDescription>
+              Choose how much space your documents can use
+            </DialogDescription>
+          </DialogHeader>
+          <StorageLimitConfig
+            valueMb={pendingLimitMb}
+            onChange={setPendingLimitMb}
+          />
+          <div className="flex justify-end pt-2">
+            <Button onClick={() => handleUsageDialogDone(pendingLimitMb)} className="rounded-none gap-1.5">
+              <CheckIcon className="size-4" />
+              Save
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

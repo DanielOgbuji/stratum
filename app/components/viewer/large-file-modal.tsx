@@ -21,7 +21,7 @@ export interface LargeFileModalProps {
   documentName: string
   expectedSize: number
   onClose: () => void
-  onFileSelect: (file: File, handle?: FileSystemFileHandle) => void
+  onFileSelect: (file: File) => void
 }
 
 export function LargeFileModal({
@@ -46,7 +46,7 @@ export function LargeFileModal({
   )
 
   const processFile = React.useCallback(
-    (file: File, handle?: FileSystemFileHandle) => {
+    (file: File) => {
       if (file.name !== documentName) {
         setErrorMsg(`Filename mismatch. Expected "${documentName}" but got "${file.name}".`)
         return
@@ -59,28 +59,15 @@ export function LargeFileModal({
       }
 
       setErrorMsg(null)
-      onFileSelect(file, handle)
+      onFileSelect(file)
       onClose()
     },
     [documentName, expectedSize, onFileSelect, onClose]
   )
 
-  const triggerSelect = React.useCallback(async () => {
-    if ("showOpenFilePicker" in window) {
-      try {
-        const [handle] = await window.showOpenFilePicker({
-          id: `stratum-${documentId}`,
-          types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
-        })
-        const file = await handle.getFile()
-        processFile(file, handle)
-        return
-      } catch {
-        // user cancelled or API unavailable — fall through to input fallback
-      }
-    }
+  const triggerSelect = React.useCallback(() => {
     inputRef.current?.click()
-  }, [documentId, processFile])
+  }, [])
 
   const handleFileChange = React.useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -101,7 +88,7 @@ export function LargeFileModal({
                 Locate Original File
               </CardTitle>
               <CardDescription className="text-pretty leading-relaxed">
-                This document is too large to cache entirely. To restore your
+                This document could not be found in local storage. To restore your
                 progress, please select the original file from your computer.
               </CardDescription>
             </div>

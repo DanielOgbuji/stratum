@@ -4,20 +4,12 @@ import {
   BookOpenIcon,
   PlayIcon,
   ImageSquareIcon,
-  DatabaseIcon,
-  FolderOpenIcon,
-  LinkSimpleIcon,
   WarningIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import { Card } from "~/components/ui/card"
 import { Progress } from "~/components/ui/progress"
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip"
 
 interface BookshelfCardCompactProps {
   name: string
@@ -25,30 +17,10 @@ interface BookshelfCardCompactProps {
   currentPage: number
   totalPages: number
   readPercent: number
-  storageStatus: "local" | "in-folder" | "linked" | "unlinked"
+  fileSizeStr: string
+  fileMissing: boolean
   onOpen: () => void
   onDelete: () => void
-}
-
-const statusIcon: Record<BookshelfCardCompactProps["storageStatus"], React.ComponentType<{ className?: string }>> = {
-  local: DatabaseIcon,
-  "in-folder": FolderOpenIcon,
-  linked: LinkSimpleIcon,
-  unlinked: WarningIcon,
-}
-
-const statusIconColor: Record<BookshelfCardCompactProps["storageStatus"], string> = {
-  local: "text-emerald-500",
-  "in-folder": "text-sky-500",
-  linked: "text-muted-foreground/50",
-  unlinked: "text-amber-500",
-}
-
-const statusIconTooltip: Record<BookshelfCardCompactProps["storageStatus"], string> = {
-  local: "Stored in browser",
-  "in-folder": "Stored in library folder",
-  linked: "Linked to original file",
-  unlinked: "Source not accessible",
 }
 
 export function BookshelfCardCompact({
@@ -57,12 +29,13 @@ export function BookshelfCardCompact({
   currentPage,
   totalPages,
   readPercent,
-  storageStatus,
+  fileSizeStr,
+  fileMissing,
   onOpen,
   onDelete,
 }: BookshelfCardCompactProps) {
   return (
-    <Card className="group relative flex w-full max-w-md flex-row items-center gap-3 p-3 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
+    <Card className="group relative flex w-full flex-row items-center gap-3 p-3 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
       <div
         className="relative aspect-3/4 w-16 shrink-0 overflow-hidden border-[0.5px] border-border/30 bg-muted/30 cursor-pointer"
         onClick={onOpen}
@@ -91,25 +64,17 @@ export function BookshelfCardCompact({
         <div className="flex flex-col gap-1.5">
           <Progress value={readPercent} aria-label="Reading progress" className="rounded-none h-1" />
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-2">
               <BookOpenIcon className="size-3.5" aria-hidden="true" />
               {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
+              {fileMissing && (
+                <>
+                  <span className="size-1 rounded-full bg-border" aria-hidden="true" />
+                  <WarningIcon className="size-3.5 text-muted-foreground/50" />
+                </>
+              )}
             </span>
-            <span className="flex items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>
-                    {React.createElement(statusIcon[storageStatus], {
-                      className: `size-3 ${statusIconColor[storageStatus]}`,
-                    })}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={4}>
-                  {statusIconTooltip[storageStatus]}
-                </TooltipContent>
-              </Tooltip>
-              <span className="font-mono">{readPercent}%</span>
-            </span>
+            <span className="font-mono">{readPercent}%</span>
           </div>
         </div>
       </div>

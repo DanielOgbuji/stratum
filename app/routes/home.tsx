@@ -22,20 +22,13 @@ import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
-import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, FolderOpenIcon } from "@phosphor-icons/react"
+import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, CheckIcon } from "@phosphor-icons/react"
 import { useTheme } from "next-themes"
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "~/components/ui/alert-dialog"
 import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
+import { OnboardingWizard } from "~/components/viewer/onboarding-wizard"
+import { setLimitMb } from "~/lib/opfs"
 
 export default function Home() {
   const aiLayout = useDraggableResizable()
@@ -45,7 +38,8 @@ export default function Home() {
   const [isUrlFocused, setIsUrlFocused] = React.useState(false)
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const [themeMounted, setThemeMounted] = React.useState(false)
-  const [disconnectDialogOpen, setDisconnectDialogOpen] = React.useState(false)
+  const [showOnboarding, setShowOnboarding] = React.useState(false)
+  const [onboardingStep, setOnboardingStep] = React.useState(0)
   const { theme, setTheme } = useTheme()
 
   React.useEffect(() => { setThemeMounted(true) }, [])
@@ -105,20 +99,18 @@ export default function Home() {
     recentFiles,
     deleteRecentDocument,
     openRecentDocument,
-    libraryFolderHandle,
-    setupLibraryFolder,
-    removeLibraryFolder,
+    userName,
+    setUserName,
+    onboardingComplete,
+    setOnboardingComplete,
   } = useHomeViewer()
 
-  const folderBackedCount = React.useMemo(() => {
-    if (!libraryFolderHandle) return 0
-    return recentFiles.filter(doc => !doc.fileData && !doc.fileHandle).length
-  }, [recentFiles, libraryFolderHandle])
-
-  const handleDisconnect = React.useCallback(async () => {
-    setDisconnectDialogOpen(false)
-    await removeLibraryFolder()
-  }, [removeLibraryFolder])
+  React.useEffect(() => {
+    if (!onboardingComplete) {
+      const timer = setTimeout(() => setShowOnboarding(true), 2000)
+      return () => clearTimeout(timer)
+    }
+  }, [onboardingComplete])
 
   const handleOpenRecent = React.useCallback(async (id: string) => {
     const success = await openRecentDocument(id)
@@ -157,24 +149,7 @@ export default function Home() {
     <TooltipProvider delayDuration={300}>
       <div className="relative flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
         {!pdfSource && (
-          <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
-            {typeof window !== "undefined" && "showDirectoryPicker" in window && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  if (libraryFolderHandle) {
-                    setDisconnectDialogOpen(true)
-                  } else {
-                    setupLibraryFolder()
-                  }
-                }}
-                aria-label={libraryFolderHandle ? "Library folder active" : "Set library folder"}
-                className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
-              >
-                <FolderOpenIcon className={libraryFolderHandle ? "size-5 text-emerald-600" : "size-5"} />
-              </Button>
-            )}
+          <div className="fixed bottom-6 right-6 z-50">
             <Button
               variant="ghost"
               size="icon"
@@ -296,12 +271,56 @@ export default function Home() {
                 onDeleteDocument={deleteRecentDocument}
                 onFileSelect={openDocument}
                 onOpenUrl={openDocument}
-                libraryFolderHandle={libraryFolderHandle}
+                userName={userName}
               />
+            ) : !onboardingComplete ? (
+              <div className="flex w-full max-w-sm flex-col items-center gap-10">
+                <div className="t-stagger flex flex-col items-center">
+                  <div className="h-5 self-start ml-16 -mb-1">
+                    {onboardingStep === 2 && (
+                      <p className="t-stagger-line t-stagger-line--1 font-heading text-sm text-muted-foreground select-none italic font-medium">
+                        {userName ? `Hello ${userName}, Welcome to` : "Hello, Welcome to"}
+                      </p>
+                    )}
+                  </div>
+                  <span className="t-stagger-line t-stagger-line--2">
+                    <img
+                      src="/icons/wordmark-light.svg"
+                      alt="Stratum"
+                      className="h-12 w-auto dark:hidden"
+                    />
+                    <img
+                      src="/icons/wordmark-dark.svg"
+                      alt="Stratum"
+                      className="hidden h-12 w-auto dark:block"
+                    />
+                  </span>
+                </div>
+                <motion.div
+                  className="w-full"
+                  initial={false}
+                  animate={showOnboarding ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                  transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <OnboardingWizard
+                    onComplete={async (name, limitMb) => {
+                      await setLimitMb(limitMb)
+                      setUserName(name)
+                      setOnboardingComplete(true)
+                    }}
+                    onNameChange={setUserName}
+                    onStepChange={setOnboardingStep}
+                  />
+                </motion.div>
+              </div>
             ) : (
               <div className="flex w-full max-w-sm flex-col items-center gap-10">
                 <div className="t-stagger flex flex-col items-center">
-                  <p className="t-stagger-line t-stagger-line--1 font-heading text-sm text-muted-foreground select-none italic -mb-1 font-medium">Hello, Welcome to</p>
+                  <div className="h-5 self-start ml-16 -mb-1">
+                    <p className="t-stagger-line t-stagger-line--1 font-heading text-sm text-muted-foreground select-none italic font-medium">
+                      Hello {userName}, Welcome to
+                    </p>
+                  </div>
                   <span className="t-stagger-line t-stagger-line--2">
                     <img
                       src="/icons/wordmark-light.svg"
@@ -319,7 +338,7 @@ export default function Home() {
                   className="w-full"
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 2, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <DropZone onFileSelect={openDocument} className={isUrlFocused ? "opacity-40" : undefined} />
                 </motion.div>
@@ -327,10 +346,10 @@ export default function Home() {
                   className="flex w-full flex-col items-center gap-4"
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 2.15, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <span className="text-xs text-muted-foreground/30 select-none uppercase">or</span>
-                    <form
+                  <form
                     onSubmit={async (e) => {
                       e.preventDefault()
                       setUrlError(null)
@@ -384,7 +403,7 @@ export default function Home() {
                   className="text-xs flex items-center gap-1.5 italic text-muted-foreground/50"
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 2.3, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.6, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <InfoIcon />
                   <span>Click</span>
@@ -484,28 +503,6 @@ export default function Home() {
           onClose={() => setLargeFileDoc(null)}
           onFileSelect={openDocument}
         />
-
-        <AlertDialog open={disconnectDialogOpen} onOpenChange={setDisconnectDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Disconnect library folder?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {folderBackedCount > 0
-                  ? `${folderBackedCount} document(s) stored in this folder will be removed from your library. The files remain on disk — reconnect the folder later to restore them.`
-                  : "No documents are currently stored in this folder. Disconnect anyway?"}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <Button
-                variant="destructive"
-                onClick={handleDisconnect}
-              >
-                Disconnect
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </div>
     </TooltipProvider>
   )

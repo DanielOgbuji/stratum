@@ -16,8 +16,6 @@ export function useHomeViewer() {
     session.pdfSource,
     session.options,
     highlight,
-    session.pendingFileHandleRef,
-    session.libraryFolderHandle
   )
 
   const chat = useAiAssistantSession({

@@ -28,6 +28,7 @@ interface BookshelfHeaderProps {
   searchQuery: string
   onSearchChange: (value: string) => void
   onOpenUrl: (file: File) => void
+  userName?: string
 }
 
 export function BookshelfHeader({
@@ -35,6 +36,7 @@ export function BookshelfHeader({
   searchQuery,
   onSearchChange,
   onOpenUrl,
+  userName,
 }: BookshelfHeaderProps) {
   const inputRef = React.useRef<HTMLInputElement | null>(null)
   const searchInputRef = React.useRef<HTMLInputElement | null>(null)
@@ -179,7 +181,7 @@ export function BookshelfHeader({
                 className="hidden h-14.5 w-auto dark:block"
               />
               <div>
-                <h1 className="font-heading italic text-4xl text-foreground">Library</h1>
+                <h1 className="font-heading italic text-4xl text-foreground">{userName ? `${userName}'s Library` : "Library"}</h1>
                 <p className="mt-1.75 text-sm text-muted-foreground">
                   All your saved documents in one place
                 </p>
