@@ -185,7 +185,7 @@ export function Bookshelf({
         </Button>
 
         <div
-          className="flex items-center text-xs text-muted-foreground"
+          className="flex items-center ml-auto text-xs text-muted-foreground"
           title={usageInfo.limit > 0 ? `${(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB of ${(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB` : "No limit set"}
         >
           <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
@@ -214,15 +214,6 @@ export function Bookshelf({
                     : "stroke-foreground"
               }
             />
-            <text
-              x="18"
-              y="18"
-              textAnchor="middle"
-              dominantBaseline="central"
-              className="fill-foreground font-mono text-[8px] font-semibold -rotate-90"
-            >
-              {Math.round(Math.min(usageInfo.ratio, 1) * 100)}
-            </text>
           </svg>
         </div>
       </div>
