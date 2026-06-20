@@ -22,12 +22,13 @@ import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
-import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, CheckIcon } from "@phosphor-icons/react"
+import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, CheckIcon, GearIcon } from "@phosphor-icons/react"
 import { useTheme } from "next-themes"
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
 import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
 import { OnboardingWizard } from "~/components/viewer/onboarding-wizard"
+import { LibrarySettingsModal } from "~/components/viewer/library-settings-modal"
 import { setLimitMb } from "~/lib/opfs"
 
 export default function Home() {
@@ -38,6 +39,7 @@ export default function Home() {
   const [isUrlFocused, setIsUrlFocused] = React.useState(false)
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const [themeMounted, setThemeMounted] = React.useState(false)
+  const [settingsModalOpen, setSettingsModalOpen] = React.useState(false)
   const [showOnboarding, setShowOnboarding] = React.useState(false)
   const [onboardingStep, setOnboardingStep] = React.useState(0)
   const { theme, setTheme } = useTheme()
@@ -149,7 +151,16 @@ export default function Home() {
     <TooltipProvider delayDuration={300}>
       <div className="relative flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
         {!pdfSource && (
-          <div className="fixed bottom-6 right-6 z-50">
+          <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSettingsModalOpen(true)}
+              aria-label="Library settings"
+              className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
+            >
+              <GearIcon className="size-5" />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -502,6 +513,13 @@ export default function Home() {
           expectedSize={largeFileDoc?.size || 0}
           onClose={() => setLargeFileDoc(null)}
           onFileSelect={openDocument}
+        />
+
+        <LibrarySettingsModal
+          open={settingsModalOpen}
+          onOpenChange={setSettingsModalOpen}
+          userName={userName}
+          onUserNameChange={setUserName}
         />
       </div>
     </TooltipProvider>

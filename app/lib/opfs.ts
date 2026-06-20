@@ -42,7 +42,7 @@ export async function saveToOpfs(
   await writable.write(file)
   await writable.close()
 
-  await addBytesUsed(file.size)
+  await recalcBytesUsed()
 }
 
 export async function readFromOpfs(

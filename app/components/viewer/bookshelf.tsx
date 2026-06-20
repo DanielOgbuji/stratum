@@ -10,9 +10,6 @@ import {
   MagnifyingGlassIcon,
   SquaresFourIcon,
   RowsIcon,
-  GearIcon,
-  XIcon,
-  CheckIcon,
 } from "@phosphor-icons/react"
 import { type DocumentMetadata } from "~/lib/db"
 import { BookshelfCard } from "./bookshelf-card"
@@ -27,21 +24,13 @@ import {
 } from "~/components/ui/select"
 import { Button } from "~/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "~/components/ui/dialog"
-import {
   Empty,
   EmptyHeader,
   EmptyTitle,
   EmptyDescription,
   EmptyMedia,
 } from "~/components/ui/empty"
-import { StorageLimitConfig } from "./storage-limit-config"
-import { getLimitMb, setLimitMb, getUsageRatio } from "~/lib/opfs"
+import { getUsageRatio } from "~/lib/opfs"
 
 type SortKey = "name" | "lastOpened" | "size" | "pageCount"
 type SortOrder = "asc" | "desc"
@@ -80,8 +69,6 @@ export function Bookshelf({
   const [searchQuery, setSearchQuery] = React.useState("")
   const [sortBy, setSortBy] = React.useState<SortKey>("lastOpened")
   const [sortOrder, setSortOrder] = React.useState<SortOrder>("desc")
-  const [usageDialogOpen, setUsageDialogOpen] = React.useState(false)
-  const [pendingLimitMb, setPendingLimitMb] = React.useState(5120)
   const [usageInfo, setUsageInfo] = React.useState({ used: 0, limit: 1, ratio: 0 })
 
   const loadUsage = React.useCallback(async () => {
@@ -92,18 +79,6 @@ export function Bookshelf({
   React.useEffect(() => {
     loadUsage()
   }, [loadUsage])
-
-  const handleUsageDialogDone = React.useCallback(async (newLimitMb: number) => {
-    await setLimitMb(newLimitMb)
-    setUsageDialogOpen(false)
-    setPendingLimitMb(5120)
-    loadUsage()
-  }, [loadUsage])
-
-  const handleUsageDialogOpen = React.useCallback(() => {
-    setPendingLimitMb(usageInfo.limit > 0 ? usageInfo.limit / (1024 * 1024) : 5120)
-    setUsageDialogOpen(true)
-  }, [usageInfo.limit])
 
   const toggleViewMode = React.useCallback(() => {
     setViewMode((prev) => {
@@ -209,10 +184,8 @@ export function Bookshelf({
           )}
         </Button>
 
-        <button
-          type="button"
-          onClick={() => handleUsageDialogOpen()}
-          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto cursor-pointer"
+        <div
+          className="flex items-center gap-2 text-xs text-muted-foreground"
           title={usageInfo.limit > 0 ? `${(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB of ${(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB` : "No limit set"}
         >
           <svg viewBox="0 0 36 36" className="size-5 -rotate-90">
@@ -242,11 +215,8 @@ export function Bookshelf({
               }
             />
           </svg>
-          <span className="font-mono font-semibold">
-            {(usageInfo.used / 1024 / 1024 / 1024).toFixed(1)} GB
-            {usageInfo.limit > 0 && <span className="text-muted-foreground/50"> / {(usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)} GB</span>}
-          </span>
-        </button>
+          <span className="font-mono font-semibold">{Math.round(Math.min(usageInfo.ratio, 1) * 100)}%</span>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -283,30 +253,6 @@ export function Bookshelf({
         </div>
       )}
     </div>
-
-      <Dialog open={usageDialogOpen} onOpenChange={(open) => {
-        if (!open) setPendingLimitMb(5120)
-        setUsageDialogOpen(open)
-      }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Storage limit</DialogTitle>
-            <DialogDescription>
-              Choose how much space your documents can use
-            </DialogDescription>
-          </DialogHeader>
-          <StorageLimitConfig
-            valueMb={pendingLimitMb}
-            onChange={setPendingLimitMb}
-          />
-          <div className="flex justify-end pt-2">
-            <Button onClick={() => handleUsageDialogDone(pendingLimitMb)} className="rounded-none gap-1.5">
-              <CheckIcon className="size-4" />
-              Save
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }
