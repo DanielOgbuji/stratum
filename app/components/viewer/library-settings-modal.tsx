@@ -7,6 +7,7 @@ import {
   DialogDescription,
 } from "~/components/ui/dialog"
 import { Button } from "~/components/ui/button"
+import { Badge } from "~/components/ui/badge"
 import { Input } from "~/components/ui/input"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Separator } from "~/components/ui/separator"
@@ -18,6 +19,7 @@ interface LibrarySettingsModalProps {
   onOpenChange: (open: boolean) => void
   userName: string
   onUserNameChange: (name: string) => void
+  onSaved?: () => void
 }
 
 export function LibrarySettingsModal({
@@ -25,6 +27,7 @@ export function LibrarySettingsModal({
   onOpenChange,
   userName,
   onUserNameChange,
+  onSaved,
 }: LibrarySettingsModalProps) {
   const [usageInfo, setUsageInfo] = React.useState({ used: 0, limit: 1, ratio: 0 })
   const [pendingLimitMb, setPendingLimitMb] = React.useState(5120)
@@ -49,7 +52,8 @@ export function LibrarySettingsModal({
     await setLimitMb(pendingLimitMb)
     const info = await getUsageRatio()
     setUsageInfo(info)
-  }, [nameValue, userName, onUserNameChange, pendingLimitMb])
+    onSaved?.()
+  }, [nameValue, userName, onUserNameChange, pendingLimitMb, onSaved])
 
   const usedGb = (usageInfo.used / 1024 / 1024 / 1024).toFixed(1)
   const limitGb = (usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)
@@ -74,8 +78,16 @@ export function LibrarySettingsModal({
               Profile
             </span>
             <Field>
-              <FieldLabel htmlFor="settings-username">Your name</FieldLabel>
-              <div className="flex items-center gap-2">
+              <FieldLabel htmlFor="settings-username">
+                Your name
+                <Badge variant="outline" className="ml-auto p-0 border-none">
+                  <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                    <span className="text-sidebar-primary">{nameValue.length}</span>
+                    /10
+                  </span>
+                </Badge>
+              </FieldLabel>
+              <div className="flex items-center gap-4">
                 <Input
                   id="settings-username"
                   value={nameValue}
@@ -84,8 +96,8 @@ export function LibrarySettingsModal({
                   maxLength={10}
                   className="flex-1"
                 />
-                <span className="text-[10px] font-mono text-muted-foreground shrink-0">{nameValue.length}/10</span>
               </div>
+
             </Field>
           </div>
 
@@ -137,9 +149,8 @@ export function LibrarySettingsModal({
             />
           </div>
 
-          <Separator />
-
-          <div className="flex justify-end">
+          <div className="flex flex-col gap-4 justify-end">
+            <Separator />
             <Button onClick={handleSave} disabled={!hasChanges} className="rounded-none gap-1.5">
               Save Changes
             </Button>

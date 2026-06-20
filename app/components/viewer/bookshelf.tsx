@@ -42,6 +42,7 @@ interface BookshelfProps {
   onFileSelect: (file: File) => void
   onOpenUrl: (file: File) => void
   userName?: string
+  usageRefreshKey?: number
 }
 
 function formatSize(bytes: number): string {
@@ -57,6 +58,7 @@ export function Bookshelf({
   onFileSelect,
   onOpenUrl,
   userName,
+  usageRefreshKey,
 }: BookshelfProps) {
   const [viewMode, setViewMode] = React.useState<"grid" | "compact">(() => {
     if (typeof window !== "undefined") {
@@ -78,7 +80,7 @@ export function Bookshelf({
 
   React.useEffect(() => {
     loadUsage()
-  }, [loadUsage])
+  }, [loadUsage, usageRefreshKey])
 
   const toggleViewMode = React.useCallback(() => {
     setViewMode((prev) => {

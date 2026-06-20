@@ -40,6 +40,7 @@ export default function Home() {
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const [themeMounted, setThemeMounted] = React.useState(false)
   const [settingsModalOpen, setSettingsModalOpen] = React.useState(false)
+  const [usageRefreshKey, setUsageRefreshKey] = React.useState(0)
   const [showOnboarding, setShowOnboarding] = React.useState(false)
   const [onboardingStep, setOnboardingStep] = React.useState(0)
   const { theme, setTheme } = useTheme()
@@ -283,6 +284,7 @@ export default function Home() {
                 onFileSelect={openDocument}
                 onOpenUrl={openDocument}
                 userName={userName}
+                usageRefreshKey={usageRefreshKey}
               />
             ) : !onboardingComplete ? (
               <div className="flex w-full max-w-sm flex-col items-center gap-10">
@@ -520,6 +522,7 @@ export default function Home() {
           onOpenChange={setSettingsModalOpen}
           userName={userName}
           onUserNameChange={setUserName}
+          onSaved={() => setUsageRefreshKey((k) => k + 1)}
         />
       </div>
     </TooltipProvider>
