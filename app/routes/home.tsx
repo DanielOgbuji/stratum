@@ -1,6 +1,6 @@
 import * as React from "react"
 import { motion } from "motion/react"
-import { SettingsSidebar } from "~/components/viewer/settings-sidebar"
+import { SettingsDialog } from "~/components/viewer/settings-sidebar"
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar"
 import { RecordingModal } from "~/components/viewer/recording-modal"
 import { Bookshelf } from "~/components/viewer/bookshelf"
@@ -153,15 +153,17 @@ export default function Home() {
       <div className="relative flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased">
         {!pdfSource && (
           <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSettingsModalOpen(true)}
-              aria-label="Library settings"
-              className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
-            >
-              <GearIcon className="size-5" />
-            </Button>
+            {recentFiles.length > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSettingsModalOpen(true)}
+                aria-label="Library settings"
+                className="h-11 w-11 rounded-full bg-popover/70 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-all duration-200 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 hover:bg-popover"
+              >
+                <GearIcon className="size-5" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -174,13 +176,12 @@ export default function Home() {
           </div>
         )}
         {pdfSource && (
-          <SettingsSidebar
+          <SettingsDialog
             open={isSettingsOpen}
             options={options}
             onChange={updateOptions}
             isRTL={isRTL}
             pageCount={pageCount}
-            onForceRedraw={forceRedraw}
             onClose={closeSettings}
           />
         )}
@@ -483,7 +484,11 @@ export default function Home() {
           </div>
         )}
 
-        {pdfSource && chat.steps.length > 0 && chat.steps[chat.currentStepIndex]?.page === currentPage && (
+        {pdfSource && chat.steps.length > 0 && (
+          chat.steps[chat.currentStepIndex]?.page === currentPage ||
+          chat.isPageTurning ||
+          (options.pageMode !== "single" && Math.abs((chat.steps[chat.currentStepIndex]?.page ?? 0) - currentPage) <= 1)
+        ) && (
           <FloatingStepper
             steps={chat.steps}
             currentStepIndex={chat.currentStepIndex}
@@ -496,7 +501,7 @@ export default function Home() {
             isSpeakingLoading={chat.isSpeakingLoading}
             speakingText={chat.speakingText}
             speakingCharIndex={chat.speakingCharIndex}
-            coords={chat.highlightCoords}
+          coords={chat.highlightCoords}
           />
         )}
 

@@ -161,12 +161,33 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
       const setupAudioProgress = (audio: HTMLAudioElement) => {
         setSpeakingCharIndex(0)
         audio.preload = "auto"
-        audio.ontimeupdate = () => {
+
+        let timerId: any = null
+
+        const updateProgress = () => {
           if (audio.duration && currentRequestId === speakRequestRef.current) {
             const index = Math.floor((audio.currentTime / audio.duration) * cleanText.length)
             setSpeakingCharIndex(index)
           }
         }
+
+        audio.onplay = () => {
+          if (!timerId) {
+            timerId = setInterval(updateProgress, 50)
+          }
+        }
+
+        const stopTimer = () => {
+          if (timerId) {
+            clearInterval(timerId)
+            timerId = null
+          }
+        }
+
+        audio.onpause = stopTimer
+        audio.onended = stopTimer
+        audio.onerror = stopTimer
+        audio.ontimeupdate = updateProgress
       }
 
       const playFromUrl = async (audioUrl: string): Promise<boolean> => {

@@ -117,13 +117,28 @@ export function useViewerSession() {
     })
   }, [])
 
+interface StoredFileMeta {
+  name: string
+  lastModified: number
+  size: number
+}
+
   const openDocument = React.useCallback((file: File) => {
     setPdfSource(file)
+    const meta: StoredFileMeta = {
+      name: file.name,
+      lastModified: file.lastModified,
+      size: file.size,
+    }
+    saveConfig("last_file", meta)
   }, [])
 
   const closeDocument = React.useCallback(() => {
     setPdfSource(null)
     setSettingsOpen(false)
+    db.config.delete("last_file").catch((err: Error) => {
+      console.error("Failed to delete last file from DB:", err)
+    })
   }, [setSettingsOpen])
 
   const setUserName = React.useCallback((name: string) => {

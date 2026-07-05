@@ -63,6 +63,18 @@ function splitSentencesSafely(text: string): string[] {
   return sentences
 }
 
+function cleanSentenceText(text: string): string {
+  return text
+    .replace(/\$/g, "")
+    .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+    .replace(/\\[a-zA-Z]+/g, " ")
+    .replace(/[\{\}]/g, "")
+    .replace(/_/g, " ")
+    .replace(/[\*\#`\[\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
 export const AudioHighlightText = React.memo(function AudioHighlightText({
   content,
   speakingText,
@@ -74,35 +86,37 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
   // Clean the text exactly as the speech generator does
   const cleanContent = useMemo(() => {
     if (!content) return ""
-    return content
-      .replace(/\$/g, "")
-      .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
-      .replace(/\\[a-zA-Z]+/g, " ")
-      .replace(/[\{\}]/g, "")
-      .replace(/_/g, " ")
-      .replace(/[\*\#`\[\]]/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
+    return cleanSentenceText(content)
   }, [content])
 
-  const cleanSentences = useMemo(() => splitSentencesSafely(cleanContent), [cleanContent])
   const richSentences = useMemo(() => {
     if (!content) return []
     return splitSentencesSafely(content)
   }, [content])
 
+  const cleanSentences = useMemo(() => {
+    return richSentences.map((s) => cleanSentenceText(s))
+  }, [richSentences])
+
   const activeIndex = useMemo(() => {
-    if (!isCurrentSpeech || speakingCharIndex === null) return -1
+    if (!isCurrentSpeech || speakingCharIndex === null || cleanSentences.length === 0) return -1
 
     let currentCharCount = 0
     for (let i = 0; i < cleanSentences.length; i++) {
       const start = currentCharCount
       currentCharCount += cleanSentences[i].length
+      
+      // Account for the space separator between sentences in cleanSpeechText(content)
+      if (i < cleanSentences.length - 1) {
+        currentCharCount += 1
+      }
       const end = currentCharCount
+
       if (speakingCharIndex >= start && speakingCharIndex < end) {
         return i
       }
     }
+
     if (speakingCharIndex >= currentCharCount && cleanSentences.length > 0) {
       return cleanSentences.length - 1
     }

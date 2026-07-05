@@ -35,6 +35,20 @@ export function FloatingStepper({
 }: Readonly<FloatingStepperProps>) {
   const [position, setPosition] = React.useState<{ left: number; top: number; placement: "top" | "bottom"; arrowLeft: number } | null>(null)
   const containerRef = React.useRef<HTMLDivElement | null>(null)
+  const [elementHeight, setElementHeight] = React.useState<number>(180)
+  const [elementWidth, setElementWidth] = React.useState<number>(320)
+
+  React.useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+
+    const resizeObserver = new ResizeObserver(() => {
+      setElementHeight(element.offsetHeight || 180)
+      setElementWidth(element.offsetWidth || 320)
+    })
+    resizeObserver.observe(element)
+    return () => resizeObserver.disconnect()
+  }, [position])
 
   React.useEffect(() => {
     if (!coords) {
@@ -42,8 +56,8 @@ export function FloatingStepper({
       return
     }
 
-    const stepperHeight = containerRef.current?.offsetHeight ?? 180
-    const stepperWidth = containerRef.current?.offsetWidth ?? 320
+    const stepperHeight = elementHeight
+    const stepperWidth = elementWidth
     const spacing = 14
     const screenHeight = window.innerHeight
     const screenWidth = window.innerWidth
@@ -73,7 +87,7 @@ export function FloatingStepper({
     const arrowLeftPercentage = Math.max(16, Math.min((relativeArrowLeft / stepperWidth) * 100, 84))
 
     setPosition({ left: targetLeft, top: targetTop, placement, arrowLeft: arrowLeftPercentage })
-  }, [coords])
+  }, [coords, elementHeight, elementWidth])
 
   const textScrollRef = React.useRef<HTMLDivElement | null>(null)
 

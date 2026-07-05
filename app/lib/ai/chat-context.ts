@@ -304,25 +304,27 @@ export async function gatherChatContext({
   console.log(`[gatherChatContext] Baseline pages selected for retrieval: [${pagesToFetch.join(", ")}]`)
 
   const uniquePages = normalizePagesToFetch(pagesToFetch, pageCount)
+  const imageOnlyPages: number[] = []
   const extraContexts = await Promise.all(
     uniquePages.map(async (pageNum) => {
       const outlineTitle =
         outline?.find((o) => o.pageNumber === pageNum)?.title || `Page ${pageNum}`
       const pageText = await extractPageText(pageNum)
-      if (pageText) {
+      if (pageText && pageText.trim().length > 0) {
         console.log(`[gatherChatContext] Attaching FULL text for page ${pageNum} (${outlineTitle}) | length: ${pageText.length} chars`)
         return `[Page ${pageNum} (${outlineTitle})]\n${pageText}`
       }
-      console.log(`[gatherChatContext] No extractable text for page ${pageNum} (${outlineTitle})`)
-      return `[Page ${pageNum} (${outlineTitle})]\n[No extractable text]`
+      console.log(`[gatherChatContext] No extractable text for page ${pageNum} (${outlineTitle}). Flagging for visual capture fallback.`)
+      imageOnlyPages.push(pageNum)
+      return `[Page ${pageNum} (${outlineTitle})]\n[No extractable text - page image rendered for visual inspection]`
     })
   )
 
-  const contextText = extraContexts.filter(Boolean).join("\n\n")
+  let contextText = extraContexts.filter(Boolean).join("\n\n")
   const filteredOutline = filterOutlineTree(outline, uniquePages)
   console.log(`[gatherChatContext] Completed baseline context build | total text context length: ${contextText.length} chars`)
 
-  const pagesToCapture = Array.from(new Set(activeVisualPages))
+  const pagesToCapture = Array.from(new Set([...activeVisualPages, ...imageOnlyPages, currentPage]))
   if (pagesToCapture.length > 0) {
     console.log(`[gatherChatContext] Rendering page screenshots for: [${pagesToCapture.join(", ")}]`)
   }
@@ -331,24 +333,24 @@ export async function gatherChatContext({
     visualParts = await Promise.all(
       pagesToCapture.map(async (pageNum) => {
         try {
-          const dataUrl = await renderPageToPng(pdfDocument, pageNum, 300)
-        const base64Data = dataUrl.split(",")[1]
-        return {
-          inlineData: {
-            mimeType: "image/png",
-            data: base64Data,
-          },
+          const dataUrl = await renderPageToPng(pdfDocument, pageNum, 800)
+          const base64Data = dataUrl.split(",")[1]
+          return {
+            inlineData: {
+              mimeType: "image/png",
+              data: base64Data,
+            },
+          }
+        } catch (error) {
+          console.error(`[gatherChatContext] Failed to capture visual for page ${pageNum}:`, error)
+          return null
         }
-      } catch (error) {
-        console.error(`[gatherChatContext] Failed to capture visual for page ${pageNum}:`, error)
-        return null
-      }
-    })
-  ).then((parts) =>
-    parts.filter(
-      (p): p is { inlineData: { mimeType: string; data: string } } => p !== null
+      })
+    ).then((parts) =>
+      parts.filter(
+        (p): p is { inlineData: { mimeType: string; data: string } } => p !== null
+      )
     )
-  )
   }
 
   return {

@@ -128,6 +128,7 @@ export function useAiChatState({
     currentStepIndex: speech.currentStepIndex,
     isAutoplayActive: speech.isAutoplayActive,
     autoplayProgress: speech.autoplayProgress,
+    isPageTurning: speech.isPageTurning,
     nextStep: speech.nextStep,
     prevStep: speech.prevStep,
     toggleAutoplay: speech.toggleAutoplay,

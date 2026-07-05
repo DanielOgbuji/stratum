@@ -9,6 +9,7 @@ interface SyncDynamicViewerOptionsParams {
   appInstance: StratumAppInstance
   options: ViewerOptions
   setIsRTL: (isRTL: boolean) => void
+  backgroundColor: string
 }
 
 type StageWithMockupControls = StratumViewer["stage"] & {
@@ -25,13 +26,14 @@ export function syncDynamicViewerOptions({
   appInstance,
   options,
   setIsRTL,
+  backgroundColor,
 }: SyncDynamicViewerOptionsParams) {
   const is3DActive =
     options.is3D === true ||
     options.is3D === "true" ||
     options.is3D === "flat3D"
 
-  syncBackdrop(appInstance, options)
+  syncBackdrop(appInstance, options, backgroundColor)
 
   if (appInstance.viewer) {
     if (is3DActive) {
@@ -85,13 +87,13 @@ export function syncMockupModeOptions(
   appInstance.viewer.stage.render()
 }
 
-function syncBackdrop(appInstance: StratumAppInstance, options: ViewerOptions) {
+function syncBackdrop(appInstance: StratumAppInstance, options: ViewerOptions, backgroundColor: string) {
   if (!appInstance.backGround) {
     return
   }
 
   const backgroundStyles: Record<string, string | number> = {
-    backgroundColor: options.backgroundColor,
+    backgroundColor,
   }
 
   if (options.backgroundImage) {

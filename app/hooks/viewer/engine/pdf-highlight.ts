@@ -30,6 +30,8 @@ interface PdfTextItem {
 
 interface PdfViewportWithConversion {
   convertToViewportPoint: (x: number, y: number) => [number, number]
+  width: number
+  height: number
 }
 
 export function wrapPdfDocumentWithHighlight(
@@ -56,62 +58,68 @@ export function wrapPdfDocumentWithHighlight(
         const renderTask = originalRender.call(this, renderParams)
         const highlight = highlightRef.current
 
-        if (!highlight?.text.trim() || pageNumber !== highlight.page) {
+        if (!highlight) {
+          return renderTask
+        }
+
+        const hasText = !!highlight.text.trim()
+        if (!hasText || pageNumber !== highlight.page) {
           return renderTask
         }
 
         const nextPromise = renderTask.promise.then(async () => {
           try {
-            console.log(`[pdf-highlight] Drawing highlights triggered for page ${pageNumber} | query: "${highlight.text}"`)
-            const textContent = await page.getTextContent()
-            const matchedGroups = findMatchingTextGroups(
-              textContent.items as PdfTextItem[],
-              highlight.text
-            )
-
-            console.log(`[pdf-highlight] findMatchingTextGroups returned ${matchedGroups.length} match groups.`)
-            if (matchedGroups.length === 0) {
-              console.log(`[pdf-highlight] Highlight failed: no matching text items found on page ${pageNumber} for query: "${highlight.text}"`)
-              return
-            }
-
             const viewport =
               renderParams.viewport as unknown as PdfViewportWithConversion
             const context = renderParams.canvasContext
-
             const primaryRects: HighlightRect[] = []
-            context.save()
 
-            matchedGroups.forEach((group, groupIdx) => {
-              const isPrimary = groupIdx === 0
-              const fillStyle = isPrimary ? "rgba(234, 179, 8, 0.3)" : "rgba(156, 163, 175, 0.15)"
-              const strokeStyle = isPrimary ? "rgba(234, 179, 8, 0.8)" : "rgba(156, 163, 175, 0.4)"
+            if (hasText) {
+              console.log(`[pdf-highlight] Drawing highlights triggered for page ${pageNumber} | query: "${highlight.text}"`)
+              const textContent = await page.getTextContent()
+              const matchedGroups = findMatchingTextGroups(
+                textContent.items as PdfTextItem[],
+                highlight.text
+              )
 
-              console.log(`[pdf-highlight] Rendering group ${groupIdx} | isPrimary: ${isPrimary} | items: ${group.length}`)
-              group.forEach((item) => {
-                const rect = getViewportRect(item, viewport)
-                if (isPrimary) {
-                  primaryRects.push(rect)
-                }
-                context.fillStyle = fillStyle
-                context.fillRect(
-                  rect.x - 2,
-                  rect.y - 2,
-                  rect.width + 4,
-                  rect.height + 4
-                )
-                context.strokeStyle = strokeStyle
-                context.lineWidth = 1.5
-                context.strokeRect(
-                  rect.x - 2,
-                  rect.y - 2,
-                  rect.width + 4,
-                  rect.height + 4
-                )
-              })
-            })
+              console.log(`[pdf-highlight] findMatchingTextGroups returned ${matchedGroups.length} match groups.`)
+              if (matchedGroups.length > 0) {
+                context.save()
 
-            context.restore()
+                matchedGroups.forEach((group, groupIdx) => {
+                  const isPrimary = groupIdx === 0
+                  const fillStyle = isPrimary ? "rgba(234, 179, 8, 0.3)" : "rgba(156, 163, 175, 0.15)"
+                  const strokeStyle = isPrimary ? "rgba(234, 179, 8, 0.8)" : "rgba(156, 163, 175, 0.4)"
+
+                  console.log(`[pdf-highlight] Rendering group ${groupIdx} | isPrimary: ${isPrimary} | items: ${group.length}`)
+                  group.forEach((item) => {
+                    const rect = getViewportRect(item, viewport)
+                    if (isPrimary) {
+                      primaryRects.push(rect)
+                    }
+                    context.fillStyle = fillStyle
+                    context.fillRect(
+                      rect.x - 2,
+                      rect.y - 2,
+                      rect.width + 4,
+                      rect.height + 4
+                    )
+                    context.strokeStyle = strokeStyle
+                    context.lineWidth = 1.5
+                    context.strokeRect(
+                      rect.x - 2,
+                      rect.y - 2,
+                      rect.width + 4,
+                      rect.height + 4
+                    )
+                  })
+                })
+
+                context.restore()
+              } else {
+                console.log(`[pdf-highlight] Highlight failed: no matching text items found on page ${pageNumber} for query: "${highlight.text}"`)
+              }
+            }
 
             if (highlight.onRectsResolved && primaryRects.length > 0) {
               console.log(`[pdf-highlight] onRectsResolved: sending ${primaryRects.length} primary rects to anchor stepper.`)

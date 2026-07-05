@@ -84,7 +84,7 @@ export function LibrarySettingsModal({
                 <Badge variant="outline" className="ml-auto p-0 border-none">
                   <span className="text-[10px] font-mono text-muted-foreground shrink-0">
                     <span className="text-sidebar-primary">{nameValue.length}</span>
-                    /10
+                    /15
                   </span>
                 </Badge>
               </FieldLabel>
@@ -94,7 +94,7 @@ export function LibrarySettingsModal({
                   value={nameValue}
                   onChange={(e) => setNameValue(e.target.value)}
                   placeholder="Enter your name"
-                  maxLength={10}
+                  maxLength={15}
                   className="flex-1"
                 />
               </div>

@@ -257,9 +257,9 @@ export function BookshelfHeader({
         <Tooltip>
           <TooltipTrigger asChild>
             <div
-              className="flex items-center text-xs text-muted-foreground"
+              className="flex items-center text-xs text-muted-foreground ml-1"
             >
-              <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
+              <svg viewBox="0 0 36 36" className="size-6 -rotate-90">
                 <path
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   fill="none"

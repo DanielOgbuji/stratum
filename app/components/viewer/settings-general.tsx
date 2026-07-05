@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "~/components/ui/select"
 import { FolderOpenIcon, XIcon } from "@phosphor-icons/react"
-import { ColorPicker } from "~/components/ui/color-picker"
+
 import {
   SettingsSection,
   SettingsSliderField,
@@ -106,15 +106,6 @@ export function SettingsGeneral({ options, onChange }: Readonly<SettingsTabProps
 
       {/* Canvas backdrop */}
       <SettingsSection title="Canvas backdrop">
-        <Field>
-          <FieldLabel htmlFor="bgColor">Background color</FieldLabel>
-          <ColorPicker
-            id="bgColor"
-            value={options.backgroundColor}
-            onChange={(val) => onChange({ backgroundColor: val })}
-          />
-        </Field>
-
         <Field>
           <FieldLabel>Background image</FieldLabel>
           <input

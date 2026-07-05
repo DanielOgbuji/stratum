@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { db } from "~/lib/db"
 import { DEFAULT_VIEWER_OPTIONS } from "~/types/engine"
 import { useViewerSession } from "./use-viewer-session"
@@ -7,10 +7,26 @@ import { useViewerSession } from "./use-viewer-session"
 describe("useViewerSession", () => {
   beforeEach(async () => {
     await resetDatabase()
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
   })
 
   afterEach(async () => {
     await resetDatabase()
+    // @ts-ignore
+    delete window.matchMedia
   })
 
   it("restores persisted viewer settings and panel state", async () => {

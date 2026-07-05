@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import type { Step } from "~/lib/db"
 
 interface HighlightRect {
@@ -28,6 +28,7 @@ export function useAiHighlightResolver({
 }: UseAiHighlightResolverProps) {
   const [highlightCoords, setHighlightCoords] = useState<HighlightRect | null>(null)
   const [highlightLayout, setHighlightLayout] = useState<HighlightLayout | null>(null)
+  const highlightCanvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const updateHighlightCoords = useCallback(() => {
     if (steps.length === 0 || !steps[currentStepIndex]) {
@@ -42,15 +43,21 @@ export function useAiHighlightResolver({
       `[data-page="${pageVal}"], [data-df-page="${pageVal}"], .page[data-page-number="${pageVal}"]`
     )
 
-    if (pageEl && highlightLayout) {
-      const pageRect = pageEl.getBoundingClientRect()
-      if (pageRect.width > 0 && pageRect.height > 0) {
+    const webglCanvas = document.querySelector(
+      ".w-full.h-full canvas, #pdf-container canvas, .pdfViewer canvas, canvas"
+    )
+
+    // 1. Use stored canvas ref from onRectsResolved (exact coordinate mapping)
+    const storedCanvas = highlightCanvasRef.current
+    if (storedCanvas && storedCanvas.isConnected && highlightLayout) {
+      const canvasRect = storedCanvas.getBoundingClientRect()
+      if (canvasRect.width > 0 && canvasRect.height > 0) {
         const { x, y, width, height, pageWidth, pageHeight } = highlightLayout
-        const scaleX = pageRect.width / pageWidth
-        const scaleY = pageRect.height / pageHeight
+        const scaleX = canvasRect.width / pageWidth
+        const scaleY = canvasRect.height / pageHeight
         setHighlightCoords({
-          left: pageRect.left + x * scaleX,
-          top: pageRect.top + y * scaleY,
+          left: canvasRect.left + x * scaleX,
+          top: canvasRect.top + y * scaleY,
           width: width * scaleX,
           height: height * scaleY,
         })
@@ -58,7 +65,25 @@ export function useAiHighlightResolver({
       }
     }
 
-    const webglCanvas = document.querySelector(".w-full.h-full canvas, #pdf-container canvas, .pdfViewer canvas, canvas")
+    // 1b. Fallback: find canvas child inside page element
+    if (pageEl && highlightLayout) {
+      const pageCanvas = pageEl.querySelector<HTMLCanvasElement>('canvas')
+      const anchorEl = pageCanvas || pageEl
+      const anchorRect = anchorEl.getBoundingClientRect()
+      if (anchorRect.width > 0 && anchorRect.height > 0) {
+        const { x, y, width, height, pageWidth, pageHeight } = highlightLayout
+        const scaleX = anchorRect.width / pageWidth
+        const scaleY = anchorRect.height / pageHeight
+        setHighlightCoords({
+          left: anchorRect.left + x * scaleX,
+          top: anchorRect.top + y * scaleY,
+          width: width * scaleX,
+          height: height * scaleY,
+        })
+        return true
+      }
+    }
+
     if (webglCanvas && highlightLayout) {
       const canvasRect = webglCanvas.getBoundingClientRect()
       if (canvasRect.width > 0 && canvasRect.height > 0) {
@@ -89,14 +114,16 @@ export function useAiHighlightResolver({
       }
     }
 
+    // 2. Prioritize precise text span matching inside the current page (or entire document if pageEl is missing)
     const targetText = step.highlight?.trim()
     if (targetText) {
       const clean = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "")
       const cleanTarget = clean(targetText)
       if (cleanTarget) {
+        const searchContainer = pageEl || document
         const spans = Array.from(
-          document.querySelectorAll(
-            ".textLayer span, [class*='textLayer'] span, .df-search-hits, [class*='df-page'] span, .df-text-layer span"
+          searchContainer.querySelectorAll(
+            "span, .textLayer span, [class*='textLayer'] span, .df-search-hits, [class*='df-page'] span, .df-text-layer span"
           )
         )
         const words = targetText
@@ -189,6 +216,7 @@ export function useAiHighlightResolver({
           rects: Array<{ x: number; y: number; width: number; height: number }>,
           canvas: HTMLCanvasElement
         ) => {
+          highlightCanvasRef.current = canvas
           if (!rects || rects.length === 0) {
             setHighlightLayout(null)
             return

@@ -1,3 +1,4 @@
+import { useTheme } from "next-themes"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useViewerRecorder } from "~/hooks/use-viewer-recorder"
 import { useViewerSessionProgress } from "~/hooks/use-viewer-session-progress"
@@ -273,6 +274,9 @@ export function useStratumViewer(
   const [isSearching, setIsSearching] = useState(false)
   const [searchResultsCount, setSearchResultsCount] = useState(0)
 
+  const { resolvedTheme } = useTheme()
+  const hardcodedBgColor = resolvedTheme === "dark" ? "#262626" : "#E2E8F0"
+
   const appRef = useRef<StratumAppInstance | null>(null)
   const engineSessionRef = useRef<{ destroy: () => void } | null>(null)
   const highlightRef = useRef<HighlightRequest>(null)
@@ -280,7 +284,7 @@ export function useStratumViewer(
   const fileData = useViewerFileData({ source, setLoading })
   const { loadProgress, saveProgress } = useViewerSessionProgress()
   const { recordingStatus, recordedVideoUrl, startRecording, resetRecording } =
-    useViewerRecorder(options.backgroundColor)
+    useViewerRecorder(hardcodedBgColor)
 
   useEffect(() => {
     highlightRef.current = highlight
@@ -372,9 +376,9 @@ export function useStratumViewer(
 
   useEffect(() => {
     if (containerRef.current) {
-      containerRef.current.style.backgroundColor = options.backgroundColor
+      containerRef.current.style.backgroundColor = hardcodedBgColor
     }
-  }, [containerRef, options.backgroundColor])
+  }, [containerRef, hardcodedBgColor])
 
   useEffect(() => {
     if (!containerRef.current || !source) {
@@ -509,10 +513,10 @@ export function useStratumViewer(
     const appInstance = appRef.current
     if (!appInstance || !isReady) return
 
-    syncDynamicViewerOptions({ appInstance, options, setIsRTL })
+    syncDynamicViewerOptions({ appInstance, options, setIsRTL, backgroundColor: hardcodedBgColor })
   }, [
     isReady,
-    options.backgroundColor,
+    hardcodedBgColor,
     options.backgroundImage,
     options.backGroundSize,
     options.backGroundRepeat,

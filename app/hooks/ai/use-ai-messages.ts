@@ -358,7 +358,7 @@ export function useAiMessages({
                 }
               }
 
-              let newImagePages: number[] = []
+               let newImagePages: number[] = []
               if (responseJson.requestImage && responseJson.requestImage.page) {
                 const requestedPage = responseJson.requestImage.page
                 if (
@@ -427,7 +427,7 @@ export function useAiMessages({
                     const requestedDataUrl = await renderPageToPng(
                       pdfDocument!,
                       requestedPage,
-                      300
+                      800
                     )
                     const requestedBase64 = requestedDataUrl.split(",")[1]
                     currentVisualParts.push({

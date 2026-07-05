@@ -29,7 +29,7 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Onb
   }, [onStepChange])
 
   const handleNameChange = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.slice(0, 10)
+    const raw = e.target.value.slice(0, 15)
     const val = raw.charAt(0).toUpperCase() + raw.slice(1)
     setName(val)
     onNameChange(val)
@@ -143,13 +143,13 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Onb
                   onChange={handleNameChange}
                   onKeyDown={handleKeyDown}
                   placeholder="Your name"
-                  maxLength={10}
+                  maxLength={15}
                   className="w-full bg-transparent text-center text-5xl font-heading italic text-foreground placeholder:text-muted-foreground/20 outline-none"
                 />
               </div>
             </CardContent>
             <CardFooter className="w-full flex items-center justify-between">
-              <span className="text-xs text-muted-foreground pl-2 font-mono"><span className="text-sidebar-primary">{name.length}</span>/10</span>
+              <span className="text-xs text-muted-foreground pl-2 font-mono"><span className="text-sidebar-primary">{name.length}</span>/15</span>
               <Button
                 onClick={handleSave}
                 disabled={!name.trim()}

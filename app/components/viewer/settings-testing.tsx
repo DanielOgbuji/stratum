@@ -1,6 +1,5 @@
 import type { SettingsTabProps } from "./settings-general"
 import { Field, FieldLabel } from "~/components/ui/field"
-import { Separator } from "~/components/ui/separator"
 import {
   Select,
   SelectContent,
@@ -11,16 +10,11 @@ import {
 } from "~/components/ui/select"
 import { SettingsSection } from "~/components/viewer/settings-controls"
 
-interface SettingsTestingProps extends SettingsTabProps {
-  isRTL: boolean
-  pageCount: number
-}
+interface SettingsTestingProps extends SettingsTabProps {}
 
 export function SettingsTesting({
   options,
   onChange,
-  isRTL,
-  pageCount,
 }: SettingsTestingProps) {
   return (
     <div className="flex flex-col gap-6">
@@ -87,19 +81,6 @@ export function SettingsTesting({
       </SettingsSection>
 
 
-      {pageCount > 0 && (
-        <>
-          <Separator />
-          <div className="flex flex-col gap-1.5">
-            <p className="font-heading text-sm text-muted-foreground">Stats</p>
-            <div className="flex flex-col gap-0.5 border border-border bg-muted p-2.5 font-mono text-[11px] text-muted-foreground">
-              <span>Pages: {pageCount}</span>
-              <span>RTL: {isRTL ? "Yes" : "No"}</span>
-              <span>Viewport: 3D canvas active</span>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   )
 }

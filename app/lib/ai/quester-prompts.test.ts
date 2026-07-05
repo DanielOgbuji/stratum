@@ -57,8 +57,15 @@ describe("quester-prompts", () => {
       ).toEqual([10])
     })
 
+    it("parses natural language page mentions", () => {
+      expect(parsePinnedPageMentions("Check page 5 and 12", 20)).toEqual([5])
+      expect(parsePinnedPageMentions("Check pg. 12 and p. 15", 20)).toEqual([12, 15])
+      expect(parsePinnedPageMentions("Check page: 2 and pg 8", 20)).toEqual([2, 8])
+      expect(parsePinnedPageMentions("p5 is interesting", 20)).toEqual([5])
+    })
+
     it("returns empty array when no mentions are found", () => {
-      expect(parsePinnedPageMentions("Check page 5 and 12", 20)).toEqual([])
+      expect(parsePinnedPageMentions("Check paragraph 5 and standard text", 20)).toEqual([])
     })
   })
 
