@@ -9,6 +9,9 @@
     "test": "cross-env NODE_OPTIONS=--max-old-space-size=8192 vitest run",
     "test:watch": "cross-env NODE_OPTIONS=--max-old-space-size=8192 vitest",
     "typecheck": "react-router typegen && tsc",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:strict": "eslint . --max-warnings 0",
     "format": "prettier --write \"**/*.{ts,tsx}\""
   },
   "dependencies": {
@@ -17,9 +20,11 @@
     "@phosphor-icons/react": "^2.1.10",
     "@react-router/node": "^7.17.0",
     "@react-router/serve": "^7.17.0",
+    "@shadcn/react": "^0.2.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dexie": "^4.4.2",
+    "isbot": "^5",
     "katex": "^0.17.0",
     "minisearch": "^7.2.0",
     "motion": "^12.40.0",
@@ -40,12 +45,13 @@
     "tailwind-merge": "^3.6.0",
     "three": "^0.160.0",
     "tw-animate-css": "^1.4.0",
-    "vite-plugin-pwa": "^1.3.0",
-    "isbot": "^5"
+    "vite-plugin-pwa": "^1.3.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@react-router/dev": "^7.17.0",
     "@tailwindcss/vite": "^4.2.1",
+    "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
@@ -55,15 +61,26 @@
     "@types/stopword": "^2.0.3",
     "@types/three": "^0.160.0",
     "cross-env": "^10.1.0",
+    "eslint": "^10.6.0",
+    "eslint-plugin-eslint-comments": "^3.2.0",
+    "eslint-plugin-import-x": "^4.17.1",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-compiler": "^19.1.0-rc.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.3",
+    "eslint-plugin-sonarjs": "^4.1.0",
     "fake-indexeddb": "^6.2.5",
+    "globals": "^17.7.0",
     "jsdom": "^29.1.1",
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.63.0",
     "vite": "^7.3.1",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^4.1.7"
+    "vitest": "^4.1.7",
+    "zod-validation-error": "^5.0.0"
   },
   "overrides": {
     "esbuild": "0.28.1"
