@@ -8,4 +8,8 @@ node_modules/
 
 # React Router
 /.react-router/
+
+# Lint output
+_lint.json
+eslint-report.json
 /build/
