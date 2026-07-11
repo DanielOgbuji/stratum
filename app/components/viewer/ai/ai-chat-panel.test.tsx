@@ -2,13 +2,13 @@ import { render, screen, fireEvent } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import { AIChatPanel } from "./ai-chat-panel"
-import type { ChatSession } from "~/lib/db"
+import type { ChatSession, Step } from "~/lib/db"
 
 beforeAll(() => {
   global.ResizeObserver = class ResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe() {} // eslint-disable-line @typescript-eslint/no-empty-function -- mock ResizeObserver
+    unobserve() {} // eslint-disable-line @typescript-eslint/no-empty-function -- mock ResizeObserver
+    disconnect() {} // eslint-disable-line @typescript-eslint/no-empty-function -- mock ResizeObserver
   }
 
   window.HTMLElement.prototype.scrollIntoView = vi.fn()
@@ -46,7 +46,7 @@ const baseProps = {
   onTogglePinPage: vi.fn(),
   pageCount: 10,
   outline: [],
-  steps: [] as any[],
+  steps: [] as Step[],
   currentStepIndex: 0,
   isAutoplayActive: false,
   autoplayProgress: 0,
@@ -129,7 +129,7 @@ describe("AIChatPanel", () => {
     render(<AIChatPanel {...baseProps} />)
     const user = userEvent.setup()
     await user.click(screen.getByText("History"))
-    expect(screen.getByText("Chat Sessions")).toBeInTheDocument()
+    expect(screen.getByText("Sessions")).toBeInTheDocument()
     expect(screen.getByText("Session 1")).toBeInTheDocument()
     expect(screen.getByText("Session 2")).toBeInTheDocument()
   })

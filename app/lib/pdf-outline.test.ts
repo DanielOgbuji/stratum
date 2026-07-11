@@ -13,14 +13,14 @@ describe("PDF outline resolution", () => {
     const sectionRef = { num: 26, gen: 0 }
     const appendixRef = { num: 9, gen: 0 }
     const pdfDocument: PDFDocumentOutlineSource = {
-      getDestination: vi.fn(async (name: string) =>
-        name === "chapter" ? [chapterRef] : null
+      getDestination: vi.fn((name: string) =>
+        Promise.resolve(name === "chapter" ? [chapterRef] : null)
       ),
-      getPageIndex: vi.fn(async (ref: unknown) => {
-        if (ref === chapterRef) return 2
-        if (ref === sectionRef) return 7
-        if (ref === appendixRef) return 9
-        return -1
+      getPageIndex: vi.fn((ref: unknown) => {
+        if (ref === chapterRef) return Promise.resolve(2)
+        if (ref === sectionRef) return Promise.resolve(7)
+        if (ref === appendixRef) return Promise.resolve(9)
+        return Promise.resolve(-1)
       }),
     }
     const outline: PDFOutlineItem[] = [

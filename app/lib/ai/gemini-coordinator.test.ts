@@ -72,7 +72,7 @@ describe("GeminiKeyCoordinator", () => {
     const coordinator = new GeminiKeyCoordinator(mockKeys)
     let callCounts = 0
 
-    const failingFunc = vi.fn().mockImplementation(async (key, index) => {
+    const failingFunc = vi.fn().mockImplementation((_key, _index) => {
       callCounts++
       if (callCounts < 3) {
         // Mock rate limit error
@@ -112,7 +112,7 @@ describe("GeminiKeyCoordinator", () => {
     vi.useRealTimers()
     const coordinator = new GeminiKeyCoordinator(["KEY_A", "KEY_B"])
     let attempt = 0
-    const fn = vi.fn().mockImplementation(async (key) => {
+    const fn = vi.fn().mockImplementation((_key) => {
       attempt++
       if (attempt === 1) {
         throw new Error("400 Bad Request (Quota limit reached)")

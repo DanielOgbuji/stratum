@@ -1,5 +1,5 @@
 import { renderHook, act } from "@testing-library/react"
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest"
+import { describe, expect, it, vi, afterEach } from "vitest"
 import { useAiHighlightResolver } from "./use-ai-highlight-resolver"
 
 function makeStep(page: number, highlight?: string) {

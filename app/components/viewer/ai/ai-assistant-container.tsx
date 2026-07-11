@@ -2,7 +2,7 @@ import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
 } from "~/hooks/use-stratum-viewer"
-import { useAiAssistantSession } from "~/hooks/ai/use-ai-assistant-session"
+import { type useAiAssistantSession } from "~/hooks/ai/use-ai-assistant-session"
 import { AIChatPanel } from "~/components/viewer/ai/ai-chat-panel"
 
 interface AIAssistantContainerProps {
@@ -26,7 +26,7 @@ export function AIAssistantContainer({
   pageCount,
   outline,
   onPageSelect,
-  onHighlightChange,
+  onHighlightChange: _onHighlightChange,
   isOpen,
   onClose,
   onDragStart,

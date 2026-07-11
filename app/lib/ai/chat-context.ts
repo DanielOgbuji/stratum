@@ -153,7 +153,7 @@ function calculateKeywordDensity(query: string, sec: TocSection): number {
   const keywords = query.toLowerCase().split(/\s+/).filter((w) => w.length >= 3)
   if (keywords.length === 0) return 0
   
-  const searchString = `${sec.title} ${sec.parentTitle || ""} ${sec.subtopics.join(" ")}`.toLowerCase()
+  const searchString = `${sec.title} ${sec.parentTitle ?? ""} ${sec.subtopics.join(" ")}`.toLowerCase()
   let matches = 0
   for (const keyword of keywords) {
     if (searchString.includes(keyword)) {
@@ -255,7 +255,7 @@ export async function gatherChatContext({
   }
 
   // 2. Local search with 2s timeout
-  let searchHits: { page: number; score: number }[] = []
+  let searchHits: { page: number; score: number }[]
   let searchTimedOut = false
   const searchTimeoutController = new AbortController()
 
@@ -308,7 +308,7 @@ export async function gatherChatContext({
   const extraContexts = await Promise.all(
     uniquePages.map(async (pageNum) => {
       const outlineTitle =
-        outline?.find((o) => o.pageNumber === pageNum)?.title || `Page ${pageNum}`
+        outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
       const pageText = await extractPageText(pageNum)
       if (pageText && pageText.trim().length > 0) {
         console.log(`[gatherChatContext] Attaching FULL text for page ${pageNum} (${outlineTitle}) | length: ${pageText.length} chars`)
@@ -320,7 +320,7 @@ export async function gatherChatContext({
     })
   )
 
-  let contextText = extraContexts.filter(Boolean).join("\n\n")
+  const contextText = extraContexts.filter(Boolean).join("\n\n")
   const filteredOutline = filterOutlineTree(outline, uniquePages)
   console.log(`[gatherChatContext] Completed baseline context build | total text context length: ${contextText.length} chars`)
 
@@ -375,7 +375,7 @@ export interface SearchRetrievalParams {
 
 export async function executeSearchRetrieval({
   query,
-  pdfDocument,
+  pdfDocument: _pdfDocument,
   outline,
   pageCount,
   searchPages,
@@ -418,7 +418,7 @@ export async function executeSearchRetrieval({
     sortedPages.map(async (pageNum) => {
       const pageText = await extractPageText(pageNum)
       if (pageText) {
-        const outlineTitle = outline?.find((o) => o.pageNumber === pageNum)?.title || `Page ${pageNum}`
+        const outlineTitle = outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
         return `[Page ${pageNum} (TOC Section: "${outlineTitle}")]\n${pageText}`
       }
       return null

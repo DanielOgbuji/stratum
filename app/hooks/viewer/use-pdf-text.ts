@@ -25,7 +25,7 @@ export function usePdfText(
         console.log(`[usePdfText] extractPageTextInternal: Fetching page ${pageNumber} from PDF.js...`)
         const page = await pdfDocument.getPage(pageNumber)
         const textContent = await page.getTextContent()
-        const text = textContent.items.map((item) => item.str || "").join(" ").trim()
+        const text = textContent.items.map((item) => item.str ?? "").join(" ").trim()
         textCache.current[pageNumber] = text
         return text
       } catch (err) {
@@ -43,13 +43,11 @@ export function usePdfText(
     const totalPages = pdfDocument.numPages
     if (indexedPageSet.current.size >= totalPages) return
 
-    if (!miniSearchRef.current) {
-      miniSearchRef.current = new MiniSearch({
-        fields: ["text"],
-        storeFields: ["pageNumber"],
-        idField: "id",
-      })
-    }
+    miniSearchRef.current ??= new MiniSearch({
+      fields: ["text"],
+      storeFields: ["pageNumber"],
+      idField: "id",
+    })
 
     const missingPages: number[] = []
     for (let i = 1; i <= totalPages; i++) {
@@ -92,8 +90,8 @@ export function usePdfText(
     for (const docs of shardResults) {
       const valid = docs.filter((d) => d.text.length > 0)
       if (valid.length > 0) {
-        miniSearchRef.current!.addAll(valid)
-        valid.forEach((d) => indexedPageSet.current.add(d.id as number))
+        miniSearchRef.current.addAll(valid)
+        valid.forEach((d) => indexedPageSet.current.add(d.id))
       }
     }
 
@@ -104,13 +102,11 @@ export function usePdfText(
     async (pages: number[]) => {
       if (!pdfDocument) return
 
-      if (!miniSearchRef.current) {
-        miniSearchRef.current = new MiniSearch({
-          fields: ["text"],
-          storeFields: ["pageNumber"],
-          idField: "id",
-        })
-      }
+      miniSearchRef.current ??= new MiniSearch({
+        fields: ["text"],
+        storeFields: ["pageNumber"],
+        idField: "id",
+      })
 
       const totalPages = pdfDocument.numPages
       const missingPages = pages.filter(
@@ -131,7 +127,7 @@ export function usePdfText(
       const valid = docs.filter((d) => d.text.length > 0)
       if (valid.length > 0) {
         miniSearchRef.current.addAll(valid)
-        valid.forEach((d) => indexedPageSet.current.add(d.id as number))
+        valid.forEach((d) => indexedPageSet.current.add(d.id))
       }
     },
     [pdfDocument, extractPageTextInternal]
@@ -167,7 +163,7 @@ export function usePdfText(
           const pageHitsMap = new Map<number, number>()
           for (const hitList of results) {
             for (const hit of hitList) {
-              pageHitsMap.set(hit.page, (pageHitsMap.get(hit.page) || 0) + hit.hits)
+              pageHitsMap.set(hit.page, (pageHitsMap.get(hit.page) ?? 0) + hit.hits)
             }
           }
 

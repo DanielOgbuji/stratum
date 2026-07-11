@@ -67,7 +67,7 @@ export function useAiAssistantSession({
       chat.stopSpeaking()
       chat.stopListening()
     }
-  }, [isOpen, chat.stopListening, chat.stopSpeaking])
+  }, [isOpen, chat, chat.stopListening, chat.stopSpeaking])
 
   return chat
 }
@@ -80,5 +80,5 @@ function getDocumentFingerprint(pdfDocument: PDFDocumentProxy | null) {
     return doc.fingerprints[0]
   }
 
-  return doc.fingerprint || null
+  return doc.fingerprint ?? null
 }

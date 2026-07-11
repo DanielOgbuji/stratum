@@ -24,8 +24,8 @@ export function SettingsDialog({
   open,
   options,
   onChange,
-  isRTL,
-  pageCount,
+  isRTL: _isRTL,
+  pageCount: _pageCount,
   onClose,
 }: SettingsDialogProps) {
   const [activeTab, setActiveTab] = React.useState(_lastSettingsTab)

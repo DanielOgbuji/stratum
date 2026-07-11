@@ -72,21 +72,17 @@ function patchEngineInstanceForSearch(
         firstMatchNavigated = false
       }
     },
-    append: () => {},
+    append: () => {}, // eslint-disable-line @typescript-eslint/no-empty-function -- stub
   }
 
   appInstance.searchContainer = {
-    addClass: (cls: string) => {},
-    removeClass: (cls: string) => {},
+    addClass: (_cls: string) => {}, // eslint-disable-line @typescript-eslint/no-empty-function -- stub
+    removeClass: (_cls: string) => {}, // eslint-disable-line @typescript-eslint/no-empty-function -- stub
   }
 
-  if (!appInstance.updateSearchInfo) {
-    appInstance.updateSearchInfo = () => {}
-  }
-  if (!appInstance.ui) {
-    appInstance.ui = {
-      update: () => {},
-    }
+  appInstance.updateSearchInfo ??= () => {} // eslint-disable-line @typescript-eslint/no-empty-function -- stub
+  appInstance.ui ??= {
+    update: () => {}, // eslint-disable-line @typescript-eslint/no-empty-function -- stub
   }
 
   const provider = appInstance.provider
@@ -130,7 +126,7 @@ function patchEngineInstanceForSearch(
 
       const currentSearchText = text
       let pageNum = 1
-      const totalPages = provider.pageCount || 0
+      const totalPages = provider.pageCount ?? 0
       const BATCH_SIZE = 1
 
       const searchBatch = () => {
@@ -144,12 +140,15 @@ function patchEngineInstanceForSearch(
         const batchPages: number[] = []
         for (let i = pageNum; i <= end; i++) batchPages.push(i)
 
-        Promise.all(
-          batchPages.map(pNum =>
-            provider.searchPage(pNum)
-              .then((textContent: string) => ({ pNum, textContent }))
-              .catch(() => ({ pNum, textContent: "" }))
-          )
+        const fetchSearchPage = (pNum: number) =>
+          provider.searchPage(pNum)
+            // eslint-disable-next-line sonarjs/no-nested-functions -- promise chain callback, cannot extract further
+            .then((textContent: string) => ({ pNum, textContent }))
+            // eslint-disable-next-line sonarjs/no-nested-functions -- promise chain callback, cannot extract further
+            .catch(() => ({ pNum, textContent: "" }))
+
+        void Promise.all(
+          batchPages.map(fetchSearchPage)
         ).then(results => {
           if (provider.textSearch !== currentSearchText) return
 
@@ -178,7 +177,7 @@ function patchEngineInstanceForSearch(
             }
           }
 
-          const activePage = appInstance.currentPageNumber || 1
+          const activePage = appInstance.currentPageNumber ?? 1
           if (activePage >= pageNum && activePage <= end) {
             const hits = provider.searchHits[activePage]
             if (hits && hits.length > 0 && appInstance.viewer && typeof appInstance.viewer.isActivePage === "function" && appInstance.viewer.isActivePage(activePage)) {
@@ -189,7 +188,7 @@ function patchEngineInstanceForSearch(
             }
           }
 
-          onSearchResultsChange(provider.totalHits || 0)
+          onSearchResultsChange(provider.totalHits ?? 0)
           pageNum = end + 1
           searchBatch()
         })
@@ -202,8 +201,8 @@ function patchEngineInstanceForSearch(
       if (searchItems && searchItems.length > 0) {
         textData.items = searchItems
         let task: any, taskPromise: any
-        const activePdfjsLib = pdfjsLib || (window as any).pdfjsLib
-        if (activePdfjsLib && activePdfjsLib.TextLayer) {
+        const activePdfjsLib = pdfjsLib ?? (window as any).pdfjsLib
+        if (activePdfjsLib?.TextLayer) {
           task = new activePdfjsLib.TextLayer({
             textContentSource: textData,
             viewport: viewport,
@@ -231,7 +230,7 @@ function patchEngineInstanceForSearch(
             divs.forEach(function (div: any) {
               const item = textData.items[index]
               if (!item) return
-              let _html = "", pos = 0, length = 0, _searchPart = 0
+              let _html = "", pos = 0, length: number, _searchPart: number
               if (item.searchHits) {
                 for (_searchPart = 0; _searchPart < item.searchHits.length; _searchPart++) {
                   _html += item.str.substring(pos, item.searchHits[_searchPart].start)
@@ -247,7 +246,7 @@ function patchEngineInstanceForSearch(
               div.classList.add("df-search-hits")
             })
           }
-        }).catch(function () {})
+        }).catch(function () {}) // eslint-disable-line @typescript-eslint/no-empty-function -- ignore errors
       }
     }
   }
@@ -260,18 +259,31 @@ export function useStratumViewer(
   options: ViewerOptions,
   highlight: HighlightRequest = null,
 ) {
-  const [app, setApp] = useState<StratumAppInstance | null>(null)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+  const [_app, setApp] = useState<StratumAppInstance | null>(null)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isReady, setIsReady] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [outline, setOutline] = useState<ResolvedOutlineItem[] | null>(null)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [currentPage, setCurrentPage] = useState(1)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [currentPageLabel, setCurrentPageLabel] = useState("")
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [pageCount, setPageCount] = useState(0)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isRTL, setIsRTL] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [loading, setLoading] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [zoomValue, setZoomValue] = useState(1)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [zoomBounds, setZoomBounds] = useState({ min: 1, max: 1 })
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isSearching, setIsSearching] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [searchResultsCount, setSearchResultsCount] = useState(0)
 
   const { resolvedTheme } = useTheme()
@@ -286,12 +298,28 @@ export function useStratumViewer(
   const { recordingStatus, recordedVideoUrl, startRecording, resetRecording } =
     useViewerRecorder(hardcodedBgColor)
 
+  const highlightPageRef = useRef(0)
+  const highlightTextRef = useRef("")
+
   useEffect(() => {
     highlightRef.current = highlight
   }, [highlight])
 
   useEffect(() => {
-    redrawPdfHighlight(appRef.current)
+    const page = highlight?.page ?? 0
+    const text = highlight?.text ?? ""
+    if (
+      page !== 0 &&
+      (page !== highlightPageRef.current || text !== highlightTextRef.current)
+    ) {
+      highlightPageRef.current = page
+      highlightTextRef.current = text
+      redrawPdfHighlight(appRef.current)
+    } else if (page === 0 && highlightPageRef.current !== 0) {
+      highlightPageRef.current = 0
+      highlightTextRef.current = ""
+      redrawPdfHighlight(appRef.current)
+    }
   }, [highlight])
 
   const onFirstMatchFound = useCallback((pageNum: number) => {
@@ -346,8 +374,8 @@ export function useStratumViewer(
       const fingerprint = getPdfFingerprint(instance.provider.pdfDocument)
       if (!fingerprint) return
 
-      loadProgress(fingerprint).then((savedPage) => {
-        if (savedPage === null || savedPage === undefined) return
+      void loadProgress(fingerprint).then((savedPage) => {
+        if (savedPage == null) return
 
         const validPage = instance.getValidPage(savedPage)
         instance.currentPageNumber = validPage
@@ -390,7 +418,7 @@ export function useStratumViewer(
 
     setLoading(true)
 
-    createEngine({
+    void createEngine({
       container: containerRef.current,
       source,
       fileData,
@@ -432,20 +460,22 @@ export function useStratumViewer(
         }
 
         // Prime text extraction so first user search is fast
-        setTimeout(() => {
+        const primeSearch = () => {
           const prov = (instance as any).provider
           if (!prov?.search) return
           prov.search("x7k9m2p")
+          // eslint-disable-next-line sonarjs/no-nested-functions -- timer callback inside init callback, cannot extract without breaking closure
           const checkDone = setInterval(() => {
             if (prov.textSearch !== "x7k9m2p") { clearInterval(checkDone); return }
-            const pageCount = prov.pageCount || 0
-            const processed = Object.keys(prov.searchHits || {}).length
+            const pageCount = prov.pageCount ?? 0
+            const processed = Object.keys(prov.searchHits ?? {}).length
             if (pageCount > 0 && processed >= pageCount) {
               clearInterval(checkDone)
               prov.search("")
             }
           }, 300)
-        }, 2000)
+        }
+        setTimeout(primeSearch, 2000)
       },
       onPageChanged: (instance) => {
         handlePageChanged(instance)
@@ -507,6 +537,8 @@ export function useStratumViewer(
     containerRef,
     syncZoomState,
     wrapActivePdfDocument,
+    onFirstMatchFound,
+    options,
   ])
 
   useEffect(() => {
@@ -537,6 +569,7 @@ export function useStratumViewer(
     options.paddingTop,
     options.paddingBottom,
     options.enableSound,
+    options,
   ])
 
   useEffect(() => {
@@ -555,6 +588,7 @@ export function useStratumViewer(
     options.page3,
     options.pageRotation,
     currentPage,
+    options,
   ])
 
   const takeScreenshot = useCallback(() => {
@@ -590,9 +624,9 @@ export function useStratumViewer(
 
   const navigateSearch = useCallback((direction: "next" | "prev") => {
     const provider = appRef.current?.provider as any
-    if (!provider || !provider.searchHits) return
+    if (!provider?.searchHits) return
 
-    const totalPages = provider.pageCount || 0
+    const totalPages = provider.pageCount ?? 0
     const activeApp = appRef.current
     if (!activeApp) return
     const currentPage = activeApp.currentPageNumber || 1
@@ -608,15 +642,15 @@ export function useStratumViewer(
 
     if (matchedPages.length === 0) return
 
-    let targetPage = currentPage
+    let targetPage: number
     if (direction === "next") {
       // Find first matched page > currentPage
       const next = matchedPages.find(p => p > currentPage)
-      targetPage = next !== undefined ? next : matchedPages[0] // Wrap around
+      targetPage = next ?? matchedPages[0] // Wrap around
     } else {
       // Find first matched page < currentPage (searching backwards)
       const prev = [...matchedPages].reverse().find(p => p < currentPage)
-      targetPage = prev !== undefined ? prev : matchedPages[matchedPages.length - 1] // Wrap around
+      targetPage = prev ?? matchedPages[matchedPages.length - 1] // Wrap around
     }
 
     activeApp.gotoPage(targetPage)

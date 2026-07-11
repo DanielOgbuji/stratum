@@ -41,15 +41,15 @@ export function AIChatHeader({
         <span className="text-md font-heading font-bold tracking-wider normal-case italic text-foreground select-none">
           Quester
         </span>
-        {onToggleInfo && (
-          <button
-            type="button"
+          {onToggleInfo && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
             onClick={onToggleInfo}
-            className="text-muted-foreground hover:text-foreground cursor-pointer ml-0.5"
-            title="API Info"
+            aria-label="API Info"
           >
             <InfoIcon className="size-3.5" />
-          </button>
+          </Button>
         )}
       </div>
 

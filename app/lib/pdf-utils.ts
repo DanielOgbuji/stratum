@@ -8,8 +8,8 @@ export async function getPageText(
   const textContent = await page.getTextContent()
   return textContent.items
     .map((item) => {
-      const textItem = item as { str?: string }
-      return textItem.str || ""
+      const textItem = item
+      return textItem.str ?? ""
     })
     .join(" ")
     .trim()

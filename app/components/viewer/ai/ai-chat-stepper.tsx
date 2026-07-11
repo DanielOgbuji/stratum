@@ -1,7 +1,7 @@
 import { CaretLeftIcon, CaretRightIcon, PauseIcon, PlayIcon, CircleNotchIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
-import { FormattedText } from "~/components/ui/formatted-text"
+
 import { AudioHighlightText } from "~/components/viewer/ai/audio-highlight-text"
 
 interface AIChatStepperProps {
@@ -74,10 +74,10 @@ export function AIChatStepper({
         </Button>
 
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           onClick={onToggleAutoplay}
-          className="h-8 flex-1 rounded-none bg-muted text-xs font-semibold text-foreground hover:bg-foreground/10"
+          className="h-8 flex-1 rounded-none text-xs font-semibold"
         >
           {isAutoplayActive ? (
             <>

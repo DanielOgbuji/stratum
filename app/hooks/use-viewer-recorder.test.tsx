@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { StratumAppInstance } from "./use-stratum-viewer"
 import { useViewerRecorder } from "./use-viewer-recorder"
 
 describe("useViewerRecorder", () => {
@@ -43,7 +44,7 @@ describe("useViewerRecorder", () => {
 
   it("aborts recording if pageCount is less than 3", () => {
     const { result } = renderHook(() => useViewerRecorder("#000000"))
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {}) // eslint-disable-line @typescript-eslint/no-empty-function -- suppress console.warn
 
     const mockAppInstance = {
       pageCount: 2,
@@ -56,7 +57,7 @@ describe("useViewerRecorder", () => {
       options: { duration: 500 },
       gotoPage: vi.fn(),
       resize: vi.fn(),
-    } as unknown as import("./use-stratum-viewer").StratumAppInstance
+    } as unknown as StratumAppInstance
 
     act(() => {
       result.current.startRecording(mockAppInstance)
@@ -69,7 +70,7 @@ describe("useViewerRecorder", () => {
 
   it("aborts recording if canvas element is missing", () => {
     const { result } = renderHook(() => useViewerRecorder("#000000"))
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {}) // eslint-disable-line @typescript-eslint/no-empty-function -- suppress console.error
 
     const mockAppInstance = {
       pageCount: 5,
@@ -82,7 +83,7 @@ describe("useViewerRecorder", () => {
       options: { duration: 500 },
       gotoPage: vi.fn(),
       resize: vi.fn(),
-    } as unknown as import("./use-stratum-viewer").StratumAppInstance
+    } as unknown as StratumAppInstance
 
     act(() => {
       result.current.startRecording(mockAppInstance)

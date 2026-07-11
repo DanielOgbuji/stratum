@@ -5,8 +5,6 @@ import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
 import { db } from "~/lib/db"
 import {
   fetchGeminiContent,
-  assertGeminiApiKeys,
-  getActiveAiInfo,
 } from "~/lib/ai/gemini-client"
 import { gatherChatContext } from "~/lib/ai/chat-context"
 
@@ -25,8 +23,8 @@ vi.mock("~/lib/ai/chat-context", () => ({
 
 vi.mock("~/hooks/viewer/use-pdf-text", () => ({
   usePdfText: vi.fn(() => ({
-    extractPageText: vi.fn(async () => null),
-    searchPages: vi.fn(async () => [] as { page: number; score: number }[]),
+    extractPageText: vi.fn(() => null),
+    searchPages: vi.fn(() => [] as { page: number; score: number }[]),
   })),
 }))
 
@@ -111,7 +109,7 @@ describe("useAiChatState (behavior)", () => {
   const mockPdf: Partial<PDFDocumentProxy> = {
     numPages: 5,
     getPage: vi.fn(),
-    getOutline: vi.fn(async () => []),
+    getOutline: vi.fn(() => Promise.resolve([])),
     getDestination: vi.fn(),
     getPageIndex: vi.fn(),
   }
@@ -131,7 +129,7 @@ describe("useAiChatState (behavior)", () => {
     })
     vi.mocked(fetchGeminiContent).mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [
           {
             content: {
@@ -140,7 +138,7 @@ describe("useAiChatState (behavior)", () => {
           },
         ],
       }),
-    } as Response)
+    } as unknown as Response)
   })
 
   afterEach(() => {
@@ -187,7 +185,9 @@ describe("useAiChatState (behavior)", () => {
       expect(result.current.currentSessionId).not.toBeNull()
     })
 
-    const sessionId = result.current.currentSessionId!
+    const sessionId = result.current.currentSessionId
+    if (sessionId == null) throw new Error("expected sessionId")
+    // sessionId: string (narrowed)
 
     await act(async () => {
       await result.current.sendMessage("Hello Quester")
@@ -225,7 +225,9 @@ describe("useAiChatState (behavior)", () => {
       expect(result.current.currentSessionId).not.toBeNull()
     })
 
-    const sessionIdA = result.current.currentSessionId!
+    const sessionIdA = result.current.currentSessionId
+    if (sessionIdA == null) throw new Error("expected sessionIdA")
+    // sessionIdA: string (narrowed)
 
     // Send a message in session A
     await act(async () => {
@@ -262,7 +264,7 @@ describe("useAiChatState (behavior)", () => {
   it("triggers stepper when response contains steps", async () => {
     vi.mocked(fetchGeminiContent).mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [
           {
             content: {
@@ -280,7 +282,7 @@ describe("useAiChatState (behavior)", () => {
           },
         ],
       }),
-    } as Response)
+    } as unknown as Response)
 
     const { result } = renderHook(() =>
       useAiChatState({
@@ -401,13 +403,13 @@ describe("useAiChatState (behavior)", () => {
       expect(result.current.currentSessionId).not.toBeNull()
     })
 
-    let resolveFetch: (value: Response) => void = () => {}
+    let resolveFetch: (value: Response) => void = () => {} // eslint-disable-line @typescript-eslint/no-empty-function -- placeholder, reassigned below
     const fetchPromise = new Promise<Response>((resolve) => {
       resolveFetch = resolve
     })
     vi.mocked(fetchGeminiContent).mockReturnValue(fetchPromise)
 
-    let sendPromise: Promise<void>
+    let sendPromise!: Promise<void>
     act(() => {
       sendPromise = result.current.sendMessage("long running query")
     })
@@ -425,10 +427,10 @@ describe("useAiChatState (behavior)", () => {
       ok: false,
       status: 499,
       statusText: "Client Closed Request",
-      json: async () => ({}),
-    } as Response)
+      json: () => ({}),
+    } as unknown as Response)
 
-    await sendPromise!
+    await sendPromise
 
     expect(result.current.isLoading).toBe(false)
   })
@@ -449,7 +451,9 @@ describe("useAiChatState (behavior)", () => {
       expect(result.current.currentSessionId).not.toBeNull()
     })
 
-    const sessionId = result.current.currentSessionId!
+    const sessionId = result.current.currentSessionId
+    if (sessionId == null) throw new Error("expected sessionId")
+    // sessionId: string (narrowed)
 
     // Send a couple of messages
     await act(async () => {

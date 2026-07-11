@@ -1,4 +1,4 @@
-import {
+﻿import {
   type ChangeEventHandler,
   type KeyboardEventHandler,
   type SubmitEventHandler,
@@ -11,12 +11,15 @@ import {
   MicrophoneIcon,
   MicrophoneSlashIcon,
   PaperPlaneRightIcon,
-  PlusIcon,
-  PushPinIcon,
-  Stop,
+  StopIcon,
   XIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CameraIcon,
+  FileTextIcon,
 } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
+import { Attachment, AttachmentGroup, AttachmentMedia, AttachmentContent, AttachmentTitle, AttachmentActions, AttachmentAction } from "~/components/ui/attachment"
 import {
   Select,
   SelectContent,
@@ -31,7 +34,6 @@ import {
   setActiveModel,
 } from "~/lib/ai/gemini-client"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
-import { usePDFPageThumbnail } from "~/hooks/viewer/use-pdf-page-thumbnail"
 import { cn } from "~/lib/utils"
 
 interface AIChatComposerProps {
@@ -60,78 +62,51 @@ interface AIChatComposerProps {
   onRemoveReferencedPage: (pageNum: number) => void
 }
 
-interface UnifiedPagePillProps {
-  pdfDocument: PDFDocumentProxy | null
-  pageNumber: number
-  isAutoSent: boolean
-  isImageSelected: boolean
-  onRemovePage: () => void
-  onToggleImage: () => void
-  disabled?: boolean
-}
-
-function UnifiedPagePill({
-  pdfDocument,
+function PageAttachment({
   pageNumber,
   isAutoSent,
-  isImageSelected,
-  onRemovePage,
+  hasImage,
+  onRemove,
   onToggleImage,
   disabled = false,
-}: Readonly<UnifiedPagePillProps>) {
-  const { canvasRef, loading, error } = usePDFPageThumbnail(
-    pdfDocument,
-    pageNumber
-  )
-
-  let titleText = `Attach Page ${pageNumber} image screenshot`
-  if (isAutoSent) {
-    titleText = `Page ${pageNumber} image automatically attached`
-  } else if (isImageSelected) {
-    titleText = `Remove Page ${pageNumber} image attachment`
-  }
-
+}: {
+  pageNumber: number
+  isAutoSent: boolean
+  hasImage: boolean
+  onRemove: () => void
+  onToggleImage: () => void
+  disabled?: boolean
+}) {
   return (
-    <div className="flex h-6 items-center border border-primary/20 bg-primary/5 text-[9px] font-semibold select-none rounded-none shadow-xs">
-      {/* Page Number portion: click to remove page */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onRemovePage}
-        className="flex h-full items-center gap-1 px-1.5 text-foreground hover:bg-destructive/10 hover:text-destructive transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50"
-        title={`Remove Page ${pageNumber} context`}
-      >
-        <span>@{pageNumber}</span>
-        <XIcon className="size-2.5 opacity-60" />
-      </button>
-
-      {/* Visual/Image portion: click to toggle image selection */}
-      <button
-        type="button"
-        disabled={isAutoSent || disabled}
-        onClick={onToggleImage}
-        className={cn(
-          "flex h-full items-center justify-center transition-colors duration-150 border-l border-border/40 hover:bg-muted/80 text-muted-foreground",
-          (isImageSelected || isAutoSent) && "bg-primary/10 text-sidebar-primary disabled:hover:bg-primary/10",
-          disabled && "disabled:pointer-events-none disabled:opacity-50"
-        )}
-        title={titleText}
-      >
-        <div className={cn(
-          "relative flex aspect-3/4 h-full items-center justify-center overflow-hidden border border-border bg-card transition-all duration-200",
-          !(isImageSelected || isAutoSent) && "opacity-40 grayscale hover:opacity-100 hover:grayscale-0"
-        )}>
-          <canvas
-            ref={canvasRef}
-            className={cn(
-              "h-full w-full object-contain transition-opacity duration-300",
-              loading || error ? "opacity-0" : "opacity-100"
-            )}
-          />
-          {loading && <div className="absolute inset-0 bg-card" />}
-        </div>
-      </button>
-    </div>
+    <Attachment size="xs" className="min-w-28 max-w-36 shrink-0 has-data-[slot=attachment-media]:p-0">
+      <AttachmentMedia variant={hasImage ? "image" : "icon"}>
+        <button
+          type="button"
+          disabled={isAutoSent || disabled}
+          onClick={onToggleImage}
+          className={cn(
+            "flex size-full items-center justify-center transition-all",
+            hasImage ? "text-sidebar-primary" : "opacity-40 grayscale hover:opacity-100 hover:grayscale-0"
+          )}
+          aria-label={hasImage ? "Remove image" : "Attach image"}
+        >
+          {hasImage ? <CameraIcon /> : <FileTextIcon />}
+        </button>
+      </AttachmentMedia>
+      <AttachmentContent>
+        <AttachmentTitle>@{pageNumber}</AttachmentTitle>
+      </AttachmentContent>
+      <AttachmentActions>
+        <AttachmentAction
+          disabled={disabled}
+          onClick={onRemove}
+          aria-label={`Remove Page ${pageNumber}`}
+          className="mr-0.5"
+        >
+          <XIcon className="size-4" />
+        </AttachmentAction>
+      </AttachmentActions>
+    </Attachment>
   )
 }
 
@@ -154,10 +129,10 @@ export function AIChatComposer({
   onToggleListening,
   onTogglePinPage,
   onSelectSuggestion,
-  pdfDocument,
+  pdfDocument: _pdfDocument,
   activeVisualPages,
   toggleVisualPage,
-  referencedPages,
+  referencedPages: _referencedPages,
   onRemoveReferencedPage,
 }: Readonly<AIChatComposerProps>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -168,6 +143,11 @@ export function AIChatComposer({
     pinnedPages.forEach((p) => pages.add(p))
     return Array.from(pages).sort((a, b) => a - b)
   }, [pinnedPages])
+
+  const attachmentGroupRef = useRef<HTMLDivElement>(null)
+  const scrollAttachments = (dir: "prev" | "next") => {
+    attachmentGroupRef.current?.scrollBy({ left: dir === "next" ? 200 : -200, behavior: "smooth" })
+  }
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -219,53 +199,46 @@ export function AIChatComposer({
 
   return (
     <div className="relative flex flex-col border-t border-border">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/40 bg-muted/50 px-1.5 pl-3 py-1 text-[10px] text-muted-foreground select-none min-h-9">
-        <PushPinIcon className="text-sidebar-primary size-3 mt-px" />
-        {combinedPages.length === 0 && !pinnedPages.includes(currentPage) && (
-          <span className="flex items-center gap-0.5 text-[10px] mt-px italic text-muted-foreground">
-            Type @ to pin pages:
-          </span>
+      {combinedPages.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/40 bg-muted/50 text-[10px] text-muted-foreground select-none min-h-9">
+          <div className="flex items-center flex-1 min-w-0">
+            <Button variant="ghost" size="sm" className="shrink-0 px-2.5 h-7 hover:bg-transparent! hover:text-current! transition-none rounded-none" onClick={() => scrollAttachments("prev")}>
+              <CaretLeftIcon />
+            </Button>
+            <AttachmentGroup ref={attachmentGroupRef} className="flex-1 min-w-0 gap-1">
+              {combinedPages.map((pageNum) => {
+                const isAutoSent = pageNum === currentPage
+                const isImageSelected = activeVisualPages.includes(pageNum)
+                const isPinned = pinnedPages.includes(pageNum)
+
+                return (
+                  <PageAttachment
+                    key={pageNum}
+                    pageNumber={pageNum}
+                    isAutoSent={isAutoSent}
+                    hasImage={isImageSelected}
+                    disabled={isLoading}
+                    onRemove={() => {
+                      if (isPinned) {
+                        onTogglePinPage(pageNum)
+                      }
+                      onRemoveReferencedPage(pageNum)
+                    }}
+                    onToggleImage={() => {
+                      if (!isAutoSent) {
+                        toggleVisualPage(pageNum)
+                      }
+                    }}
+                  />
+                )
+              })}
+            </AttachmentGroup>
+            <Button variant="ghost" size="sm" className="shrink-0 px-2.5 h-7 hover:bg-transparent! hover:text-current! transition-none rounded-none" onClick={() => scrollAttachments("next")}>
+              <CaretRightIcon />
+            </Button>
+          </div>
+          </div>
         )}
-
-        {!pinnedPages.includes(currentPage) && (
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => onTogglePinPage(currentPage)}
-            className=" flex items-center gap-1 cursor-pointer rounded-none border border-border bg-transparent px-1.5 py-1 text-[9px] font-medium tracking-wide text-muted-foreground/70 transition-colors duration-150 hover:border-border/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-          >
-            <PlusIcon className="size-2.5" /> <span className="mt-px">@{currentPage} (Current)</span>
-          </button>
-        )}
-
-        {combinedPages.map((pageNum) => {
-          const isAutoSent = pageNum === currentPage
-          const isImageSelected = activeVisualPages.includes(pageNum)
-          const isPinned = pinnedPages.includes(pageNum)
-
-          return (
-            <UnifiedPagePill
-              key={pageNum}
-              pdfDocument={pdfDocument}
-              pageNumber={pageNum}
-              isAutoSent={isAutoSent}
-              isImageSelected={isImageSelected}
-              disabled={isLoading}
-              onRemovePage={() => {
-                if (isPinned) {
-                  onTogglePinPage(pageNum)
-                }
-                onRemoveReferencedPage(pageNum)
-              }}
-              onToggleImage={() => {
-                if (!isAutoSent) {
-                  toggleVisualPage(pageNum)
-                }
-              }}
-            />
-          )
-        })}
-      </div>
 
       {showSuggestions && suggestions.length > 0 && (
         <div className="absolute inset-x-0 bottom-full z-30 max-h-50 shadow-md ring-1 ring-foreground/10">
@@ -351,7 +324,7 @@ export function AIChatComposer({
                 onClick={onAbort}
                 className="h-9 w-9 rounded-none shadow-sm"
               >
-                <Stop className="size-4" />
+                <StopIcon className="size-4" />
               </Button>
             ) : (
               <Button

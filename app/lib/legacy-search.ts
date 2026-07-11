@@ -50,7 +50,7 @@ export async function legacySearchDocument(
       if (!text) continue
 
       const matches = text.match(regex)
-      const hitCount = matches?.length || 0
+      const hitCount = matches?.length ?? 0
       if (hitCount > 0) {
         results.push({ page: start + i, hits: hitCount })
       }

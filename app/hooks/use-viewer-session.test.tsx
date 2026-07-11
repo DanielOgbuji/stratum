@@ -100,7 +100,9 @@ describe("useViewerSession", () => {
       expect(record).toBeDefined()
     })
 
-    const stored = (await db.config.get("last_file"))!.value as Record<string, unknown>
+    const record = await db.config.get("last_file")
+    if (record == null) throw new Error("expected record")
+    const stored = record.value as Record<string, unknown>
     expect(stored).not.toBeInstanceOf(File)
     expect(stored).toMatchObject({ name: "test.pdf", lastModified: expect.any(Number) })
     expect(typeof stored.size).toBe("number")

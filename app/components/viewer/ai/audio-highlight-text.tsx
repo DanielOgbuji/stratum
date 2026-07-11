@@ -68,9 +68,9 @@ function cleanSentenceText(text: string): string {
     .replace(/\$/g, "")
     .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
     .replace(/\\[a-zA-Z]+/g, " ")
-    .replace(/[\{\}]/g, "")
+    .replace(/[{}]/g, "")
     .replace(/_/g, " ")
-    .replace(/[\*\#`\[\]]/g, "")
+    .replace(/[*#`[\]]/g, "")
     .replace(/\s+/g, " ")
     .trim()
 }
@@ -83,12 +83,6 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
 }: Readonly<AudioHighlightTextProps>) {
   const isCurrentSpeech = speakingText === content && speakingCharIndex !== null
 
-  // Clean the text exactly as the speech generator does
-  const cleanContent = useMemo(() => {
-    if (!content) return ""
-    return cleanSentenceText(content)
-  }, [content])
-
   const richSentences = useMemo(() => {
     if (!content) return []
     return splitSentencesSafely(content)
@@ -99,7 +93,7 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
   }, [richSentences])
 
   const activeIndex = useMemo(() => {
-    if (!isCurrentSpeech || speakingCharIndex === null || cleanSentences.length === 0) return -1
+    if (!isCurrentSpeech || speakingCharIndex == null || cleanSentences.length === 0) return -1
 
     let currentCharCount = 0
     for (let i = 0; i < cleanSentences.length; i++) {

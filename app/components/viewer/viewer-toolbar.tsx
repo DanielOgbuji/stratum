@@ -21,7 +21,6 @@ import {
   CaretDoubleRightIcon,
   MagnifyingGlassPlusIcon,
   MagnifyingGlassMinusIcon,
-  MagnifyingGlassIcon,
   CameraIcon,
   VideoCameraIcon,
   PlayIcon,
@@ -105,7 +104,7 @@ export function ViewerToolbar({
       })
       return
     }
-    document.exitFullscreen()
+    void document.exitFullscreen()
   }, [])
 
   return (

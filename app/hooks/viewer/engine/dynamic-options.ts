@@ -1,9 +1,13 @@
-import { STRATUM, THREE } from "~/lib/stratum-engine-wrapper"
+import { STRATUM as _STRATUM, THREE as _THREE } from "~/lib/stratum-engine-wrapper"
 import type {
   StratumAppInstance,
+  StratumEngine,
   StratumViewer,
   ViewerOptions,
 } from "~/hooks/viewer/engine/types"
+
+const STRATUM = _STRATUM as unknown as StratumEngine | null
+const THREE = _THREE as unknown as { Color: new (color: string | number) => unknown; PCFShadowMap: number } | null
 
 interface SyncDynamicViewerOptionsParams {
   appInstance: StratumAppInstance
@@ -188,7 +192,7 @@ function syncReadDirection(
   setIsRTL: (isRTL: boolean) => void
 ) {
   const activeStratum =
-    (typeof window !== "undefined" && window.STRATUM) || STRATUM
+    (typeof window !== "undefined" && window.STRATUM) ?? STRATUM
   if (!activeStratum) {
     return
   }

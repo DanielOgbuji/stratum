@@ -86,33 +86,36 @@ export function wrapPdfDocumentWithHighlight(
               if (matchedGroups.length > 0) {
                 context.save()
 
+                /* eslint-disable sonarjs/no-nested-functions -- helper inside async render callback, needs viewport/primaryRects closure */
+                const renderHighlightItem = (
+                  item: PdfTextItem,
+                  ctx: CanvasRenderingContext2D,
+                  vp: PdfViewportWithConversion,
+                  isPrimaryGroup: boolean,
+                  fill: string,
+                  stroke: string,
+                  rects: HighlightRect[]
+                ) => {
+                  const rect = getViewportRect(item, vp)
+                  if (isPrimaryGroup) {
+                    rects.push(rect)
+                  }
+                  ctx.fillStyle = fill
+                  ctx.fillRect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4)
+                  ctx.strokeStyle = stroke
+                  ctx.lineWidth = 1.5
+                  ctx.strokeRect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4)
+                }
+                /* eslint-enable sonarjs/no-nested-functions */
+
+                // eslint-disable-next-line sonarjs/no-nested-functions -- iterator callback inside async render callback, requires viewport/primaryRects closure
                 matchedGroups.forEach((group, groupIdx) => {
                   const isPrimary = groupIdx === 0
                   const fillStyle = isPrimary ? "rgba(234, 179, 8, 0.3)" : "rgba(156, 163, 175, 0.15)"
                   const strokeStyle = isPrimary ? "rgba(234, 179, 8, 0.8)" : "rgba(156, 163, 175, 0.4)"
 
                   console.log(`[pdf-highlight] Rendering group ${groupIdx} | isPrimary: ${isPrimary} | items: ${group.length}`)
-                  group.forEach((item) => {
-                    const rect = getViewportRect(item, viewport)
-                    if (isPrimary) {
-                      primaryRects.push(rect)
-                    }
-                    context.fillStyle = fillStyle
-                    context.fillRect(
-                      rect.x - 2,
-                      rect.y - 2,
-                      rect.width + 4,
-                      rect.height + 4
-                    )
-                    context.strokeStyle = strokeStyle
-                    context.lineWidth = 1.5
-                    context.strokeRect(
-                      rect.x - 2,
-                      rect.y - 2,
-                      rect.width + 4,
-                      rect.height + 4
-                    )
-                  })
+                  group.forEach((item) => renderHighlightItem(item, context, viewport, isPrimary, fillStyle, strokeStyle, primaryRects))
                 })
 
                 context.restore()
@@ -183,20 +186,32 @@ export function redrawPdfHighlight(appInstance: StratumAppInstance | null) {
 }
 
 function getViewportRect(
-  item: PdfTextItem,
+  item: PdfTextItem & { matchStart?: number; matchEnd?: number },
   viewport: PdfViewportWithConversion
 ) {
   const transform = item.transform
-  const x = transform[4]
+  let x = transform[4]
   const y = transform[5]
   const height =
-    item.height || Math.abs(transform[3]) || Math.abs(transform[0]) || 12
-  const width =
-    typeof item.width === "number" && item.width > 0
-      ? item.width
-      : item.str
-        ? item.str.length * height * 0.5
-        : 10
+    item.height ?? (Math.abs(transform[3]) || Math.abs(transform[0]) || 12)
+  let width: number
+  if (typeof item.width === "number" && item.width > 0) {
+    width = item.width
+  } else if (item.str) {
+    width = item.str.length * height * 0.5
+  } else {
+    width = 10
+  }
+
+  if (item.str && typeof item.matchStart === "number" && typeof item.matchEnd === "number") {
+    const L = item.str.length
+    if (L > 0) {
+      const startOffset = (item.matchStart / L) * width
+      const subWidth = ((item.matchEnd - item.matchStart) / L) * width
+      x = x + startOffset
+      width = subWidth
+    }
+  }
 
   const [left, bottom] = viewport.convertToViewportPoint(x, y)
   const [right, top] = viewport.convertToViewportPoint(x + width, y + height)
@@ -269,7 +284,7 @@ function buildNormalizedText(text: string) {
         }
       }
       if (!matchedCommand) {
-        const cmdMatch = text.slice(i).match(/^\\([a-zA-Z]+)/)
+        const cmdMatch = /^\\([a-zA-Z]+)/.exec(text.slice(i))
         if (cmdMatch) {
           matchedCommand = cmdMatch[0]
           replacement = ""
@@ -364,10 +379,10 @@ function findMatchingTextSubItem(items: PdfTextItem[], query: string): PdfTextIt
   }
 
   let fullText = ""
-  const itemRanges: Array<{ start: number; end: number; item: PdfTextItem }> = []
+  const itemRanges: { start: number; end: number; item: PdfTextItem }[] = []
 
   items.forEach((item) => {
-    const text = item.str || ""
+    const text = item.str ?? ""
     const start = fullText.length
     fullText += text
     itemRanges.push({ start, end: fullText.length, item })
@@ -384,7 +399,13 @@ function findMatchingTextSubItem(items: PdfTextItem[], query: string): PdfTextIt
     const group: PdfTextItem[] = []
     itemRanges.forEach((range) => {
       if (range.end > origStart && range.start < origEnd) {
-        group.push(range.item)
+        const localStart = Math.max(0, origStart - range.start)
+        const localEnd = Math.min(range.end - range.start, origEnd - range.start)
+        group.push({
+          ...range.item,
+          matchStart: localStart,
+          matchEnd: localEnd,
+        } as any)
       }
     })
     if (group.length > 0) {
@@ -399,8 +420,8 @@ function findMatchingTextSubItem(items: PdfTextItem[], query: string): PdfTextIt
     matchIdx = normalizedFullText.indexOf(normalizedQuery, matchIdx + 1)
   }
 
-  // 1b. Try fuzzy full query match if exact match failed
-  if (matches.length === 0 && normalizedQuery.length >= 6) {
+  // 1b. Try fuzzy full query match if exact match failed (limited to 60 chars to avoid CPU hang & false matches)
+  if (matches.length === 0 && normalizedQuery.length >= 6 && normalizedQuery.length <= 60) {
     const fuzzy = findFuzzyMatch(normalizedFullText, normalizedQuery, 0.75)
     if (fuzzy) {
       console.log(`[pdf-highlight] Fuzzy match found:`, fuzzy)
@@ -410,28 +431,144 @@ function findMatchingTextSubItem(items: PdfTextItem[], query: string): PdfTextIt
 
   // 2. Sliding window fallback if no exact or fuzzy matches found
   if (matches.length === 0) {
-    const cleanWords = cleanQuery
-      .replace(/[\$\{\}_\^\\#`\[\]]/g, " ")
+    const allWords = cleanQuery
+      .replace(/[${}_^\\#`[\]]/g, " ")
       .split(/\s+/)
       .map(w => w.replace(/[^a-z0-9]/gi, "").toLowerCase())
-      .filter(w => w.length >= 2 && !STOP_WORDS.has(w))
+      .filter(Boolean)
 
-    const N = cleanWords.length
+    const N = allWords.length
     if (N >= 2) {
-      const maxWin = Math.min(N, 5)
+      const matchedWords = new Array(N).fill(false)
+      const maxWin = Math.min(N, 8) // Start with window size up to 8 words
+      
+      interface RawMatch {
+        start: number
+        end: number
+        item: PdfTextItem
+        localStart: number
+        localEnd: number
+        queryStart: number
+        queryEnd: number
+      }
+      const rawMatches: RawMatch[] = []
+
       for (let K = maxWin; K >= 2; K--) {
         for (let i = 0; i <= N - K; i++) {
-          const windowQuery = cleanWords.slice(i, i + K).join("")
-          if (windowQuery.length >= 3) {
+          // Skip if all words in this window are already matched
+          let anyUnmatched = false
+          for (let j = i; j < i + K; j++) {
+            if (!matchedWords[j]) {
+              anyUnmatched = true
+              break
+            }
+          }
+          if (!anyUnmatched) continue
+
+          // Skip if all words in this window are stop words
+          let allStopWords = true
+          for (let j = i; j < i + K; j++) {
+            if (!STOP_WORDS.has(allWords[j])) {
+              allStopWords = false
+              break
+            }
+          }
+          if (allStopWords) continue
+
+          const windowQuery = allWords.slice(i, i + K).join("")
+          if (windowQuery.length >= 6) {
             let winIdx = normalizedFullText.indexOf(windowQuery)
             while (winIdx !== -1) {
-              addMatchRange(winIdx, winIdx + windowQuery.length)
+              if (winIdx < indexMap.length && winIdx + windowQuery.length - 1 < indexMap.length) {
+                const origStart = indexMap[winIdx]
+                const origEnd = indexMap[winIdx + windowQuery.length - 1] + 1
+                itemRanges.forEach((range) => {
+                  if (range.end > origStart && range.start < origEnd) {
+                    const localStart = Math.max(0, origStart - range.start)
+                    const localEnd = Math.min(range.end - range.start, origEnd - range.start)
+                    rawMatches.push({
+                      start: origStart,
+                      end: origEnd,
+                      item: range.item,
+                      localStart,
+                      localEnd,
+                      queryStart: i,
+                      queryEnd: i + K
+                    })
+                  }
+                })
+                // Mark these words as matched
+                for (let j = i; j < i + K; j++) {
+                  matchedWords[j] = true
+                }
+              }
               winIdx = normalizedFullText.indexOf(windowQuery, winIdx + 1)
             }
           }
         }
-        if (matches.length > 0) {
-          break
+      }
+
+      if (rawMatches.length > 0) {
+        // Sort by start index on page
+        rawMatches.sort((a, b) => a.start - b.start)
+
+        // Cluster matches (max gap of 200 characters)
+        const clusters: RawMatch[][] = []
+        let currentCluster: RawMatch[] = []
+
+        rawMatches.forEach((match) => {
+          if (currentCluster.length === 0) {
+            currentCluster.push(match)
+          } else {
+            const lastMatch = currentCluster[currentCluster.length - 1]
+            if (match.start - lastMatch.end < 200) {
+              currentCluster.push(match)
+            } else {
+              clusters.push(currentCluster)
+              currentCluster = [match]
+            }
+          }
+        })
+        if (currentCluster.length > 0) {
+          clusters.push(currentCluster)
+        }
+
+        // Score clusters by number of unique query words matched
+        let bestCluster = clusters[0]
+        let maxScore = 0
+        clusters.forEach((cluster) => {
+          const matchedWordIndices = new Set<number>()
+          cluster.forEach((match) => {
+            for (let w = match.queryStart; w < match.queryEnd; w++) {
+              matchedWordIndices.add(w)
+            }
+          })
+          if (matchedWordIndices.size > maxScore) {
+            maxScore = matchedWordIndices.size
+            bestCluster = cluster
+          }
+        })
+
+        // Build fallbackGroup from the best cluster
+        const fallbackGroup: PdfTextItem[] = []
+        bestCluster.forEach((match) => {
+          const existingIdx = fallbackGroup.findIndex(item => (item as any).__origItem === match.item)
+          if (existingIdx === -1) {
+            fallbackGroup.push({
+              ...match.item,
+              matchStart: match.localStart,
+              matchEnd: match.localEnd,
+              __origItem: match.item
+            } as any)
+          } else {
+            const existingItem = fallbackGroup[existingIdx] as any
+            existingItem.matchStart = Math.min(existingItem.matchStart, match.localStart)
+            existingItem.matchEnd = Math.max(existingItem.matchEnd, match.localEnd)
+          }
+        })
+
+        if (fallbackGroup.length > 0) {
+          matches.push(fallbackGroup)
         }
       }
     }
@@ -448,6 +585,7 @@ function findFuzzyMatch(
   threshold = 0.75
 ): { start: number; end: number; score: number } | null {
   if (query.length === 0 || text.length < query.length) return null
+  if (query.length > 60) return null // Safety guard to avoid O(N * M) Levenshtein CPU hangs on long queries
 
   const queryChars = new Set(query)
   let bestScore = 0

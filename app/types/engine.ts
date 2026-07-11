@@ -1,7 +1,6 @@
 import type {
   PDFDocumentOutlineSource,
   PDFOutlineItem,
-  ResolvedOutlineItem,
 } from "~/lib/pdf-outline"
 
 export type { PDFOutlineItem, ResolvedOutlineItem } from "~/lib/pdf-outline"

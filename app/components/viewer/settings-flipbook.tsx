@@ -35,11 +35,12 @@ export function SettingsFlipbook({ options, onChange }: SettingsTabProps) {
           <FieldLabel htmlFor="is3D">Rendering mode</FieldLabel>
           <Select
             value={options.is3D.toString()}
-            onValueChange={(val) =>
-              onChange({
-                is3D: val === "true" ? true : val === "false" ? false : val,
-              })
-            }
+            onValueChange={(val) => {
+              let parsed: string | boolean = val
+              if (val === "true") parsed = true
+              else if (val === "false") parsed = false
+              onChange({ is3D: parsed })
+            }}
           >
             <SelectTrigger id="is3D">
               <SelectValue />

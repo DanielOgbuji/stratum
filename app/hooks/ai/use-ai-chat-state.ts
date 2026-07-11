@@ -17,7 +17,7 @@ export function isMathQuery(text: string): boolean {
   ]
   const textLower = text.toLowerCase()
   const hasKeyword = mathKeywords.some((keyword) => textLower.includes(keyword))
-  const hasMathSymbol = /[\^\\+\-*\/=_]/.test(text)
+  const hasMathSymbol = /[\^\\+\-*/=_]/.test(text)
   return hasKeyword || hasMathSymbol
 }
 
@@ -63,7 +63,9 @@ export function useAiChatState({
     searchDocument,
   })
 
-  sendMessageRef.current = messages.sendMessage
+  useEffect(() => {
+    sendMessageRef.current = messages.sendMessage
+  }, [messages.sendMessage])
 
   const highlight = useAiHighlightResolver({
     steps: speech.steps,
@@ -74,21 +76,21 @@ export function useAiChatState({
     if (speech.steps.length > 0) {
       speech.steps.forEach((s) => speech.preload(s.explanation))
     }
-  }, [speech.steps, speech.preload])
+  }, [speech, speech.steps, speech.preload])
 
   useEffect(() => {
     const lastMsg = messages.messages[messages.messages.length - 1]
-    if (lastMsg && lastMsg.role === "model") {
-      speech.preload(lastMsg.content)
+    if (lastMsg?.role === "model") {
+      void speech.preload(lastMsg.content)
     }
-  }, [messages.messages, speech.preload])
+  }, [messages, messages.messages, speech, speech.preload])
 
   const clearChat = useCallback(async () => {
     speech.exitStepper()
     speech.stopSpeaking()
     speech.stopListening()
     await messages.clearMessages()
-  }, [speech.exitStepper, speech.stopSpeaking, speech.stopListening, messages.clearMessages])
+  }, [messages, speech])
 
   return {
     messages: messages.messages,

@@ -50,7 +50,7 @@ export function useHomeViewer() {
     return () => {
       resizeObserver.disconnect()
     }
-  }, [viewer.isReady, viewer.forceRedraw])
+  }, [viewer, viewer.isReady, viewer.forceRedraw])
 
   const closeDocument = React.useCallback(() => {
     chat.exitStepper()

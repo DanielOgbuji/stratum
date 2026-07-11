@@ -1,15 +1,25 @@
 import { db } from "~/lib/db"
 import { toast } from "sonner"
 
+interface OpfsDirHandle {
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<OpfsDirHandle>
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<FileSystemFileHandle>
+  removeEntry(name: string, options?: { recursive?: boolean }): Promise<void>
+  entries(): AsyncIterable<[string, FileSystemHandle]>
+  values(): AsyncIterableIterator<FileSystemHandle>
+  [Symbol.asyncDispose](): Promise<void>
+}
+
 const ROOT_DIR = "stratum"
 const SIZE_LIMIT_KEY = "opfs_size_limit_mb"
 const BYTES_USED_KEY = "opfs_bytes_used"
 
 const DEFAULT_LIMIT_MB = 5120
 
-async function getRoot(): Promise<FileSystemDirectoryHandle> {
+async function getRoot(): Promise<OpfsDirHandle> {
   const root = await navigator.storage.getDirectory()
-  return root.getDirectoryHandle(ROOT_DIR, { create: true })
+  const dir = await root.getDirectoryHandle(ROOT_DIR, { create: true })
+  return dir as unknown as OpfsDirHandle
 }
 
 export async function saveToOpfs(
@@ -80,11 +90,6 @@ async function getBytesUsed(): Promise<number> {
   return (cfg?.value as number) ?? 0
 }
 
-async function addBytesUsed(bytes: number): Promise<void> {
-  const current = await getBytesUsed()
-  await db.config.put({ key: BYTES_USED_KEY, value: current + bytes })
-}
-
 async function subtractBytesUsed(bytes: number): Promise<void> {
   const current = await getBytesUsed()
   await db.config.put({
@@ -126,7 +131,7 @@ export async function existsInOpfs(fingerprint: string): Promise<boolean> {
 export async function recalcBytesUsed(): Promise<void> {
   let total = 0
   const root = await getRoot()
-  for await (const [name] of (root as any).entries()) {
+  for await (const [name] of root.entries()) {
     if (!name.endsWith(".pdf")) continue
     const fh = await root.getFileHandle(name)
     const f = await fh.getFile()

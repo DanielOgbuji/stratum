@@ -30,6 +30,7 @@ export function usePDFPageThumbnail(
   const [isVisible, setIsVisible] = React.useState(false)
   const renderTaskRef = React.useRef<PDFPageRenderTask | null>(null)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- IntersectionObserver setup; not derived state */
   React.useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -42,7 +43,7 @@ export function usePDFPageThumbnail(
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0]
-        if (entry && entry.isIntersecting) {
+        if (entry?.isIntersecting) {
           setIsVisible(true)
           observer.disconnect()
         }
@@ -55,7 +56,9 @@ export function usePDFPageThumbnail(
       observer.disconnect()
     }
   }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- async PDF page render with cleanup; not derived state */
   React.useEffect(() => {
     if (!pdfDocument || !isVisible) {
       if (!pdfDocument) {
@@ -127,6 +130,7 @@ export function usePDFPageThumbnail(
       cancelRenderTask(renderTaskRef)
     }
   }, [pdfDocument, pageNumber, isVisible])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return { canvasRef, loading, error }
 }

@@ -9,6 +9,22 @@ export interface UseSpeechToTextOptions {
   onError?: (error: string) => void
 }
 
+interface GeminiPart {
+  text?: string
+}
+
+interface GeminiContent {
+  parts?: GeminiPart[]
+}
+
+interface GeminiCandidate {
+  content?: GeminiContent
+}
+
+interface GeminiResponse {
+  candidates?: GeminiCandidate[]
+}
+
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -30,7 +46,7 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
 
   const estTokens = 2000
 
-  return tryModels(models, async (modelPath) =>
+  return tryModels<string>(models, async (modelPath) =>
     geminiCoordinator.execute("speech", estTokens, async (apiKey) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
       const response = await fetch(url, {
@@ -59,8 +75,8 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
       })
 
       if (response.ok) {
-        const data = await response.json()
-        const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || ""
+        const data = (await response.json()) as GeminiResponse
+        const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
         return textResult.trim()
       }
 
@@ -91,10 +107,15 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
 }
 
 export function useSpeechToText(options?: UseSpeechToTextOptions) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isSupported, setIsSupported] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isListening, setIsListening] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isTranscribing, setIsTranscribing] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [transcript, setTranscript] = useState("")
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [speechError, setSpeechError] = useState<string | null>(null)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -106,6 +127,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
     optionsRef.current = options
   }, [options])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- mount-time browser feature check + MediaRecorder cleanup; not derived state */
   useEffect(() => {
     if (typeof window !== "undefined") {
       const supported = !!(
@@ -120,19 +142,20 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try {
           mediaRecorderRef.current.stop()
-        } catch (e) {
+        } catch (_e) {
           // ignore
         }
       }
     }
   }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const startListening = useCallback(async () => {
     setSpeechError(null)
     setTranscript("")
     setIsTranscribing(false)
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       const msg = "Audio recording is not supported in this browser."
       setSpeechError(msg)
       if (optionsRef.current?.onError) {
@@ -217,7 +240,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
         mediaRecorderRef.current.stop()
-      } catch (e) {
+      } catch (_e) {
         // ignore
       }
     }

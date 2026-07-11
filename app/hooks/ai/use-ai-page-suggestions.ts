@@ -174,11 +174,13 @@ export function useAiPageSuggestions({
     ]
   )
 
+  /* eslint-disable react-hooks/set-state-in-effect -- clears suggestion state on dialog close; side effect, not derivation */
   React.useEffect(() => {
     if (!isOpen) {
       clearSuggestions()
     }
   }, [clearSuggestions, isOpen])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return {
     showSuggestions,

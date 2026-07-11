@@ -17,7 +17,7 @@ describe("usePDFPageThumbnail", () => {
       {} as CanvasRenderingContext2D
     )
     const page = createPdfPage()
-    const pdfDocument = createPdfDocument({ getPage: vi.fn(async () => page) })
+    const pdfDocument = createPdfDocument({ getPage: vi.fn(() => Promise.resolve(page)) })
 
     render(<Thumbnail pdfDocument={pdfDocument} pageNumber={3} />)
 
@@ -68,10 +68,14 @@ function Thumbnail({
     pageNumber
   )
 
+  let status = "ready"
+  if (error) status = "error"
+  else if (loading) status = "loading"
+
   return (
     <>
       <canvas ref={canvasRef} data-testid="thumbnail" />
-      <span>{error ? "error" : loading ? "loading" : "ready"}</span>
+      <span>{status}</span>
     </>
   )
 }
@@ -82,9 +86,9 @@ function createPdfDocument({
   getPage: PDFDocumentProxy["getPage"]
 }): PDFDocumentProxy {
   return {
-    getOutline: vi.fn(async () => null),
-    getDestination: vi.fn(async () => null),
-    getPageIndex: vi.fn(async () => -1),
+    getOutline: vi.fn(() => Promise.resolve(null)),
+    getDestination: vi.fn(() => Promise.resolve(null)),
+    getPageIndex: vi.fn(() => Promise.resolve(-1)),
     getPage,
     numPages: 10,
   }
@@ -99,7 +103,7 @@ function createPdfPage(renderTask = createResolvedRenderTask()): PDFPageProxy {
       rotation: 0,
     })),
     render: vi.fn(() => renderTask),
-    getTextContent: vi.fn(async () => ({ items: [] })),
+    getTextContent: vi.fn(() => Promise.resolve({ items: [] })),
   }
 }
 

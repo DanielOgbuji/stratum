@@ -1,4 +1,3 @@
-import { db } from "~/lib/db"
 import { resolveKeyName } from "./gemini-keys"
 
 export type GeminiModality = "chat" | "embed" | "speech"
@@ -225,7 +224,7 @@ export class GeminiKeyCoordinator {
             // Use a short fixed delay when fresh keys are available;
             // only exponential backoff when all keys are exhausted
             const cooldown = this.getCooldownInfo(modality)
-            const allBlocked = cooldown && cooldown.allBlocked
+            const allBlocked = cooldown?.allBlocked
             const delay = allBlocked
               ? baseDelayMs * Math.pow(2, attempts)
               : Math.min(500, baseDelayMs)

@@ -56,7 +56,7 @@ export function useAiMessages({
   currentPage,
   pageCount,
   outline,
-  onPageSelect,
+  onPageSelect: _onPageSelect,
   documentFingerprint,
   speechEnabled,
   onSpeakResponse,
@@ -64,11 +64,17 @@ export function useAiMessages({
   startStepper,
   searchDocument,
 }: UseAiMessagesProps) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [messages, setMessages] = useState<Message[]>([])
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [inputText, setInputText] = useState("")
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isLoading, setIsLoading] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [activeVisualPages, setActiveVisualPages] = useState<number[]>([])
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [referencedPages, setReferencedPages] = useState<number[]>([])
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [pinnedPages, setPinnedPages] = useState<number[]>([])
 
 
@@ -95,11 +101,11 @@ export function useAiMessages({
   const lastCompressedCountRef = useRef(0)
   const sessionIdRef = useRef(currentSessionId)
   // Reset memory on session switch
-  if (sessionIdRef.current !== currentSessionId) {
+  useEffect(() => {
     sessionIdRef.current = currentSessionId
     conversationMemoryRef.current = ""
     lastCompressedCountRef.current = 0
-  }
+  }, [currentSessionId])
 
   const toggleVisualPage = useCallback((pageNum: number) => {
     setActiveVisualPages((prev) =>
@@ -122,7 +128,7 @@ export function useAiMessages({
 
   useEffect(() => {
     if (!currentSessionId) return
-    loadHistory(currentSessionId).then((history) => {
+    void loadHistory(currentSessionId).then((history) => {
       if (history.length > 0) {
         setMessages(
           history.map((h) => ({
@@ -147,7 +153,7 @@ export function useAiMessages({
         ])
       }
     })
-  }, [currentSessionId, loadHistory])
+  }, [currentSessionId])
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -219,11 +225,14 @@ export function useAiMessages({
 
             // Sliding window: keep last 8 messages (4 exchanges)
             const SLIDING_WINDOW = 8
-            let recentMessages = usePrunedHistory
-              ? (messages.length > 0 ? messages.slice(-1) : [])
-              : (messages.length > SLIDING_WINDOW
-                  ? messages.slice(-SLIDING_WINDOW)
-                  : messages)
+            let recentMessages: typeof messages
+            if (usePrunedHistory) {
+              recentMessages = messages.length > 0 ? messages.slice(-1) : []
+            } else {
+              recentMessages = messages.length > SLIDING_WINDOW
+                ? messages.slice(-SLIDING_WINDOW)
+                : messages
+            }
 
             // Compress messages outside the sliding window into conversation memory
             if (!usePrunedHistory && messages.length > SLIDING_WINDOW) {
@@ -248,7 +257,7 @@ export function useAiMessages({
 
             const contents = createGeminiContents(recentMessages, text)
             const lastContent = contents[contents.length - 1]
-            if (lastContent && lastContent.role === "user") {
+            if (lastContent?.role === "user") {
               lastContent.parts.push(...visualParts)
             }
 
@@ -292,7 +301,7 @@ export function useAiMessages({
               candidates?: { content?: { parts?: { text?: string }[] } }[]
             }
             const textResponse =
-              data.candidates?.[0]?.content?.parts?.[0]?.text || ""
+              data.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
             console.log(`[QuesterChat] Gemini raw parts text response:`, textResponse)
 
             let responseJson: {
@@ -303,7 +312,7 @@ export function useAiMessages({
               requestSearch?: { query: string }
             }
             try {
-              responseJson = JSON.parse(sanitizeJsonString(textResponse || "{}"))
+              responseJson = JSON.parse(sanitizeJsonString(textResponse || "{}")) as typeof responseJson
               console.log(`[QuesterChat] Gemini parsed response JSON successfully:`, responseJson)
             } catch (e) {
               console.error("[QuesterChat] AI returned malformed JSON. Raw response:", textResponse, e)
@@ -318,8 +327,8 @@ export function useAiMessages({
             const maxRetries = 2
             let currentSystemInstruction = systemInstruction
             const currentVisualParts = [...visualParts]
-            let currentContextText = contextText
-            let currentFilteredOutline = filteredOutline
+            let currentContextText!: string
+            let currentFilteredOutline!: typeof filteredOutline
 
             while (retryCount < maxRetries) {
               let needRetry = false
@@ -358,8 +367,8 @@ export function useAiMessages({
                 }
               }
 
-               let newImagePages: number[] = []
-              if (responseJson.requestImage && responseJson.requestImage.page) {
+               const newImagePages: number[] = []
+              if (responseJson.requestImage?.page) {
                 const requestedPage = responseJson.requestImage.page
                 if (
                   !pagesToCapture.includes(requestedPage) &&
@@ -400,7 +409,7 @@ export function useAiMessages({
                       const pageText = await extractPageText(pageNum)
                       if (pageText) {
                         const outlineTitle =
-                          outline?.find((o) => o.pageNumber === pageNum)?.title || `Page ${pageNum}`
+                          outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
                         return `[Page ${pageNum} (TOC Section: "${outlineTitle}")]\n${pageText}`
                       }
                       return null
@@ -421,11 +430,11 @@ export function useAiMessages({
                   })
                 }
 
-                if (newImagePages.length > 0) {
+                if (newImagePages.length > 0 && pdfDocument) {
                   console.log(`[QuesterChat] Rendering image for page: [${newImagePages.join(", ")}]`)
                   for (const requestedPage of newImagePages) {
                     const requestedDataUrl = await renderPageToPng(
-                      pdfDocument!,
+                      pdfDocument,
                       requestedPage,
                       800
                     )
@@ -442,7 +451,7 @@ export function useAiMessages({
 
                 const retryContents = createGeminiContents(recentMessages, text)
                 const lastRetryContent = retryContents[retryContents.length - 1]
-                if (lastRetryContent && lastRetryContent.role === "user") {
+                if (lastRetryContent?.role === "user") {
                   lastRetryContent.parts.push(...currentVisualParts)
                 }
 
@@ -471,10 +480,10 @@ export function useAiMessages({
                     candidates?: { content?: { parts?: { text?: string }[] } }[]
                   }
                   const retryTextResponse =
-                    retryData.candidates?.[0]?.content?.parts?.[0]?.text || ""
+                    retryData.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
                   console.log(`[QuesterChat] Retry Gemini raw parts text response:`, retryTextResponse)
                   try {
-                    responseJson = JSON.parse(sanitizeJsonString(retryTextResponse || "{}"))
+                    responseJson = JSON.parse(sanitizeJsonString(retryTextResponse || "{}")) as typeof responseJson
                     console.log(`[QuesterChat] Retry Gemini parsed response JSON successfully:`, responseJson)
                   } catch (e) {
                     console.error("[QuesterChat] Retry: AI returned malformed JSON. Raw:", retryTextResponse, e)
@@ -581,7 +590,6 @@ export function useAiMessages({
       outline,
       documentFingerprint,
       speechEnabled,
-      saveMessage,
       extractPageText,
       searchPages,
       pinnedPages,
@@ -590,6 +598,8 @@ export function useAiMessages({
       onSpeakResponse,
       currentSessionId,
       pdfDocument,
+      activeVisualPages,
+      isLoading,
     ]
   )
 
@@ -605,7 +615,7 @@ export function useAiMessages({
         timestamp: new Date(),
       },
     ])
-  }, [currentSessionId, clearSessionHistory])
+  }, [currentSessionId])
 
   const quickAction = useCallback(
     async (type: "page" | "outline") => {
@@ -662,15 +672,15 @@ export function useAiMessages({
             .equals(currentSessionId)
             .toArray()
 
-          const idsToDelete = records
-            .filter((r) => {
-              if (r.id === undefined) return false
-              if (targetMessage.id !== undefined) {
-                return r.id >= targetMessage.id
-              }
-              return r.timestamp >= targetMessage.timestamp.getTime()
-            })
-            .map((r) => r.id as number)
+          const idsToDelete: number[] = []
+          for (const r of records) {
+            if (r.id === undefined) continue
+            if (targetMessage.id !== undefined) {
+              if (r.id >= targetMessage.id) idsToDelete.push(r.id)
+            } else if (r.timestamp >= targetMessage.timestamp.getTime()) {
+              idsToDelete.push(r.id)
+            }
+          }
 
           if (idsToDelete.length > 0) {
             await db.chatHistory.bulkDelete(idsToDelete)

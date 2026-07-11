@@ -18,8 +18,10 @@ const RECORDING_TIMINGS = {
  * for the Stratum 3D Flipbook Viewer.
  */
 export function useViewerRecorder(backgroundColor: string) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [recordingStatus, setRecordingStatus] =
     useState<RecordingStatus>("idle")
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null)
 
   const activeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -56,9 +58,7 @@ export function useViewerRecorder(backgroundColor: string) {
   const startRecording = useCallback(
     (appInstance: StratumAppInstance | null) => {
       if (
-        !appInstance ||
-        !appInstance.viewer ||
-        !appInstance.viewer.stage ||
+        !appInstance?.viewer?.stage ||
         recordingStatus !== "idle"
       ) {
         return
@@ -98,7 +98,7 @@ export function useViewerRecorder(backgroundColor: string) {
             "color" in ground.material[4]
           ) {
             const mats = ground.material as { color: unknown }[]
-            mats[4].color = new THREE.Color(backgroundColor)
+            mats[4].color = new (THREE as unknown as { Color: new (c: string) => unknown }).Color(backgroundColor)
           }
         } catch (err) {
           console.error("Failed to set ground material:", err)

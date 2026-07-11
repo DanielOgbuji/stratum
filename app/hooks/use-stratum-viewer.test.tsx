@@ -61,7 +61,7 @@ describe("useStratumViewer", () => {
 
     const app = engine.instances[0]
     const searchMock = vi.fn()
-    const provider = app.provider as any
+    const provider = app.provider as Record<string, unknown>
     provider.search = searchMock
     provider.searchHits = {
       3: [{ str: "foo" }],

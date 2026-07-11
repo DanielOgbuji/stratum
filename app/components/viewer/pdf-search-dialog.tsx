@@ -48,6 +48,7 @@ export function PdfSearchDialog({
     glowRef,
   })
 
+  /* eslint-disable react-hooks/set-state-in-effect -- resets query and manages focus/cleanup on open; not derived state */
   useEffect(() => {
     if (open) {
       setTimeout(() => inputRef.current?.focus(), 50)
@@ -57,6 +58,7 @@ export function PdfSearchDialog({
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
   }, [open])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!open) return
@@ -167,14 +169,13 @@ export function PdfSearchDialog({
 
         {/* Hit count + navigation + close — all outside .t-clear */}
         <div className="ml-2 mr-1 flex items-center gap-1 text-xs text-muted-foreground">
-          {searching ? (
-            <span className="tabular-nums">...</span>
-          ) : totalHits >= 0 && query.trim() ? (
+          {searching && <span className="tabular-nums">...</span>}
+          {!searching && totalHits >= 0 && query.trim() && (
             <DigitCount
               value={totalHits}
               className="whitespace-nowrap"
             />
-          ) : null}
+          )}
         </div>
 
         {query.trim() && (

@@ -85,7 +85,7 @@ export function OutlineItem({
               : "cursor-pointer text-foreground"
           )}
         >
-          <span className="pr-2 break-words whitespace-normal">
+          <span className="pr-2 wrap-break-word whitespace-normal">
             {item.title}
           </span>
           {hasPage && (

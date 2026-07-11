@@ -17,13 +17,14 @@ export function useAiSpeechBridge({
   onPageSelect,
   sendMessageRef,
 }: UseAiSpeechBridgeProps) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [speechEnabled, setSpeechEnabled] = useState(true)
 
   const handleVoiceResult = useCallback((text: string) => {
     if (text.trim() && sendMessageRef.current) {
-      sendMessageRef.current(text)
+      void sendMessageRef.current(text)
     }
-  }, [])
+  }, [sendMessageRef])
 
   const {
     isSupported: isVoiceSupported,
@@ -60,7 +61,7 @@ export function useAiSpeechBridge({
     } else {
       pendingStepsRef.current = null
     }
-    speak(text)
+    void speak(text)
   }, [speak, preload])
 
   const {
@@ -87,7 +88,7 @@ export function useAiSpeechBridge({
 
   const toggleListening = useCallback(() => {
     if (isListening) stopListening()
-    else startListening()
+    else void startListening()
   }, [isListening, startListening, stopListening])
 
   return {

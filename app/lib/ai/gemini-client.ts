@@ -160,8 +160,8 @@ export async function fetchGeminiContent(
           let totalTokens = 1000
           try {
             const resClone = res.clone()
-            const data = await resClone.json()
-            totalTokens = data.usageMetadata?.totalTokenCount || 1000
+            const data = (await resClone.json()) as { usageMetadata?: { totalTokenCount?: number } }
+            totalTokens = data.usageMetadata?.totalTokenCount ?? 1000
             logRequest(keyIndex, modelPath, totalTokens)
           } catch {
             logRequest(keyIndex, modelPath, 1000)
@@ -198,7 +198,7 @@ export async function fetchGeminiContent(
       }
 
       release(estTokens)
-      throw lastError || new Error("Gemini request failed after retries")
+      throw lastError ?? new Error("Gemini request failed after retries")
     })
   , "models")
 }
@@ -280,8 +280,8 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
 
   console.log(`[gemini-client] fetchGeminiEmbeddingsBatch: Chunked ${texts.length} inputs into ${chunks.length} batches of max ${BATCH_LIMIT}`)
 
-  for (let c = 0; c < chunks.length; c++) {
-    const chunkTexts = chunks[c]
+  for (const chunk of chunks) {
+    const chunkTexts = chunk
     const keys = assertGeminiApiKeys()
     const totalEstTokens = chunkTexts.reduce(
       (acc, text) => acc + Math.ceil(text.length / 4),

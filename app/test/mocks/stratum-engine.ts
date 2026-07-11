@@ -1,7 +1,6 @@
 import { vi } from "vitest"
-import type { StratumAppInstance, StratumEngine } from "~/types/engine"
 
-type ViewerCallbacks = {
+interface ViewerCallbacks {
   onDocumentLoad?: (instance: FakeStratumApp) => void
   onReady?: (instance: FakeStratumApp) => void
   onPageChanged?: (instance: FakeStratumApp) => void
@@ -59,10 +58,10 @@ export class FakeStratumApp {
     this.provider = {
       pdfDocument: {
         fingerprints: [fingerprint],
-        getOutline: vi.fn(async () => null),
-        getDestination: vi.fn(async () => null),
-        getPageIndex: vi.fn(async () => -1),
-        getPage: vi.fn(async () => {
+        getOutline: vi.fn(() => Promise.resolve(null)),
+        getDestination: vi.fn(() => Promise.resolve(null)),
+        getPageIndex: vi.fn(() => Promise.resolve(-1)),
+        getPage: vi.fn(() => {
           throw new Error("Not used in mock")
         }),
       },

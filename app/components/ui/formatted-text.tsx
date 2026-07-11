@@ -38,7 +38,7 @@ export const FormattedText = React.memo(function FormattedText({
             </blockquote>
           ),
           code: ({ children, className: codeClass }) => {
-            const isInline = !codeClass || !codeClass.includes("language-")
+            const isInline = !codeClass?.includes("language-")
             if (isInline) {
               return (
                 <code className="rounded-none border border-border/40 bg-muted/80 px-1 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">

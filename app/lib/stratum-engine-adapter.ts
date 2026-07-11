@@ -24,11 +24,11 @@ interface BuildApplicationOptionsParams {
 }
 
 export function getActiveStratumEngine() {
-  return (typeof window !== "undefined" && window.STRATUM) || STRATUM
+  return (typeof window !== "undefined" && window.STRATUM) ?? STRATUM
 }
 
 export function getStratumJQuery(engine: StratumEngine | undefined) {
-  return (engine?.jQuery ||
+  return (engine?.jQuery ??
     (typeof window !== "undefined"
       ? window.jQuery
       : null)) as JQueryFactory | null

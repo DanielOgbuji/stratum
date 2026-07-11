@@ -29,7 +29,7 @@ export function BookshelfCardCompact({
   currentPage,
   totalPages,
   readPercent,
-  fileSizeStr,
+  fileSizeStr: _fileSizeStr,
   fileMissing,
   onOpen,
   onDelete,

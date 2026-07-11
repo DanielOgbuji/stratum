@@ -36,9 +36,7 @@ function readEase(name: string, fb: string): string {
 }
 
 function makeEase(ease: string): (t: number) => number {
-  const m = ease.match(
-    /cubic-bezier\s*\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i
-  )
+  const m = /cubic-bezier\s*\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i.exec(ease)
   if (!m) return (t) => t
   const [x1, y1, x2, y2] = [m[1], m[2], m[3], m[4]].map(parseFloat)
   const cx = 3 * x1,  bx = 3 * (x2 - x1) - cx,  ax = 1 - cx - bx

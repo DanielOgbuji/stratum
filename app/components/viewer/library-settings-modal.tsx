@@ -33,14 +33,16 @@ export function LibrarySettingsModal({
   const [pendingLimitMb, setPendingLimitMb] = React.useState(5120)
   const [nameValue, setNameValue] = React.useState(userName)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- resets form fields and fetches async usage data on open; not derived state */
   React.useEffect(() => {
     if (!open) return
     setNameValue(userName)
-    getUsageRatio().then((info) => {
+    void getUsageRatio().then((info) => {
       setUsageInfo(info)
       setPendingLimitMb(info.limit > 0 ? info.limit / (1024 * 1024) : 5120)
     })
   }, [open, userName])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const hasChanges = nameValue.trim() !== userName || pendingLimitMb !== (usageInfo.limit > 0 ? usageInfo.limit / (1024 * 1024) : 5120)
 
@@ -55,6 +57,13 @@ export function LibrarySettingsModal({
     onSaved?.()
     onOpenChange(false)
   }, [nameValue, userName, onUserNameChange, pendingLimitMb, onSaved, onOpenChange])
+
+  let usageStrokeClass = "stroke-foreground"
+  if (usageInfo.ratio >= 1) {
+    usageStrokeClass = "stroke-destructive"
+  } else if (usageInfo.ratio > 0.8) {
+    usageStrokeClass = "stroke-orange-500"
+  }
 
   const usedGb = (usageInfo.used / 1024 / 1024 / 1024).toFixed(1)
   const limitGb = (usageInfo.limit / 1024 / 1024 / 1024).toFixed(1)
@@ -125,13 +134,7 @@ export function LibrarySettingsModal({
                   stroke="currentColor"
                   strokeWidth="5"
                   strokeDasharray={`${Math.min(usageInfo.ratio, 1) * 100}, 100`}
-                  className={
-                    usageInfo.ratio >= 1
-                      ? "stroke-destructive"
-                      : usageInfo.ratio > 0.8
-                        ? "stroke-orange-500"
-                        : "stroke-foreground"
-                  }
+                  className={usageStrokeClass}
                 />
               </svg>
               <div className="flex flex-col">

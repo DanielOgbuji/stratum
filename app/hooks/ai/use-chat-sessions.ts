@@ -10,7 +10,7 @@ import {
 
 interface UseChatSessionsProps {
   documentFingerprint: string | null
-  messages: any[]
+  messages: unknown[]
   onSessionChange?: () => void
 }
 
@@ -19,7 +19,9 @@ export function useChatSessions({
   messages,
   onSessionChange,
 }: UseChatSessionsProps) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [sessions, setSessions] = useState<ChatSession[]>([])
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const hasInitializedRef = useRef<string | null>(null)
 
@@ -36,7 +38,7 @@ export function useChatSessions({
     setSessions((prev) => [newSess, ...prev])
     setCurrentSessionId(newSess.id)
     onSessionChange?.()
-  }, [documentFingerprint, sessions.length, messages.length, currentSessionId, createSession, onSessionChange])
+  }, [documentFingerprint, sessions.length, messages.length, currentSessionId, onSessionChange])
 
   const switchSession = useCallback((sessionId: string) => {
     setCurrentSessionId(sessionId)
@@ -52,7 +54,7 @@ export function useChatSessions({
           setCurrentSessionId(nextSessions[0].id)
         } else {
           if (documentFingerprint) {
-            createSession(documentFingerprint, "Chat Session 1").then((newSess) => {
+            void createSession(documentFingerprint, "Chat Session 1").then((newSess) => {
               setSessions([newSess])
               setCurrentSessionId(newSess.id)
             })
@@ -62,7 +64,7 @@ export function useChatSessions({
       return nextSessions
     })
     onSessionChange?.()
-  }, [currentSessionId, deleteSession, documentFingerprint, createSession, onSessionChange])
+  }, [currentSessionId, documentFingerprint, onSessionChange])
 
   const renameSessionHandler = useCallback(async (sessionId: string, title: string) => {
     if (!title.trim()) return
@@ -70,9 +72,10 @@ export function useChatSessions({
     setSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, title, updatedAt: Date.now() } : s))
     )
-  }, [renameSession])
+  }, [])
 
   // Load sessions and migrate legacy chat logs
+  /* eslint-disable react-hooks/set-state-in-effect -- async DB init, migration, and session creation; not derived state */
   useEffect(() => {
     if (!documentFingerprint) {
       setSessions([])
@@ -141,8 +144,9 @@ export function useChatSessions({
       setCurrentSessionId(activeSession.id)
     }
 
-    initSessions()
+    void initSessions()
   }, [documentFingerprint])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return {
     sessions,

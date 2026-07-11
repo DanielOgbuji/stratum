@@ -136,7 +136,11 @@ export async function evictStaleData(): Promise<void> {
       if (msgs.length > MAX_MESSAGES_PER_SESSION) {
         msgs.sort((a, b) => a.timestamp - b.timestamp)
         const excess = msgs.length - MAX_MESSAGES_PER_SESSION
-        const ids = msgs.slice(0, excess).map((m) => m.id!).filter(Boolean)
+        const excessMsgs = msgs.slice(0, excess)
+        const ids: number[] = []
+        for (const m of excessMsgs) {
+          if (m.id !== undefined) ids.push(m.id)
+        }
         await db.chatHistory.bulkDelete(ids)
       }
     }
@@ -150,7 +154,11 @@ export async function evictStaleData(): Promise<void> {
     if (validDocIds.length > 0) {
       const orphaned = await db.tocEmbeddings.where("fingerprint").noneOf(validDocIds).toArray()
       if (orphaned.length > 0) {
-        await db.tocEmbeddings.bulkDelete(orphaned.map((e) => e.id!).filter(Boolean))
+        const orphanIds: number[] = []
+        for (const e of orphaned) {
+          if (e.id !== undefined) orphanIds.push(e.id)
+        }
+        await db.tocEmbeddings.bulkDelete(orphanIds)
       }
     }
   } catch (err) {

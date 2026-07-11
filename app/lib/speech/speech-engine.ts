@@ -3,6 +3,16 @@ import { geminiCoordinator, logApiRequest } from "~/lib/ai/gemini-client"
 import { tryModels } from "~/lib/ai/try-models"
 import { GeminiError } from "~/lib/gemini-error"
 
+interface GeminiTtsResponse {
+  candidates?: {
+    content?: {
+      parts?: {
+        inlineData?: { mimeType: string; data: string }
+      }[]
+    }
+  }[]
+}
+
 const MAX_CACHE_ENTRIES = 50
 const MAX_PRELOAD_QUEUE = 20
 
@@ -16,7 +26,8 @@ class LruBlobCache {
 
   get(key: string): string | undefined {
     if (!this.map.has(key)) return undefined
-    const value = this.map.get(key)!
+    const value = this.map.get(key)
+    if (value === undefined) return undefined
     this.map.delete(key)
     this.map.set(key, value)
     return value
@@ -32,9 +43,11 @@ class LruBlobCache {
     } else if (this.map.size >= this.max) {
       const oldest = this.map.keys().next().value
       if (oldest !== undefined) {
-        const oldUrl = this.map.get(oldest)!
-        URL.revokeObjectURL(oldUrl)
-        this.map.delete(oldest)
+        const oldUrl = this.map.get(oldest)
+        if (oldUrl !== undefined) {
+          URL.revokeObjectURL(oldUrl)
+          this.map.delete(oldest)
+        }
       }
     }
     this.map.set(key, url)
@@ -42,8 +55,10 @@ class LruBlobCache {
 
   delete(key: string): void {
     if (this.map.has(key)) {
-      const oldUrl = this.map.get(key)!
-      URL.revokeObjectURL(oldUrl)
+      const oldUrl = this.map.get(key)
+      if (oldUrl !== undefined) {
+        URL.revokeObjectURL(oldUrl)
+      }
       this.map.delete(key)
     }
   }
@@ -73,8 +88,8 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
 
   const estTokens = Math.max(1000, Math.ceil(text.length / 4))
 
-  return tryModels(models, async (modelPath) =>
-    geminiCoordinator.execute("speech", estTokens, async (apiKey, keyIndex, keyName, release) => {
+  return tryModels<string>(models, async (modelPath) =>
+    geminiCoordinator.execute<string>("speech", estTokens, async (apiKey, keyIndex, keyName, release) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
@@ -103,11 +118,11 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
       })
 
       if (response.ok) {
-        const data = await response.json()
+        const data = (await response.json()) as GeminiTtsResponse
         const audioPart = data.candidates?.[0]?.content?.parts?.find(
-          (p: any) => p.inlineData && p.inlineData.mimeType.startsWith("audio/")
+          (p) => p.inlineData?.mimeType.startsWith("audio/")
         )
-        if (audioPart && audioPart.inlineData && audioPart.inlineData.data) {
+        if (audioPart?.inlineData?.data) {
           logApiRequest(keyIndex, modelPath, estTokens)
           release(estTokens)
           return audioPart.inlineData.data
@@ -145,14 +160,14 @@ export function cleanSpeechText(text: string | undefined): string {
     .replace(/\$/g, "")
     .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
     .replace(/\\[a-zA-Z]+/g, " ")
-    .replace(/[\{\}]/g, "")
+    .replace(/[{}]/g, "")
     .replace(/_/g, " ")
-    .replace(/[\*\#`\[\]]/g, "")
+    .replace(/[*#`[\]]/g, "")
     .replace(/\s+/g, " ")
     .trim()
 }
 
-export function shouldUseGeminiTts(text: string): boolean {
+export function shouldUseGeminiTts(_text: string): boolean {
   return true
 }
 
@@ -189,7 +204,7 @@ export async function storeCachedAudio(cleanText: string, blob: Blob): Promise<s
 
   try {
     await db.speechCache.put({ text: cleanText, audioData: blob, updatedAt: Date.now() })
-    evictStaleData()
+    void evictStaleData()
   } catch (dbErr) {
     if (dbErr instanceof DOMException && dbErr.name === "QuotaExceededError") {
       console.warn("IndexedDB quota exceeded for speech cache; clearing old entries")
@@ -303,6 +318,6 @@ export async function preload(text: string): Promise<void> {
       preloadQueue.shift()
     }
     preloadQueue.push(cleanText)
-    processPreloadQueue()
+    void processPreloadQueue()
   }
 }

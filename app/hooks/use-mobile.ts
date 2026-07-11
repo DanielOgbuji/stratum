@@ -5,6 +5,7 @@ const MOBILE_BREAKPOINT = 768
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- event-driven matchMedia listener; not derived state */
   React.useEffect(() => {
     const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
     const onChange = () => {
@@ -14,6 +15,7 @@ export function useIsMobile() {
     setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
     return () => mql.removeEventListener("change", onChange)
   }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return !!isMobile
 }

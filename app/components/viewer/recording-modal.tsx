@@ -35,12 +35,18 @@ export function RecordingModal({
     anchor.click()
   }, [videoUrl])
   const isOpen = status !== "idle"
-  const title = status === "preparing" ? "Preparing flipbook"
-    : status === "recording" ? "Recording active"
-    : status === "finished" ? "Video ready" : ""
-  const description = status === "preparing" ? "Generating textures and caching page renders..."
-    : status === "recording" ? "Do not close the page. The flipbook is rendering animation frames..."
-    : status === "finished" ? "Your MP4 video has been compiled successfully." : ""
+  let title = ""
+  let description = ""
+  if (status === "preparing") {
+    title = "Preparing flipbook"
+    description = "Generating textures and caching page renders..."
+  } else if (status === "recording") {
+    title = "Recording active"
+    description = "Do not close the page. The flipbook is rendering animation frames..."
+  } else if (status === "finished") {
+    title = "Video ready"
+    description = "Your MP4 video has been compiled successfully."
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>

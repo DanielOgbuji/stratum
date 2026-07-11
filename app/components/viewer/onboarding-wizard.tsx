@@ -46,6 +46,24 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Onb
     }
   }, [name, handleSave])
 
+  let limitCardAnimate: { opacity: number; x?: number | string; y: number; rotate: number; zIndex: number }
+  if (step === 0) {
+    limitCardAnimate = { opacity: 1, y: 0, rotate: 5, zIndex: 2 }
+  } else if (step === 1) {
+    limitCardAnimate = { opacity: 1, x: 0, y: 0, rotate: 0, zIndex: 3 }
+  } else {
+    limitCardAnimate = { opacity: 0, x: "-110%", y: 0, rotate: 0, zIndex: 1 }
+  }
+
+  let nameCardAnimate: { opacity: number; x?: number | string; y: number; rotate: number; zIndex: number }
+  if (step === 0) {
+    nameCardAnimate = { opacity: 1, y: 5, rotate: 10, zIndex: 1 }
+  } else if (step === 1) {
+    nameCardAnimate = { opacity: 1, y: 0, rotate: 5, zIndex: 2 }
+  } else {
+    nameCardAnimate = { opacity: 1, x: 0, y: 0, rotate: 0, zIndex: 3 }
+  }
+
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-10">
       <div className="relative w-full min-h-85" style={{ perspective: "800px" }}>
@@ -86,13 +104,7 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Onb
         {/* ── Limit card (step 1) ── */}
         <motion.div
           className="w-full"
-          animate={
-            step === 0
-              ? { opacity: 1, y: 0, rotate: 5, zIndex: 2 }
-              : step === 1
-                ? { opacity: 1, x: 0, y: 0, rotate: 0, zIndex: 3 }
-                : { opacity: 0, x: "-110%", rotate: 0, zIndex: 1 }
-          }
+          animate={limitCardAnimate}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           style={{ pointerEvents: step === 1 ? "auto" : "none", position: "relative" }}
         >
@@ -118,13 +130,7 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Onb
         {/* ── Name card (step 2) ── */}
         <motion.div
           className="absolute inset-0"
-          animate={
-            step === 0
-              ? { opacity: 1, y: 5, rotate: 10, zIndex: 1 }
-              : step === 1
-                ? { opacity: 1, y: 0, rotate: 5, zIndex: 2 }
-                : { opacity: 1, x: 0, y: 0, rotate: 0, zIndex: 3 }
-          }
+          animate={nameCardAnimate}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           style={{ pointerEvents: step === 2 ? "auto" : "none" }}
         >

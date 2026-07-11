@@ -1,6 +1,7 @@
 import * as React from "react"
 import { CaretLeftIcon, CaretRightIcon, PauseIcon, PlayIcon, CircleNotchIcon, XIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
+import { Badge } from "~/components/ui/badge"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
 import { AudioHighlightText } from "~/components/viewer/ai/audio-highlight-text"
 
@@ -50,6 +51,7 @@ export function FloatingStepper({
     return () => resizeObserver.disconnect()
   }, [position])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- computes position using window dimensions and ResizeObserver state; not pure derivation */
   React.useEffect(() => {
     if (!coords) {
       setPosition(null)
@@ -88,6 +90,7 @@ export function FloatingStepper({
 
     setPosition({ left: targetLeft, top: targetTop, placement, arrowLeft: arrowLeftPercentage })
   }, [coords, elementHeight, elementWidth])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const textScrollRef = React.useRef<HTMLDivElement | null>(null)
 
@@ -198,9 +201,9 @@ export function FloatingStepper({
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-px">
             Step {currentStepIndex + 1} of {steps.length}
           </span>
-          <span className="text-[9px] px-1 bg-sidebar-primary/10 text-sidebar-primary italic font-mono font-semibold tracking-wider">
+          <Badge variant="secondary" className="text-[10px] font-mono italic">
             p. {steps[currentStepIndex]?.page}
-          </span>
+          </Badge>
         </div>
         
         <div className="flex items-center gap-2">

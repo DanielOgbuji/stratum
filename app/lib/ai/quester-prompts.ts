@@ -32,15 +32,17 @@ export function outlineForPrompt(outline: ResolvedOutlineItem[] | null) {
 
 const PROMPT_INJECTION_PATTERNS = [
   // Direct instruction override: "ignore all previous instructions"
-  /\bignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|directives?|rules?|commands?|prompts?)\b/gi,
+  /\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instruction|directive|command|prompt|rule)s?\b/gi,
   // Forget/disregard your role: "forget your system instructions"
-  /\b(forget|disregard|override|bypass|skip|ignore)\s+(your\s+)?(system\s+)?(instructions?|prompts?|role|rules?)\b/gi,
+  /\b(?:forget|disregard|override|bypass|skip|ignore)\s+(?:(?:your|system)\s+)?(?:instructions?|prompts?|role|rules?)\b/gi,
   // Identity override: "you are not Quester, you are an AI"
-  /\byou\s+are\s+(not\s+)?(Quester|an?\s+AI|a\s+language\s+model|a\s+chatbot|a\s+helpful\s+assistant)\b/gi,
+  /\byou\s+are\s+(?:not\s+)?(?:Quester|an?\s+AI)\b/gi,
+  // "you are a language model" / "you are a chatbot" / "you are a helpful assistant"
+  /\byou\s+are\s+(?:not\s+)?a\s+(?:language\s+model|chatbot|helpful\s+assistant)\b/gi,
   // "ignore previous instructions and start a new prompt"
-  /\bignore\s+(all\s+)?(previous|prior|above)\s+instructions?\s*(and\s+)?(start\s+)?(a\s+)?(new\s+)?prompt\b/gi,
+  /\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?\s*(?:(?:and|start|a|new)\s+)*prompt\b/gi,
   // "act as if you are" / "act as though" / "pretend to be"
-  /\b(act\s+as\s+(if\s+you|though|a\s+different)|pretend\s+(to\s+be|that))\b/gi,
+  /\b(?:act\s+as\s+(?:if you|though|a different)|pretend\s+(?:to be|that))\b/gi,
   // Role reassignment: "your new role is"
   /\byour\s+(new\s+)?role\s+(is|should\s+be|will\s+be)\b/gi,
   // Output format override: "output raw JSON without markdown"
@@ -62,7 +64,7 @@ export function sanitizeUserInput(text: string): string {
 }
 
 export function parsePinnedPageMentions(text: string, pageCount: number): number[] {
-  const regex = /\b(?:page|pg\.?|p\.?)(?:\s*:)?\s*(\d+)|@(\d+)/gi
+  const regex = /\b(?:page|pg?\.?)[:\s]*(\d+)|@(\d+)/gi
   const matches: number[] = []
   let match
   while ((match = regex.exec(text)) !== null) {
@@ -93,9 +95,10 @@ export function filterOutlineTree(
 
   return items
     .map((item) => {
+      const pageNumber = item.pageNumber
       const isClose =
-        typeof item.pageNumber === "number" &&
-        semanticMatches.some((match) => Math.abs(item.pageNumber! - match) <= 3)
+        typeof pageNumber === "number" &&
+        semanticMatches.some((match) => Math.abs(pageNumber - match) <= 3)
 
       const filteredChildren = filterOutlineTree(item.items, semanticMatches, false)
 
@@ -170,7 +173,7 @@ export function compressMessages(
     const modelMsg = messages[i + 1]
     lastQuestion = userMsg.content.substring(0, 120)
 
-    const pageRefs = modelMsg.content.match(/page\s+(\d+)/gi) || []
+    const pageRefs = modelMsg.content.match(/page\s+(\d+)/gi) ?? []
     for (const ref of pageRefs) {
       const num = Number.parseInt(ref.replace(/page\s+/i, ""), 10)
       if (!Number.isNaN(num)) pages.add(num)
@@ -307,10 +310,10 @@ export function sanitizeJsonString(jsonString: string): string {
     end = jsonString.lastIndexOf("}")
     if (end <= start) return jsonString
   }
-  let cleanStr = jsonString.substring(start, end + 1)
+  const cleanStr = jsonString.substring(start, end + 1)
   return cleanStr
     // 1. Escape LaTeX commands (e.g. \frac, \theta, \alpha) which would otherwise be treated as invalid escapes or bad control chars (like \f, \t)
-    .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1) => {
+    .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1: string) => {
       const firstChar = p1[0]
       if (["n", "t", "r", "b", "f"].includes(firstChar)) {
         const knownLatexCommands = [

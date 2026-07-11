@@ -51,7 +51,7 @@ export function StorageLimitConfig({ valueMb, onChange, showHint, className }: S
   }, [onChange, valueMb])
 
   const handleSliderChange = React.useCallback(([v]: number[]) => {
-    if (v !== undefined) onChange(gbToMb(v))
+    onChange(gbToMb(v))
   }, [onChange])
 
   const [inputRaw, setInputRaw] = React.useState("")

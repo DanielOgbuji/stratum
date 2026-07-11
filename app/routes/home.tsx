@@ -22,7 +22,7 @@ import { TooltipProvider } from "~/components/ui/tooltip"
 import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 import { useHomeViewer } from "~/hooks/viewer/use-home-viewer"
-import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, CheckIcon, GearIcon } from "@phosphor-icons/react"
+import { EyeIcon, ArrowsOutSimpleIcon, LinkSimpleIcon, ArrowRightIcon, InfoIcon, SunIcon, MoonStarsIcon, GearIcon } from "@phosphor-icons/react"
 import { useTheme } from "next-themes"
 import { Input } from "~/components/ui/input"
 import { Field, FieldError, FieldDescription } from "~/components/ui/field"
@@ -45,6 +45,7 @@ export default function Home() {
   const [onboardingStep, setOnboardingStep] = React.useState(0)
   const { theme, setTheme } = useTheme()
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-only flag for hydration-safe theme rendering; not derived state
   React.useEffect(() => { setThemeMounted(true) }, [])
 
   const toggleTheme = React.useCallback(() => {
@@ -84,7 +85,6 @@ export default function Home() {
     resetRecording,
     outline,
     pdfDocument,
-    forceRedraw,
     gotoPage,
     gotoPageLabel,
     searchDocument,
@@ -197,7 +197,7 @@ export default function Home() {
           )}
 
           <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-background">
-            {pdfSource ? (
+            {pdfSource && (
               <>
                 <div ref={containerRef} className="h-full w-full" />
 
@@ -277,7 +277,8 @@ export default function Home() {
                   totalHits={searchResultsCount}
                 />
               </>
-            ) : recentFiles.length > 0 ? (
+            )}
+            {!pdfSource && recentFiles.length > 0 && (
               <Bookshelf
                 documents={recentFiles}
                 onOpenDocument={handleOpenRecent}
@@ -287,7 +288,8 @@ export default function Home() {
                 userName={userName}
                 usageRefreshKey={usageRefreshKey}
               />
-            ) : !onboardingComplete ? (
+            )}
+            {!pdfSource && recentFiles.length === 0 && !onboardingComplete && (
               <div className="flex w-full max-w-sm flex-col items-center gap-10">
                 <div className="t-stagger flex flex-col items-center">
                   <div className="h-5 self-start ml-16 -mb-1">
@@ -327,7 +329,8 @@ export default function Home() {
                   />
                 </motion.div>
               </div>
-            ) : (
+            )}
+            {!pdfSource && recentFiles.length === 0 && onboardingComplete && (
               <div className="flex w-full max-w-sm flex-col items-center gap-10">
                 <div className="t-stagger flex flex-col items-center">
                   <div className="h-5 self-start ml-16 -mb-1">
@@ -375,13 +378,13 @@ export default function Home() {
                           setUrlError("Server returned an error")
                           return
                         }
-                        const contentType = res.headers.get("content-type") || ""
+                        const contentType = res.headers.get("content-type") ?? ""
                         if (!contentType.includes("pdf") && !contentType.includes("application/octet-stream") && !contentType.includes("binary")) {
                           setUrlError("URL does not point to a PDF")
                           return
                         }
                         const blob = await res.blob()
-                        const name = trimmed.split("/").pop()?.split("?")[0] || "document.pdf"
+                        const name = trimmed.split("/").pop()?.split("?")[0] ?? "document.pdf"
                         openDocument(new File([blob], name, { type: "application/pdf" }))
                       } catch {
                         setUrlError("Could not reach this URL")
@@ -515,9 +518,9 @@ export default function Home() {
 
         <LargeFileModal
           isOpen={largeFileDoc !== null}
-          documentId={largeFileDoc?.id || ""}
-          documentName={largeFileDoc?.name || ""}
-          expectedSize={largeFileDoc?.size || 0}
+          documentId={largeFileDoc?.id ?? ""}
+          documentName={largeFileDoc?.name ?? ""}
+          expectedSize={largeFileDoc?.size ?? 0}
           onClose={() => setLargeFileDoc(null)}
           onFileSelect={openDocument}
         />

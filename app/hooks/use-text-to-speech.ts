@@ -15,18 +15,28 @@ export interface UseTextToSpeechOptions {
 }
 
 export function useTextToSpeech(options?: UseTextToSpeechOptions) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isSpeakingLoading, setIsSpeakingLoading] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isSpeaking, setIsSpeaking] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [speakingText, setSpeakingText] = useState<string | null>(null)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [speakingCharIndex, setSpeakingCharIndex] = useState<number | null>(null)
 
   const optionsRef = useRef(options)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const speakRequestRef = useRef(0)
+  const speakingTextRef = useRef<string | null>(null)
+  const progressTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     optionsRef.current = options
   }, [options])
+
+  useEffect(() => {
+    speakingTextRef.current = speakingText
+  }, [speakingText])
 
   useEffect(() => {
     return () => {
@@ -59,13 +69,13 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
       const preferredVoice =
         voices.find(
           (v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("natural")
-        ) ||
+        ) ??
         voices.find(
           (v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("google")
-        ) ||
+        ) ??
         voices.find(
           (v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("microsoft")
-        ) ||
+        ) ??
         voices.find((v) => v.lang.startsWith("en"))
 
       if (preferredVoice) {
@@ -129,7 +139,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
 
   const speak = useCallback(
     async (text: string) => {
-      if (speakingText === text) {
+      if (speakingTextRef.current === text) {
         stopSpeaking()
         return
       }
@@ -162,8 +172,6 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         setSpeakingCharIndex(0)
         audio.preload = "auto"
 
-        let timerId: any = null
-
         const updateProgress = () => {
           if (audio.duration && currentRequestId === speakRequestRef.current) {
             const index = Math.floor((audio.currentTime / audio.duration) * cleanText.length)
@@ -172,15 +180,13 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         }
 
         audio.onplay = () => {
-          if (!timerId) {
-            timerId = setInterval(updateProgress, 50)
-          }
+          progressTimerRef.current ??= window.setInterval(updateProgress, 50)
         }
 
         const stopTimer = () => {
-          if (timerId) {
-            clearInterval(timerId)
-            timerId = null
+          if (progressTimerRef.current !== null) {
+            clearInterval(progressTimerRef.current)
+            progressTimerRef.current = null
           }
         }
 
@@ -197,23 +203,33 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         setIsSpeakingLoading(false)
         setIsSpeaking(true)
 
+        const handleEnded = (resolve: (value: boolean) => void) => {
+          if (progressTimerRef.current !== null) {
+            clearInterval(progressTimerRef.current)
+            progressTimerRef.current = null
+          }
+          audioRef.current = null
+          clearAllSpeechStates()
+          if (optionsRef.current?.onSpeakEnd) {
+            optionsRef.current.onSpeakEnd()
+          }
+          resolve(true)
+        }
+
+        const handleError = (resolve: (value: boolean) => void) => {
+          clearAllSpeechStates()
+          resolve(false)
+        }
+
         return new Promise((resolve) => {
-          audio.onended = () => {
-            audioRef.current = null
-            clearAllSpeechStates()
-            if (optionsRef.current?.onSpeakEnd) {
-              optionsRef.current.onSpeakEnd()
-            }
-            resolve(true)
-          }
+          // eslint-disable-next-line sonarjs/no-nested-functions -- event handler inside Promise constructor, requires resolve closure
+          audio.onended = () => handleEnded(resolve)
+          // eslint-disable-next-line sonarjs/no-nested-functions -- event handler inside Promise constructor, requires resolve closure
+          audio.onerror = () => handleError(resolve)
 
-          audio.onerror = () => {
-            clearAllSpeechStates()
-            resolve(false)
-          }
-
-          audio.play().catch((err: any) => {
-            if (err.name !== "AbortError") {
+          // eslint-disable-next-line sonarjs/no-nested-functions -- error handler inside Promise constructor, requires resolve closure
+          audio.play().catch((err: unknown) => {
+            if (err instanceof Error && err.name !== "AbortError") {
               clearAllSpeechStates()
             }
             resolve(false)
@@ -250,6 +266,10 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         setIsSpeaking(true)
 
         audio.onended = () => {
+          if (progressTimerRef.current !== null) {
+            clearInterval(progressTimerRef.current)
+            progressTimerRef.current = null
+          }
           audioRef.current = null
           clearAllSpeechStates()
           if (optionsRef.current?.onSpeakEnd) {
@@ -279,7 +299,7 @@ export function useTextToSpeech(options?: UseTextToSpeechOptions) {
         speakLocalFallback(cleanText, currentRequestId)
       }
     },
-    [speakLocalFallback, speakingText, stopSpeaking]
+    [speakLocalFallback, stopSpeaking]
   )
 
   return {

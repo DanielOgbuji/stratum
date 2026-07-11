@@ -36,7 +36,7 @@ export async function saveMessage(
   }
 
   try {
-    const id = await db.chatHistory.add(message)
+    const id = await db.chatHistory.add(message) as number
     await db.chatSessions.update(sessionId, { updatedAt: Date.now() })
     return { ...message, id }
   } catch (error) {
@@ -78,7 +78,7 @@ export async function createSession(
   title: string,
   customId?: string
 ): Promise<ChatSession> {
-  const id = customId || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 6))
+  const id = customId ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 6))
   const session: ChatSession = {
     id,
     documentId,

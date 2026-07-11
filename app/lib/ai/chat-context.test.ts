@@ -3,8 +3,6 @@ import {
   buildTocSections,
   compileSectionText,
   routeQueryToPages,
-  gatherChatContext,
-  executeSearchRetrieval,
   findEnclosingSection,
   type TocSection,
 } from "./chat-context"

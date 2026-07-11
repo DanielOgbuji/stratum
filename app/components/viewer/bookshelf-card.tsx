@@ -34,14 +34,14 @@ export function BookshelfCard({
   const [fileMissing, setFileMissing] = React.useState(false)
 
   React.useEffect(() => {
-    existsInOpfs(doc.id).then((exists) => {
+    void existsInOpfs(doc.id).then((exists) => {
       setFileMissing(!exists)
     })
   }, [doc.id])
   const [currentPage, setCurrentPage] = React.useState<number>(1)
 
   React.useEffect(() => {
-    loadProgress(doc.id).then((page) => {
+    void loadProgress(doc.id).then((page) => {
       if (page) setCurrentPage(page)
     })
   }, [doc.id, loadProgress])
@@ -56,11 +56,14 @@ export function BookshelfCard({
   const totalMinutes = Math.round(remainingPages * 1.5)
   const hours = Math.floor(totalMinutes / 60)
   const mins = totalMinutes % 60
-  const timeLeft = remainingPages === 0
-    ? "Completed"
-    : hours > 0
-      ? `About ${hours}h ${mins}m left`
-      : `About ${mins}m left`
+  let timeLeft: string
+  if (remainingPages === 0) {
+    timeLeft = "Completed"
+  } else if (hours > 0) {
+    timeLeft = `About ${hours}h ${mins}m left`
+  } else {
+    timeLeft = `About ${mins}m left`
+  }
 
   const fileSizeStr = (doc.size / (1024 * 1024)).toFixed(1) + " MB"
   const lastOpenedRelative = formatRelativeTime(doc.lastOpened)

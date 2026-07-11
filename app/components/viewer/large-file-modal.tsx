@@ -26,7 +26,7 @@ export interface LargeFileModalProps {
 
 export function LargeFileModal({
   isOpen,
-  documentId,
+  documentId: _documentId,
   documentName,
   expectedSize,
   onClose,

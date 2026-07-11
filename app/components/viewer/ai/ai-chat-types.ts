@@ -10,6 +10,7 @@ export interface AIChatMessage {
   role: "user" | "model"
   content: string
   timestamp: Date
+  isSystem?: boolean
   highlight?: HighlightResult | null
   steps?: Step[]
   model?: string

@@ -14,7 +14,7 @@ import {
 import { type DocumentMetadata } from "~/lib/db"
 import { BookshelfCard } from "./bookshelf-card"
 import { BookshelfHeader } from "./bookshelf-header"
-import { BookshelfEmptyState } from "./bookshelf-empty-state"
+
 import {
   Select,
   SelectContent,
@@ -45,11 +45,6 @@ interface BookshelfProps {
   usageRefreshKey?: number
 }
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 export function Bookshelf({
   documents,
@@ -78,9 +73,11 @@ export function Bookshelf({
     setUsageInfo(info)
   }, [])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- fetches async usage data; not derived state */
   React.useEffect(() => {
-    loadUsage()
+    void loadUsage()
   }, [loadUsage, usageRefreshKey])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const toggleViewMode = React.useCallback(() => {
     setViewMode((prev) => {

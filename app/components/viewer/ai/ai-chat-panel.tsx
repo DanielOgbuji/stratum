@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { PlusIcon, CheckIcon, PencilIcon, TrashIcon, XIcon, CaretLeftIcon, ChatTextIcon, ClockIcon } from "@phosphor-icons/react"
+import { CaretLeftIcon, ChatTextIcon, ClockIcon } from "@phosphor-icons/react"
+import { Badge } from "~/components/ui/badge"
 import { useAiPageSuggestions } from "~/hooks/ai/use-ai-page-suggestions"
 import { type Step } from "~/hooks/ai/use-ai-chat-state"
 import type {
@@ -9,119 +10,20 @@ import type {
 import type { ChatSession } from "~/lib/db"
 import { AIChatComposer } from "~/components/viewer/ai/ai-chat-composer"
 import { AIChatHeader } from "~/components/viewer/ai/ai-chat-header"
+import { AIChatHistory } from "~/components/viewer/ai/ai-chat-history"
 import { AIChatListeningPanel } from "~/components/viewer/ai/ai-chat-listening-panel"
 import { AIChatMessages } from "~/components/viewer/ai/ai-chat-messages"
 import { AIChatStepper } from "~/components/viewer/ai/ai-chat-stepper"
-import { Progress } from "~/components/ui/progress"
 import { Button } from "~/components/ui/button"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs"
 import { getApiKeysStatus, getActiveAiInfo, getCoordinatorCooldown } from "~/lib/ai/gemini-client"
+
 import type {
   AIChatMessage,
   AIQuickAction,
 } from "~/components/viewer/ai/ai-chat-types"
 
-interface HistorySessionItemProps {
-  session: ChatSession
-  isActive: boolean
-  onSwitch: () => void
-  onDelete: () => void
-  onRename: (title: string) => void
-}
-
-function HistorySessionItem({
-  session,
-  isActive,
-  onSwitch,
-  onDelete,
-  onRename,
-}: Readonly<HistorySessionItemProps>) {
-  const [isEditing, setIsEditing] = useState(false)
-  const [title, setTitle] = useState(session.title)
-
-  const handleSave = () => {
-    if (title.trim() && title !== session.title) {
-      onRename(title.trim())
-    }
-    setIsEditing(false)
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleSave()
-    } else if (e.key === "Escape") {
-      setTitle(session.title)
-      setIsEditing(false)
-    }
-  }
-
-  return (
-    <div
-      className={`group flex items-center justify-between border p-2 px-3 text-xs font-mono transition-colors duration-150 rounded-none ${isActive
-          ? "border-primary/40 bg-primary/5 text-foreground font-semibold"
-          : "border-border bg-card hover:bg-muted text-muted-foreground"
-        }`}
-    >
-      {isEditing ? (
-        <input
-          type="text"
-          title="Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={handleSave}
-          onKeyDown={handleKeyDown}
-          autoFocus
-          onFocus={(e) => e.target.select()}
-          className={`h-5 w-[80%] bg-transparent border-0 p-0 text-xs font-mono focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 ${isActive ? "text-foreground font-semibold" : "text-muted-foreground"
-            }`}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={onSwitch}
-          className="max-w-[75%] truncate text-left cursor-pointer font-mono"
-          title={session.title}
-        >
-          {session.title}
-        </button>
-      )}
-
-      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-        {isEditing ? (
-          <button
-            type="button"
-            onClick={handleSave}
-            className="text-primary hover:text-primary/80 cursor-pointer"
-            title="Save Name"
-          >
-            <CheckIcon className="size-3.5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsEditing(true)}
-            className="text-muted-foreground hover:text-foreground cursor-pointer"
-            title="Rename Session"
-          >
-            <PencilIcon className="size-3.5" />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onDelete()
-          }}
-          className="text-muted-foreground hover:text-destructive cursor-pointer"
-          title="Delete Session"
-        >
-          <TrashIcon className="size-3.5" />
-        </button>
-      </div>
-    </div>
-  )
-}
 
 interface AIChatPanelProps {
   isOpen: boolean
@@ -190,8 +92,8 @@ export function AIChatPanel({
   isLoading,
   isListening,
   isTranscribing,
-  speechEnabled,
-  setSpeechEnabled,
+  speechEnabled: _speechEnabled,
+  setSpeechEnabled: _setSpeechEnabled,
   isVoiceSupported,
   speechError,
   onToggleListening,
@@ -206,8 +108,8 @@ export function AIChatPanel({
   speakingCharIndex,
   onPageSelect,
   onClearChat,
-  onQuickAction,
-  hasOutline,
+  onQuickAction: _onQuickAction,
+  hasOutline: _hasOutline,
   currentPage,
   pinnedPages,
   onTogglePinPage,
@@ -237,11 +139,6 @@ export function AIChatPanel({
   onDeleteSession,
   onRenameSession,
 }: Readonly<AIChatPanelProps>) {
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages, isLoading, isListening])
-
   const waveContainerRef = useRef<HTMLDivElement | null>(null)
   const animationRef = useRef<number | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
@@ -278,7 +175,8 @@ export function AIChatPanel({
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
         if (!active) { stream.getTracks().forEach((track) => track.stop()); return }
         streamRef.current = stream
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+        const w = window as unknown as Record<string, unknown>
+        const AudioContextClass = (w.AudioContext ?? w.webkitAudioContext) as typeof AudioContext
         const audioContext = new AudioContextClass()
         audioContextRef.current = audioContext
         const source = audioContext.createMediaStreamSource(stream)
@@ -302,7 +200,7 @@ export function AIChatPanel({
                 bufferLength - 1
               )
               const rawVal = dataArray[dataIndex] || 0
-              let scale = 0.15 + (rawVal / 255) * 0.85
+              const scale = 0.15 + (rawVal / 255) * 0.85
               const bar = bars[i] as HTMLSpanElement
               if (bar) bar.style.transform = `scaleY(${scale})`
             }
@@ -323,9 +221,10 @@ export function AIChatPanel({
         }
       }
     }
-    startAnalysis()
+    void startAnalysis()
     return () => { active = false; stopAnalysis() }
   }, [isActive, stopAnalysis])
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isOnline, setIsOnline] = useState(() => typeof window !== "undefined" ? navigator.onLine : true)
   useEffect(() => {
     const goOnline = () => setIsOnline(true)
@@ -352,6 +251,7 @@ export function AIChatPanel({
     return () => clearInterval(timer)
   }, [showInfo])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- polls coordinator cooldown on an interval; not derived state */
   useEffect(() => {
     if (!isLoading) {
       setCooldownSecs(null)
@@ -363,6 +263,7 @@ export function AIChatPanel({
     }, 500)
     return () => clearInterval(timer)
   }, [isLoading])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const {
     showSuggestions,
@@ -492,7 +393,6 @@ export function AIChatPanel({
             <AIChatMessages
               messages={messages}
               isLoading={isLoading}
-              scrollRef={scrollRef}
               onPageSelect={onPageSelect}
               onStartStepper={onStartStepper}
               onSpeak={onSpeak}
@@ -525,45 +425,15 @@ export function AIChatPanel({
 
           {/* Chat Sessions History Tab Content */}
           <TabsContent value="history" className="flex-1 flex flex-col min-h-0 bg-card outline-none">
-            <div className="min-h-0 flex-1 flex flex-col">
-              <ScrollArea className="h-full">
-                <div className="p-4 flex flex-col gap-4 select-none">
-                  <div className="flex items-center justify-between border-b border-border/40 pb-4 box-border">
-                    <span className="text-[10px] pl-2 font-bold uppercase tracking-wider text-muted-foreground">
-                      Chat Sessions
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-6 px-2.5 rounded-none text-[9px] font-bold flex items-center gap-1 border-primary/20 text-sidebar-primary hover:bg-primary/5 cursor-pointer"
-                      onClick={() => {
-                        onNewSession()
-                        setActiveTab("chat")
-                      }}
-                    >
-                      <PlusIcon className="size-3" />
-                      <span className="mt-px">New Chat</span>
-                    </Button>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    {sessions.map((sess) => (
-                      <HistorySessionItem
-                        key={sess.id}
-                        session={sess}
-                        isActive={sess.id === currentSessionId}
-                        onSwitch={() => {
-                          onSwitchSession(sess.id)
-                          setActiveTab("chat")
-                        }}
-                        onDelete={() => onDeleteSession(sess.id)}
-                        onRename={(title) => onRenameSession(sess.id, title)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </ScrollArea>
-            </div>
+            <AIChatHistory
+              sessions={sessions}
+              currentSessionId={currentSessionId}
+              onNewSession={onNewSession}
+              onSwitchSession={onSwitchSession}
+              onDeleteSession={onDeleteSession}
+              onRenameSession={onRenameSession}
+              onSwitchToChat={() => setActiveTab("chat")}
+            />
           </TabsContent>
 
         </Tabs>
@@ -618,9 +488,9 @@ export function AIChatPanel({
                           <div className="font-bold text-foreground border-b border-border/40 pb-3 pl-1 flex justify-between">
                             <span className="text-xs mt-px">{status.keyName}</span>
                             {status.keyName === activeAiInfo.keyName && (
-                              <span className="text-[8px] bg-sidebar-primary/10 text-sidebar-primary px-1.5 py-0.5 uppercase tracking-wider font-semibold font-sans">
+                              <Badge variant="default" className="text-[10px]">
                                 Active
-                              </span>
+                              </Badge>
                             )}
                           </div>
                           <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-2">

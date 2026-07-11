@@ -4,7 +4,7 @@ import {
   PlusIcon,
   MagnifyingGlassIcon,
   XIcon,
-  Spinner,
+  SpinnerIcon,
   LinkSimpleIcon,
   ArrowRightIcon,
 } from "@phosphor-icons/react"
@@ -64,13 +64,13 @@ export function BookshelfHeader({
           setUrlError("Server returned an error")
           return
         }
-        const contentType = res.headers.get("content-type") || ""
+        const contentType = res.headers.get("content-type") ?? ""
         if (!contentType.includes("pdf") && !contentType.includes("application/octet-stream") && !contentType.includes("binary")) {
           setUrlError("URL does not point to a PDF")
           return
         }
         const blob = await res.blob()
-        const name = trimmed.split("/").pop()?.split("?")[0] || "document.pdf"
+        const name = trimmed.split("/").pop()?.split("?")[0] ?? "document.pdf"
         onOpenUrl(new File([blob], name, { type: "application/pdf" }))
         setUrlValue("")
       } catch {
@@ -140,6 +140,13 @@ export function BookshelfHeader({
       <MagnifyingGlassIcon className="size-5" />
     </Button>
   )
+
+  let usageStrokeClass = "stroke-foreground"
+  if (usageInfo.ratio >= 1) {
+    usageStrokeClass = "stroke-destructive"
+  } else if (usageInfo.ratio > 0.8) {
+    usageStrokeClass = "stroke-orange-500"
+  }
 
   return (
     <div className="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between pb-6 pt-12 gap-8 lg:gap-4">
@@ -238,7 +245,7 @@ export function BookshelfHeader({
                         />
                       </div>
                       <Button type="submit" variant="outline" size="icon" disabled={!urlValue.trim() || urlLoading} className="-ml-px border-l-0">
-                        {urlLoading ? <Spinner className="animate-spin" /> : <ArrowRightIcon />}
+                        {urlLoading ? <SpinnerIcon className="animate-spin" /> : <ArrowRightIcon />}
                       </Button>
                     </div>
                     {urlLoading ? (
@@ -273,13 +280,7 @@ export function BookshelfHeader({
                   stroke="currentColor"
                   strokeWidth="5"
                   strokeDasharray={`${Math.min(usageInfo.ratio, 1) * 100}, 100`}
-                  className={
-                    usageInfo.ratio >= 1
-                      ? "stroke-destructive"
-                      : usageInfo.ratio > 0.8
-                        ? "stroke-orange-500"
-                        : "stroke-foreground"
-                  }
+                  className={usageStrokeClass}
                 />
               </svg>
             </div>

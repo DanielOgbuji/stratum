@@ -34,12 +34,11 @@ export function AIChatListeningPanel({
         <div className="flex items-center gap-1.5">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon"
             onClick={onCancel}
             disabled={isTranscribing}
-            className="h-6 w-6 rounded-none border border-border text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            title="Cancel Voice Input"
+            aria-label="Cancel Voice Input"
           >
             <XIcon className="size-3.5" />
           </Button>
@@ -49,8 +48,7 @@ export function AIChatListeningPanel({
             size="icon"
             onClick={onStop}
             disabled={isTranscribing}
-            className="h-6 w-6 rounded-none bg-primary text-primary-foreground hover:bg-primary/90"
-            title="Transcribe and Send"
+            aria-label="Transcribe and Send"
           >
             <PaperPlaneRightIcon className="size-3.5" />
           </Button>

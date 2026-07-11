@@ -5,19 +5,19 @@ import { resetSpeechQueueForTesting } from "~/lib/speech/speech-engine"
 import { db } from "~/lib/db"
 
 describe("useTextToSpeech", () => {
-  let originalAudio: any
-  let originalSpeechSynthesis: any
-  let originalFetch: any
+  let originalAudio: typeof Audio
+  let originalSpeechSynthesis: SpeechSynthesis
+  let originalFetch: typeof fetch
 
   const mockAudioPlay = vi.fn().mockResolvedValue(undefined)
   const mockAudioPause = vi.fn()
 
   class MockAudio {
-    src: string = ""
+    src = ""
     play = mockAudioPlay
     pause = mockAudioPause
     onended: (() => void) | null = null
-    onerror: ((e: any) => void) | null = null
+    onerror: ((e: Event) => void) | null = null
 
     constructor(src?: string) {
       if (src) this.src = src
@@ -28,8 +28,8 @@ describe("useTextToSpeech", () => {
     }
   }
 
-  const mockSpeak = vi.fn().mockImplementation((utterance: any) => {
-    if (utterance.onstart) utterance.onstart()
+  const mockSpeak = vi.fn().mockImplementation((utterance: SpeechSynthesisUtterance) => {
+    if (utterance.onstart) utterance.onstart(new Event("start") as SpeechSynthesisEvent)
   })
   const mockCancel = vi.fn()
   const mockGetVoices = vi.fn().mockReturnValue([
@@ -43,8 +43,8 @@ describe("useTextToSpeech", () => {
   }
 
   class MockSpeechSynthesisUtterance {
-    text: string = ""
-    voice: any = null
+    text = ""
+    voice: SpeechSynthesisVoice | null = null
     onstart: (() => void) | null = null
     onend: (() => void) | null = null
     onerror: (() => void) | null = null
@@ -59,7 +59,7 @@ describe("useTextToSpeech", () => {
       originalSpeechSynthesis = window.speechSynthesis
       originalFetch = window.fetch
 
-      window.Audio = MockAudio as any
+      window.Audio = MockAudio as unknown as typeof Audio
       Object.defineProperty(window, "speechSynthesis", {
         value: mockSpeechSynthesis,
         configurable: true,
@@ -95,7 +95,7 @@ describe("useTextToSpeech", () => {
     const { result } = renderHook(() => useTextToSpeech())
     expect(result.current.isSpeakingLoading).toBe(false)
     expect(result.current.isSpeaking).toBe(false)
-    expect(result.current.speakingText).toBe(null)
+    expect(result.current.speakingText).toBeNull()
   })
 
   it("uses local TTS fallback when API keys/fetching fails", async () => {
@@ -120,7 +120,7 @@ describe("useTextToSpeech", () => {
     const mockPcmBase64 = "SGVsbG8=" // Base64 for "Hello"
     window.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [
           {
             content: {
@@ -154,7 +154,7 @@ describe("useTextToSpeech", () => {
     const mockPcmBase64 = "SGVsbG8="
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [
           {
             content: {
@@ -188,7 +188,7 @@ describe("useTextToSpeech", () => {
     const mockPcmBase64 = "SGVsbG8=" // Base64 for "Hello"
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [
           {
             content: {
@@ -222,7 +222,7 @@ describe("useTextToSpeech", () => {
     const mockPcmBase64 = "SGVsbG8="
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
       }),
     })
@@ -241,14 +241,14 @@ describe("useTextToSpeech", () => {
 
   it("updates isSpeakingLoading and speakingText states during speech lifecycle", async () => {
     const mockPcmBase64 = "SGVsbG8="
-    let resolveFetch: any
+    let resolveFetch: (value?: unknown) => void
     const fetchPromise = new Promise((resolve) => {
       resolveFetch = resolve
     })
 
     window.fetch = vi.fn().mockImplementation(() => fetchPromise.then(() => ({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
       })
     })))
@@ -273,19 +273,19 @@ describe("useTextToSpeech", () => {
 
     // States should be reset
     expect(result.current.isSpeakingLoading).toBe(false)
-    expect(result.current.speakingText).toBe(null)
+    expect(result.current.speakingText).toBeNull()
   })
 
   it("cancels previous concurrent speak calls to prevent overlapping playback", async () => {
     const mockPcmBase64 = "SGVsbG8="
-    const fetches: any[] = []
+    const fetches: { p: Promise<unknown>; resolveFetch: (value?: unknown) => void }[] = []
     window.fetch = vi.fn().mockImplementation(() => {
-      let resolveFetch: any
+      let resolveFetch!: (value?: unknown) => void
       const p = new Promise((resolve) => { resolveFetch = resolve })
       fetches.push({ p, resolveFetch })
       return p.then(() => ({
         ok: true,
-        json: async () => ({
+        json: () => ({
           candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
         })
       }))
@@ -326,14 +326,14 @@ describe("useTextToSpeech", () => {
 
   it("differentiates between loading and speaking states", async () => {
     const mockPcmBase64 = "SGVsbG8="
-    let resolveFetch: any
+    let resolveFetch: (value?: unknown) => void
     const fetchPromise = new Promise((resolve) => {
       resolveFetch = resolve
     })
 
     window.fetch = vi.fn().mockImplementation(() => fetchPromise.then(() => ({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: mockPcmBase64 } }] } }],
       })
     })))
@@ -366,7 +366,7 @@ describe("useTextToSpeech", () => {
     const mockPcmBase64 = "SGVsbG8="
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
+      json: () => ({
         candidates: [
           {
             content: {
@@ -402,6 +402,6 @@ describe("useTextToSpeech", () => {
 
     // Should stop playing and clear states
     expect(result.current.isSpeaking).toBe(false)
-    expect(result.current.speakingText).toBe(null)
+    expect(result.current.speakingText).toBeNull()
   })
 })

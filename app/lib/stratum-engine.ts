@@ -47,18 +47,16 @@ export async function createEngine(
   const viewerElement = createViewerElement(container)
   const jqueryElement = jQuery(viewerElement)
 
-  let appInstance: StratumAppInstance | null = null
-
-  appInstance = new activeStratum.Application(
+  const appInstance: StratumAppInstance = new activeStratum.Application(
     buildApplicationOptions({
       engine: activeStratum,
       jqueryElement,
       source: sourceConfig.resolvedSource,
       pdfParameters: sourceConfig.pdfParameters,
       options,
-      onDocumentLoad: (instance) => onDocumentLoad(instance || appInstance!),
-      onReady: (instance) => onReady(instance || appInstance!),
-      onPageChanged: (instance) => onPageChanged(instance || appInstance!),
+      onDocumentLoad: (instance) => onDocumentLoad(instance || appInstance),
+      onReady: (instance) => onReady(instance || appInstance),
+      onPageChanged: (instance) => onPageChanged(instance || appInstance),
     })
   )
 
@@ -66,5 +64,5 @@ export async function createEngine(
     removeViewerElement(viewerElement)
   }
 
-  return { app: appInstance!, destroy }
+  return { app: appInstance, destroy }
 }

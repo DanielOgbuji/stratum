@@ -51,7 +51,7 @@ registerRoute(
 )
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") {
-    self.skipWaiting()
+  if ((event.data as Record<string, unknown>)?.type === "SKIP_WAITING") {
+    void self.skipWaiting()
   }
 })

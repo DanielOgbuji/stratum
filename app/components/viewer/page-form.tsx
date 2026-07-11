@@ -29,9 +29,11 @@ export function PageForm({
   const [inputValue, setInputValue] = useState(String(currentPage))
   const inputWidth = useMemo(() => getInputWidth(pageCount), [pageCount])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- syncs local input state when external page changes; inputValue is also user-editable */
   useEffect(() => {
     setInputValue(String(currentPage))
   }, [currentPage])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const commit = useCallback(() => {
     const trimmed = inputValue.trim()

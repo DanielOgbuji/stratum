@@ -117,7 +117,7 @@ export function DocumentNavigationSheet({
               )}
             </SheetHeader>
 
-            {hasOutline && (
+            {outline && outline.length > 0 && (
               <TabsContent
                 value="contents"
                 className="flex min-h-0 flex-1 flex-col"
@@ -125,7 +125,7 @@ export function DocumentNavigationSheet({
                 <ScrollArea className="min-h-0 flex-1">
                   <div className="flex flex-col gap-1 p-3">
                     <DocumentOutline
-                      items={outline!}
+                      items={outline}
                       currentPage={currentPage}
                       onPageSelect={handlePageSelect}
                     />

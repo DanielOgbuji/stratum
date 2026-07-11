@@ -20,9 +20,7 @@ export async function saveDocumentToBookshelf(
 
   try {
     const existingDoc = await db.documents.get(fingerprint)
-    const coverUrl = (existingDoc && existingDoc.coverUrl)
-      ? existingDoc.coverUrl
-      : await renderPageToPng(wrappedPdfDoc, 1)
+    const coverUrl = existingDoc?.coverUrl ?? await renderPageToPng(wrappedPdfDoc, 1)
 
     const docData: DocumentMetadata = {
       id: fingerprint,

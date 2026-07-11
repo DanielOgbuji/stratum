@@ -16,18 +16,20 @@ export function useDraggableResizable() {
   const [initialized, setInitialized] = React.useState(false)
 
   // Initialize position to be centered on mount (client-side only)
+  /* eslint-disable react-hooks/set-state-in-effect -- mount-only centering logic; not derived state */
   React.useEffect(() => {
-    if (globalThis.window !== undefined) {
+    if (typeof window !== "undefined") {
       const defaultLeft = Math.max(20, window.innerWidth / 2 - 240)
       const defaultTop = window.innerHeight - 580 - 64
       setPosition({ x: defaultLeft, y: defaultTop })
       setInitialized(true)
     }
   }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Snap back to default position on viewport resize (orientation change, window resize)
   React.useEffect(() => {
-    if (globalThis.window === undefined) return
+    if (typeof window === "undefined") return
 
     const resetPosition = () => {
       const defaultLeft = Math.max(20, window.innerWidth / 2 - 240)

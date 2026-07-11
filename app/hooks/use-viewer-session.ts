@@ -88,7 +88,7 @@ export function useViewerSession() {
   )
 
   React.useEffect(() => {
-    if (globalThis.window === undefined) return
+    if (typeof window === "undefined") return
 
     const mql = window.matchMedia("(orientation: portrait)")
 

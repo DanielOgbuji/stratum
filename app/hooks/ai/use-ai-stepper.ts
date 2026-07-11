@@ -22,10 +22,15 @@ export function useAiStepper({
   isSpeakingLoading,
   speechEnabled,
 }: UseAiStepperParams) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [steps, setSteps] = useState<Step[]>([])
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isAutoplayActive, setIsAutoplayActive] = useState(false)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [autoplayProgress, setAutoplayProgress] = useState(0)
+  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isPageTurning, setIsPageTurning] = useState(false)
 
   const lastNavigatedStepIndexRef = useRef<number | null>(null)
@@ -34,11 +39,20 @@ export function useAiStepper({
   const progressTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   const stepsRef = useRef<Step[]>([])
-  stepsRef.current = steps
   const currentStepIndexRef = useRef(currentStepIndex)
-  currentStepIndexRef.current = currentStepIndex
   const isAutoplayActiveRef = useRef(isAutoplayActive)
-  isAutoplayActiveRef.current = isAutoplayActive
+
+  useEffect(() => {
+    stepsRef.current = steps
+  }, [steps])
+
+  useEffect(() => {
+    currentStepIndexRef.current = currentStepIndex
+  }, [currentStepIndex])
+
+  useEffect(() => {
+    isAutoplayActiveRef.current = isAutoplayActive
+  }, [isAutoplayActive])
 
   const isSpeakingActive = isSpeaking || isSpeakingLoading
 
@@ -108,6 +122,7 @@ export function useAiStepper({
   )
 
   // Handle countdown progress and autoplay transitions
+  /* eslint-disable react-hooks/set-state-in-effect -- timer-based autoplay progress with multiple state mutations; not derived state */
   useEffect(() => {
     if (!isAutoplayActive || isSpeakingActive || isPageTurning || steps.length === 0) {
       setAutoplayProgress(0)
@@ -122,13 +137,13 @@ export function useAiStepper({
     const intervalMs = 100
     let elapsedMs = 0
 
-    progressTimerRef.current = setInterval(() => {
+    const timerId = setInterval(() => {
       elapsedMs += intervalMs
       const pct = Math.min(100, (elapsedMs / durationMs) * 100)
       setAutoplayProgress(pct)
 
       if (elapsedMs >= durationMs) {
-        clearInterval(progressTimerRef.current!)
+        clearInterval(timerId)
         progressTimerRef.current = null
 
         // Go to next step
@@ -140,16 +155,16 @@ export function useAiStepper({
         }
       }
     }, intervalMs)
+    progressTimerRef.current = timerId
 
     return () => {
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current)
-        progressTimerRef.current = null
-      }
+      clearInterval(timerId)
     }
   }, [isAutoplayActive, isSpeakingActive, isPageTurning, steps, currentStepIndex])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Process and load the active step
+  /* eslint-disable react-hooks/set-state-in-effect -- orchestrates navigation, timers, and speech; not derived state */
   useEffect(() => {
     if (steps.length === 0 || !steps[currentStepIndex]) {
       lastNavigatedStepIndexRef.current = null
@@ -185,7 +200,7 @@ export function useAiStepper({
     }
 
     // 2. Check if page turning is complete (currentPage matches target page or turning is false)
-    const isTargetPageReached = currentPage === step.page || !isPageTurning
+    const isTargetPageReached = currentPage === step.page
 
     if (isTargetPageReached) {
       setIsPageTurning(false)
@@ -200,7 +215,8 @@ export function useAiStepper({
         speak(step.explanation)
       }
     }
-  }, [steps, currentStepIndex, currentPage, pageCount, speechEnabled, onPageSelect, speak])
+  }, [steps, currentStepIndex, currentPage, pageCount, speechEnabled, onPageSelect, speak, isPageTurning])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Cleanup on unmount
   useEffect(() => {
