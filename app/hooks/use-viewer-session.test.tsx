@@ -25,7 +25,7 @@ describe("useViewerSession", () => {
 
   afterEach(async () => {
     await resetDatabase()
-    // @ts-ignore
+    // @ts-expect-error — deleting optional browser API for test isolation
     delete window.matchMedia
   })
 

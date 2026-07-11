@@ -255,7 +255,6 @@ export async function gatherChatContext({
   }
 
   // 2. Local search with 2s timeout
-  let searchHits: { page: number; score: number }[]
   let searchTimedOut = false
   const searchTimeoutController = new AbortController()
 
@@ -270,7 +269,7 @@ export async function gatherChatContext({
     }, 2000)
   )
 
-  searchHits = await Promise.race([searchPromise, timeout])
+  const searchHits = await Promise.race([searchPromise, timeout])
   if (searchTimedOut) {
     console.log(`[gatherChatContext] Pre-query search timed out (2s), proceeding with neighbors only`)
   } else {
@@ -298,7 +297,8 @@ export async function gatherChatContext({
       addPage(hit.page - 1)
       addPage(hit.page + 1)
     }
-    console.log(`[gatherChatContext] Search hits merged into pages: [${topHits.map(h => `${h.page}(s:${h.score.toFixed(1)})`).join(", ")}]`)
+    const formatHit = (h: { page: number; score: number }) => `${h.page}(s:${h.score.toFixed(1)})`
+    console.log(`[gatherChatContext] Search hits merged into pages: [${topHits.map(formatHit).join(", ")}]`)
   }
 
   console.log(`[gatherChatContext] Baseline pages selected for retrieval: [${pagesToFetch.join(", ")}]`)
@@ -464,9 +464,7 @@ export function findEnclosingSection(
         bestIdx = i
       } else {
         const bestItem = flatItems[bestIdx]
-        if (item.pageNumber > bestItem.pageNumber) {
-          bestIdx = i
-        } else if (item.pageNumber === bestItem.pageNumber && item.depth >= bestItem.depth) {
+        if (item.pageNumber > bestItem.pageNumber || (item.pageNumber === bestItem.pageNumber && item.depth >= bestItem.depth)) {
           bestIdx = i
         }
       }

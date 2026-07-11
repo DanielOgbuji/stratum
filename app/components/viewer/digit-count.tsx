@@ -34,7 +34,7 @@ export function DigitCount({ value, className }: Readonly<DigitCountProps>) {
   return (
     <span
       ref={groupRef}
-      className={`t-digit-group tabular-nums${className ? ` ${className}` : ""}`}
+      className={`t-digit-group tabular-nums${className != null ? " " + className : ""}`}
       aria-label={String(value)}
     >
       {digits.map((ch, i) => (

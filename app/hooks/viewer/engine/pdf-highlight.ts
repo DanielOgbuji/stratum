@@ -304,8 +304,8 @@ function buildNormalizedText(text: string) {
     if (matchedCommand) {
       const origIndex = i
       const cleanRepl = replacement.toLowerCase().replace(/[^a-z0-9]/g, "")
-      for (let j = 0; j < cleanRepl.length; j++) {
-        normalized += cleanRepl[j]
+      for (const char of cleanRepl) {
+        normalized += char
         indexMap.push(origIndex)
       }
       i += matchedCommand.length

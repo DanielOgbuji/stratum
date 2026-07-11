@@ -154,6 +154,7 @@ export function useClearAnimation({
       isClearing.current = true
 
       // Populate mirror with NBSP-normalised text (gallery: .replace(/ /g, "\u00a0"))
+      // eslint-disable-next-line react-compiler/react-compiler -- DOM manipulation via ref, not prop mutation
       mirror.textContent = query.replace(/ /g, "\u00a0")
 
       // Build gradient stack (must happen before we read wrap width from layout)

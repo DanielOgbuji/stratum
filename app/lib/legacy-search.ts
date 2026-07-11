@@ -19,7 +19,7 @@ export async function legacySearchDocument(
 
   const rawSearchPage = p.searchPage
   if (typeof rawSearchPage !== "function") return []
-  const searchPage = (rawSearchPage as Function).bind(p) as (n: number) => Promise<string>
+  const searchPage = (rawSearchPage as (...args: unknown[]) => unknown).bind(p) as (n: number) => Promise<string>
 
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   const regex = new RegExp(escaped, "gi")

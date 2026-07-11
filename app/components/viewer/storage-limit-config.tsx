@@ -32,10 +32,13 @@ export function StorageLimitConfig({ valueMb, onChange, showHint, className }: S
 
   const currentGb = mbToGb(valueMb)
   const sliderValue = Math.round(Math.min(currentGb, MAX_GB))
+  const [inputRaw, setInputRaw] = React.useState(() => sliderValue.toString())
 
+  // eslint-disable react-hooks/set-state-in-effect -- syncs input field when external slider value changes
   React.useEffect(() => {
     setInputRaw(sliderValue.toString())
   }, [sliderValue])
+  // eslint-enable react-hooks/set-state-in-effect
 
   const handlePresetClick = React.useCallback((gb: number) => {
     setMode("preset")
@@ -54,7 +57,6 @@ export function StorageLimitConfig({ valueMb, onChange, showHint, className }: S
     onChange(gbToMb(v))
   }, [onChange])
 
-  const [inputRaw, setInputRaw] = React.useState("")
   const inputError = inputRaw !== "" && parseInt(inputRaw, 10) > MAX_GB
 
   const handleInputChange = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {

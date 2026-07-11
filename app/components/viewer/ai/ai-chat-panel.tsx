@@ -160,9 +160,8 @@ export function AIChatPanel({
     }
     if (waveContainerRef.current) {
       const bars = waveContainerRef.current.children
-      for (let i = 0; i < bars.length; i++) {
-        const bar = bars[i] as HTMLSpanElement
-        if (bar) bar.style.transform = "scaleY(0.25)"
+      for (const bar of bars) {
+        if (bar instanceof HTMLElement) bar.style.transform = "scaleY(0.25)"
       }
     }
   }, [])

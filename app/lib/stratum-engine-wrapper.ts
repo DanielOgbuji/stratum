@@ -10,7 +10,6 @@ export const THREE =
 export const pdfjsLib =
   typeof window !== "undefined" ? (window as any).pdfjsLib : null
 
-// @ts-ignore
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker?url"
 
 export { pdfjsWorker }

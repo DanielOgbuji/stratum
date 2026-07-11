@@ -260,6 +260,7 @@ export function useStratumViewer(
   highlight: HighlightRequest = null,
 ) {
   // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- state setter retained for future use
   const [_app, setApp] = useState<StratumAppInstance | null>(null)
   // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isReady, setIsReady] = useState(false)

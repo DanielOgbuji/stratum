@@ -23,6 +23,7 @@ describe("usePDFPageThumbnail", () => {
 
     await waitFor(() => expect(screen.getByText("ready")).toBeInTheDocument())
 
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- cast needed for .width/.height
     const canvas = screen.getByTestId("thumbnail") as HTMLCanvasElement
     expect(pdfDocument.getPage).toHaveBeenCalledWith(3)
     expect(page.render).toHaveBeenCalledOnce()

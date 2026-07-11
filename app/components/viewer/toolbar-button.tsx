@@ -8,7 +8,9 @@ import {
 
 export interface ToolbarButtonProps {
   tooltip: ReactNode
+  // eslint-disable-next-line sonarjs/no-redundant-optional -- ? needed for callers to omit prop
   variant?: ComponentProps<typeof Button>["variant"]
+  // eslint-disable-next-line sonarjs/no-redundant-optional -- ? needed for callers to omit prop
   size?: ComponentProps<typeof Button>["size"]
   onClick?: () => void
   disabled?: boolean

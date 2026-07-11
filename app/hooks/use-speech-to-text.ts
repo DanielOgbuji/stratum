@@ -142,8 +142,8 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try {
           mediaRecorderRef.current.stop()
-        } catch (_e) {
-          // ignore
+        } catch {
+          // ignore — MediaRecorder may already be stopped
         }
       }
     }
@@ -240,8 +240,8 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
         mediaRecorderRef.current.stop()
-      } catch (_e) {
-        // ignore
+      } catch {
+        // ignore — MediaRecorder may already be stopped
       }
     }
   }, [])

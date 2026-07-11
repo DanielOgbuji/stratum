@@ -33,7 +33,7 @@ export function ViewerHeader({
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
 
-  // eslint-disable-next-line local-rules/no-derived-state-in-effect -- SSR hydration gate; not derived state
+  // eslint-disable-next-line local-rules/no-derived-state-in-effect, react-hooks/set-state-in-effect -- SSR hydration gate; not derived state
   useEffect(() => { setMounted(true) }, [])
 
   const toggleTheme = useCallback(() => {
