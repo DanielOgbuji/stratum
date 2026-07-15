@@ -37,7 +37,7 @@ function CopyButton({ text }: { text: string }) {
       await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-    } catch {}
+    } catch { /* clipboard write failed — silently ignore */ }
   }
   return (
     <Button variant="ghost" size="icon-xs" onClick={handleCopy} aria-label={copied ? "Copied" : "Copy"}>

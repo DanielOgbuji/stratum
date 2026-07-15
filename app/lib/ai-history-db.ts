@@ -1,5 +1,16 @@
 import { db, type ChatMessage, type ChatSession, type Step } from "~/lib/db"
 
+export interface SaveMessageParams {
+  documentId: string
+  sessionId: string
+  role: "user" | "model"
+  content: string
+  model?: string
+  keyName?: string
+  sources?: { page: number; hasImage: boolean }[]
+  steps?: Step[]
+}
+
 export async function loadHistory(sessionId: string): Promise<ChatMessage[]> {
   if (!sessionId) return []
   try {
@@ -13,16 +24,16 @@ export async function loadHistory(sessionId: string): Promise<ChatMessage[]> {
   }
 }
 
-export async function saveMessage(
-  documentId: string,
-  sessionId: string,
-  role: "user" | "model",
-  content: string,
-  model?: string,
-  keyName?: string,
-  sources?: { page: number; hasImage: boolean }[],
-  steps?: Step[]
-): Promise<ChatMessage> {
+export async function saveMessage({
+  documentId,
+  sessionId,
+  role,
+  content,
+  model,
+  keyName,
+  sources,
+  steps,
+}: SaveMessageParams): Promise<ChatMessage> {
   const message: ChatMessage = {
     documentId,
     sessionId,
@@ -78,22 +89,24 @@ export async function createSession(
   title: string,
   customId?: string
 ): Promise<ChatSession> {
-  const id = customId ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2, 6))
+  // eslint-disable-next-line sonarjs/pseudo-random -- non-security: session ID fallback when crypto.randomUUID unavailable
+  const id = customId ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 6))
   const session: ChatSession = {
     id,
     documentId,
     title,
     createdAt: Date.now(),
     updatedAt: Date.now(),
+    lastOpenedAt: Date.now(),
   }
 
   try {
     await db.chatSessions.add(session)
-    return session
   } catch (error) {
     console.error("Failed to create chat session:", error)
-    return session
   }
+
+  return session
 }
 
 export async function deleteSession(sessionId: string): Promise<void> {
@@ -116,5 +129,14 @@ export async function renameSession(sessionId: string, title: string): Promise<v
     await db.chatSessions.update(sessionId, { title, updatedAt: Date.now() })
   } catch (error) {
     console.error("Failed to rename chat session:", error)
+  }
+}
+
+export async function touchSessionLastOpened(sessionId: string): Promise<void> {
+  if (!sessionId) return
+  try {
+    await db.chatSessions.update(sessionId, { lastOpenedAt: Date.now() })
+  } catch (error) {
+    console.error("Failed to update session lastOpenedAt:", error)
   }
 }

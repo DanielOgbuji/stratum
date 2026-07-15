@@ -33,8 +33,8 @@ export function useViewerSessionProgress(): ViewerSessionProgressResult {
       try {
         const record = await db.file.get(fingerprint)
         return record ? record.page : null
-      } catch (err) {
-        console.error("Failed to load page progress:", err)
+      } catch (error) {
+        console.error("Failed to load page progress:", error)
         return null
       }
     },
@@ -60,8 +60,8 @@ export function useViewerSessionProgress(): ViewerSessionProgressResult {
             page,
             updatedAt: Date.now(),
           })
-          .catch((err: Error) => {
-            console.error("Failed to save page progress:", err)
+          .catch((error: Error) => {
+            console.error("Failed to save page progress:", error)
           })
       }, PROGRESS_SAVE_DEBOUNCE_MS)
     },

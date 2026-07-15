@@ -70,11 +70,12 @@ export function useAiChatState({
   const highlight = useAiHighlightResolver({
     steps: speech.steps,
     currentStepIndex: speech.currentStepIndex,
+    currentPage,
   })
 
   useEffect(() => {
     if (speech.steps.length > 0) {
-      speech.steps.forEach((s) => speech.preload(s.explanation))
+      for (const s of speech.steps) void speech.preload(s.explanation)
     }
   }, [speech, speech.steps, speech.preload])
 

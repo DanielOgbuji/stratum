@@ -50,7 +50,7 @@ export function DocumentNavigationSheet({
   outline,
   pdfDocument,
   onPageSelect,
-}: DocumentNavigationSheetProps) {
+}: Readonly<DocumentNavigationSheetProps>) {
   const hasOutline = Boolean(outline?.length)
   const { isOpen, setIsOpen, activeTab, handleTabChange, handlePageSelect } =
     useDocumentNavigation({ hasOutline, onPageSelect })
@@ -60,7 +60,7 @@ export function DocumentNavigationSheet({
   }
 
   return (
-    <div className="absolute bottom-3 left-4 z-20">
+    <div className="absolute bottom-3 left-3 z-20">
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetTrigger asChild>
           <Button

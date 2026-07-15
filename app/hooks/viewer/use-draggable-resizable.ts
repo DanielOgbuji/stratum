@@ -10,22 +10,26 @@ interface Size {
   height: number
 }
 
-export function useDraggableResizable() {
-  const [position, setPosition] = React.useState<Position>({ x: 0, y: 0 })
-  const [size, setSize] = React.useState<Size>({ width: 480, height: 580 })
-  const [initialized, setInitialized] = React.useState(false)
+const unsubscribeNoop = () => undefined
+const subscribeNoop = () => unsubscribeNoop
+const getSnapshotTrue = () => true
+const getServerSnapshotFalse = () => false
 
-  // Initialize position to be centered on mount (client-side only)
-  /* eslint-disable react-hooks/set-state-in-effect -- mount-only centering logic; not derived state */
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      const defaultLeft = Math.max(20, window.innerWidth / 2 - 240)
-      const defaultTop = window.innerHeight - 580 - 64
-      setPosition({ x: defaultLeft, y: defaultTop })
-      setInitialized(true)
+export function useDraggableResizable() {
+  const [position, setPosition] = React.useState<Position>(() => {
+    if (typeof window === "undefined") return { x: 0, y: 0 }
+    return {
+      x: Math.max(20, window.innerWidth / 2 - 240),
+      y: window.innerHeight - 580 - 64,
     }
-  }, [])
-  /* eslint-enable react-hooks/set-state-in-effect */
+  })
+  const [size, setSize] = React.useState<Size>({ width: 480, height: 580 })
+
+  const initialized = React.useSyncExternalStore(
+    subscribeNoop,
+    getSnapshotTrue,
+    getServerSnapshotFalse,
+  )
 
   // Snap back to default position on viewport resize (orientation change, window resize)
   React.useEffect(() => {

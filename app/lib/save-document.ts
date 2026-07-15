@@ -33,7 +33,7 @@ export async function saveDocumentToBookshelf(
 
     await db.documents.put(docData)
     await evictStaleData()
-  } catch (err) {
-    console.error("Failed to save document to bookshelf:", err)
+  } catch (error) {
+    console.error("Failed to save document to bookshelf:", error)
   }
 }

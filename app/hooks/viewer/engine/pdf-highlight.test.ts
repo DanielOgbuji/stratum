@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { findMatchingTextItems } from "./pdf-highlight"
+import { findMatchingTextItems } from "./pdf-text-matching"
 
 describe("findMatchingTextItems", () => {
   const mockItems = [

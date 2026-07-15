@@ -2,6 +2,19 @@ import { resolveKeyName } from "./gemini-keys"
 
 export type GeminiModality = "chat" | "embed" | "speech"
 
+export interface ExecuteParams<T> {
+  modality: GeminiModality
+  estimatedTokens: number
+  fn: (
+    apiKey: string,
+    keyIndex: number,
+    keyName: string,
+    release: (actualTokens?: number) => void
+  ) => Promise<T>
+  maxRetries?: number
+  baseDelayMs?: number
+}
+
 interface UsageRecord {
   time: number
   tokens: number
@@ -91,6 +104,49 @@ export class GeminiKeyCoordinator {
     return Math.max(rpmWait, tpmWait)
   }
 
+  private findAvailableKey(
+    modality: GeminiModality,
+    estimatedTokens: number,
+    now: number
+  ): { bestTracker: KeyTracker | null; minWaitTime: number } {
+    let bestTracker: KeyTracker | null = null
+    let minWaitTime = Infinity
+
+    for (const tracker of this.trackers) {
+      const waitTime = this.getWaitTime(tracker, modality, estimatedTokens, now)
+      if (waitTime === 0) {
+        if (!bestTracker || tracker.requests[modality].length < bestTracker.requests[modality].length) {
+          bestTracker = tracker
+        }
+      } else {
+        if (waitTime < minWaitTime) {
+          minWaitTime = waitTime
+        }
+      }
+    }
+
+    return { bestTracker, minWaitTime }
+  }
+
+  private bookSlot(
+    tracker: KeyTracker,
+    modality: GeminiModality,
+    estimatedTokens: number
+  ): { key: string; keyIndex: number; keyName: string; release: (actualTokens?: number) => void } {
+    const requestTime = Date.now()
+    tracker.requests[modality].push(requestTime)
+    const tokenRecord: UsageRecord = { time: requestTime, tokens: estimatedTokens }
+    tracker.tokens[modality].push(tokenRecord)
+
+    const release = (actualTokens?: number) => {
+      if (actualTokens !== undefined) {
+        tokenRecord.tokens = actualTokens
+      }
+    }
+
+    return { key: tracker.key, keyIndex: tracker.keyIndex, keyName: tracker.keyName, release }
+  }
+
   /**
    * Acquires a rate-limit slot from the key pool.
    * If all keys are rate-limited, yields and waits until a slot opens.
@@ -105,46 +161,12 @@ export class GeminiKeyCoordinator {
 
     while (true) {
       const now = Date.now()
-      let bestTracker: KeyTracker | null = null
-      let minWaitTime = Infinity
+      const { bestTracker, minWaitTime } = this.findAvailableKey(modality, estimatedTokens, now)
 
-      // 1. Try to find a key with 0 wait time
-      for (const tracker of this.trackers) {
-        const waitTime = this.getWaitTime(tracker, modality, estimatedTokens, now)
-        if (waitTime === 0) {
-          // Found an available key immediately. Balance across keys using least requests.
-          if (!bestTracker || tracker.requests[modality].length < bestTracker.requests[modality].length) {
-            bestTracker = tracker
-          }
-        } else {
-          if (waitTime < minWaitTime) {
-            minWaitTime = waitTime
-          }
-        }
-      }
-
-      // 2. If a slot is open, book it immediately (pre-allocation)
       if (bestTracker) {
-        const keyIndex = bestTracker.keyIndex
-        const keyName = bestTracker.keyName
-        const key = bestTracker.key
-
-        // Pre-allocate slots to prevent race conditions in parallel executions
-        const requestTime = Date.now()
-        bestTracker.requests[modality].push(requestTime)
-        const tokenRecord: UsageRecord = { time: requestTime, tokens: estimatedTokens }
-        bestTracker.tokens[modality].push(tokenRecord)
-
-        const release = (actualTokens?: number) => {
-          if (actualTokens !== undefined) {
-            tokenRecord.tokens = actualTokens
-          }
-        }
-
-        return { key, keyIndex, keyName, release }
+        return this.bookSlot(bestTracker, modality, estimatedTokens)
       }
 
-      // 3. If no slot is open, wait for the shortest time a slot opens, then retry
       const sleepTime = Math.min(Math.max(50, minWaitTime), 60000)
       await new Promise((resolve) => setTimeout(resolve, sleepTime))
     }
@@ -173,18 +195,13 @@ export class GeminiKeyCoordinator {
    * Safe execution wrapper with automatic slot leasing, rate-limit waiting,
    * key rotation, and exponential backoff retry.
    */
-  async execute<T>(
-    modality: GeminiModality,
-    estimatedTokens: number,
-    fn: (
-      apiKey: string,
-      keyIndex: number,
-      keyName: string,
-      release: (actualTokens?: number) => void
-    ) => Promise<T>,
+  async execute<T>({
+    modality,
+    estimatedTokens,
+    fn,
     maxRetries = 5,
-    baseDelayMs = 1500
-  ): Promise<T> {
+    baseDelayMs = 1500,
+  }: ExecuteParams<T>): Promise<T> {
     let attempts = 0
     while (attempts < maxRetries) {
       const { key, keyIndex, keyName, release } = await this.acquireSlot(modality, estimatedTokens)
@@ -197,52 +214,85 @@ export class GeminiKeyCoordinator {
       }
       try {
         const result = await fn(key, keyIndex, keyName, safeRelease)
-        // Successful call: ensure slot is released with default/estimated count if not already done
         safeRelease()
         return result
-      } catch (err) {
+      } catch (error) {
         safeRelease(0)
 
-        const errorStr = String(err).toLowerCase()
-        const isRateLimit =
-          errorStr.includes("429") ||
-          errorStr.includes("quota") ||
-          errorStr.includes("rate limit") ||
-          errorStr.includes("503") ||
-          errorStr.includes("unavailable") ||
-          errorStr.includes("high demand") ||
-          (modality === "embed" && errorStr.includes("bad request")) // API returns 400 bad request for quota on embedding
-
-        if (isRateLimit) {
-          // Penalize the key: block it for 60 seconds from being selected
-          const tracker = this.trackers[keyIndex]
-          if (tracker) {
-            tracker.blockedUntil[modality] = Date.now() + 60000
-          }
-
-          if (attempts < maxRetries - 1) {
-            // Use a short fixed delay when fresh keys are available;
-            // only exponential backoff when all keys are exhausted
-            const cooldown = this.getCooldownInfo(modality)
-            const allBlocked = cooldown?.allBlocked
-            const delay = allBlocked
-              ? baseDelayMs * Math.pow(2, attempts)
-              : Math.min(500, baseDelayMs)
-            if (delay > 500) {
-              console.warn(`Key ${keyName} rate limited on ${modality} — all keys exhausted. Retrying in ${delay}ms...`, err)
-            } else {
-              console.warn(`Key ${keyName} rate limited on ${modality}. Rotating to next key in ${delay}ms...`, err)
-            }
-            await new Promise((r) => setTimeout(r, delay))
-            attempts++
-          } else {
-            throw err
-          }
-        } else {
-          throw err
+        if (!isRateLimitError(error, modality)) {
+          throw error
         }
+
+        penalizeKey(this.trackers[keyIndex], modality)
+
+        if (attempts >= maxRetries - 1) {
+          throw error
+        }
+
+        const cooldown = this.getCooldownInfo(modality)
+        const delay = getRetryDelay(cooldown, attempts, baseDelayMs)
+        if (allBlocked(cooldown)) {
+          logRateLimitWarningAllKeysExhausted(keyName, modality, delay, error)
+        } else {
+          logRateLimitWarningRotating(keyName, modality, delay, error)
+        }
+        await new Promise((r) => setTimeout(r, delay))
+        attempts++
       }
     }
     throw new Error(`Execution failed after ${maxRetries} coordinated rate-limiting attempts.`)
   }
+}
+
+function isRateLimitError(err: unknown, modality: GeminiModality): boolean {
+  const errorStr = String(err).toLowerCase()
+  return (
+    errorStr.includes("429") ||
+    errorStr.includes("quota") ||
+    errorStr.includes("rate limit") ||
+    errorStr.includes("503") ||
+    errorStr.includes("unavailable") ||
+    errorStr.includes("high demand") ||
+    (modality === "embed" && errorStr.includes("bad request"))
+  )
+}
+
+function penalizeKey(tracker: KeyTracker | undefined, modality: GeminiModality): void {
+  if (tracker) {
+    tracker.blockedUntil[modality] = Date.now() + 60000
+  }
+}
+
+function allBlocked(
+  cooldown: { allBlocked: boolean; earliestUnblockMs: number } | null
+): boolean {
+  return cooldown?.allBlocked === true
+}
+
+function getRetryDelay(
+  cooldown: { allBlocked: boolean; earliestUnblockMs: number } | null,
+  attempts: number,
+  baseDelayMs: number
+): number {
+  return allBlocked(cooldown)
+    ? baseDelayMs * Math.pow(2, attempts)
+    : Math.min(500, baseDelayMs)
+}
+
+function logRateLimitWarningAllKeysExhausted(
+  keyName: string,
+  modality: GeminiModality,
+  delay: number,
+  err: unknown
+): void {
+  console.warn(`Key ${keyName} rate limited on ${modality} — all keys exhausted. Retrying in ${delay}ms...`, err)
+}
+
+function logRateLimitWarningRotating(
+  keyName: string,
+  modality: GeminiModality,
+  delay: number,
+  err: unknown
+): void {
+  console.warn(`Key ${keyName} rate limited on ${modality}. Rotating to next key in ${delay}ms...`, err)
 }

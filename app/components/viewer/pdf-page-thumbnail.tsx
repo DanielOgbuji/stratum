@@ -15,7 +15,7 @@ export function PDFPageThumbnail({
   pageNumber,
   isActive,
   onClick,
-}: PDFPageThumbnailProps) {
+}: Readonly<PDFPageThumbnailProps>) {
   const { canvasRef, loading, error } = usePDFPageThumbnail(
     pdfDocument,
     pageNumber

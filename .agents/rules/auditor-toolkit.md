@@ -12,15 +12,15 @@ A process checklist for auditing React 19 code. Each rule maps to an ESLint rule
 
 | # | Rule | Automation | Rule / Entry |
 |---|------|-----------|-------------|
-| 1 | AST Dependency Mapping — every reactive var in `useEffect` must be in its dep array | ✅ Automated | `react-hooks/exhaustive-deps` / 2.1 |
-| 2 | Stale Closure Detection — empty dep `[]` with outer mutable refs is stale | ✅ Automated | `react-hooks/exhaustive-deps` / 2.1–2.2 |
-| 3 | Zero Linter Bypasses — no `eslint-disable-next-line react-hooks/exhaustive-deps` | ✅ Automated | `no-restricted-comments` bans the pattern |
+| 1 | AST Dependency Mapping — every reactive var in `useEffect` must be in its dep array | ✅ Automated | `@eslint-react/exhaustive-deps` / 2.1 |
+| 2 | Stale Closure Detection — empty dep `[]` with outer mutable refs is stale | ✅ Automated | `@eslint-react/exhaustive-deps` / 2.1–2.2 |
+| 3 | Zero Linter Bypasses — no `eslint-disable-next-line react-hooks/exhaustive-deps` | ✅ Automated | `local-rules/no-restricted-disable` bans the pattern |
 | 4 | Helper-in-Closure — single-use helpers belong inside the effect | ❌ Manual | Refactor inline |
-| 5 | React 19 Actions — use `useActionState`, not manual `useState` chains | ❌ Manual | Toolkit 2.13 |
+| 5 | React 19 Actions — use `useActionState`, not manual `useState` chains | ✅ Automated | `@eslint-react/dom-no-use-form-state` / Toolkit 2.13 |
 | 6 | React 19 Optimistic UI — use `useOptimistic` for optimistic updates | ❌ Manual | Toolkit 2.14 |
 | 7 | Derived State — compute during render, not in effects | ✅ Automated | `local-rules/no-derived-state-in-effect` (best-effort) / Toolkit 2.3 |
 | 8 | Invisible State → `useRef` — non-rendering state belongs in refs | ✅ Automated | `local-rules/no-invisible-state` (best-effort) / Toolkit 2.9 |
-| 9 | Inline Objects in Props — creates new refs every render, defeats memo | ✅ Automated | `react/jsx-no-constructed-context-values` / 3.11 |
+| 9 | Inline Objects in Props — creates new refs every render, defeats memo | ✅ Automated | `@eslint-react/no-unstable-context-value` / 3.11 |
 | 10 | Redundant `useCallback` — native HTML elements don't benefit | ✅ Automated | `local-rules/no-redundant-usecallback-native` (best-effort) / Toolkit 2.6 |
 | 11 | Context Granularity — split fast-changing state from static values | ❌ Manual | Toolkit 3.9, 12.4 |
 | 12 | URL-Driven State — filters/pagination belong in search params | ❌ Manual | Toolkit 4.5 |
@@ -28,11 +28,15 @@ A process checklist for auditing React 19 code. Each rule maps to an ESLint rule
 | 14 | No Blocking Await — stream promises via `<Suspense>` + `use()` | ❌ Manual | Toolkit 2.12 |
 | 15 | Consolidated Query Config — centralize query keys and fetchers | ❌ Manual | Architecture review |
 | 16 | No Swallowed Errors — errors must bubble, not get caught silently | ✅ Automated | `@typescript-eslint/no-floating-promises` |
-| 17 | Subscription Cleanup — every listener/WS/interval needs cleanup return | ✅ Automated | `react-hooks/exhaustive-deps` / 2.11 |
+| 17 | Subscription Cleanup — every listener/WS/interval/fetch needs cleanup | ✅ Automated | `@eslint-react/web-api-no-leaked-*` rules / 2.16 |
 | 18 | Hook Composition — compound hooks over render props | ❌ Manual | Architecture review |
-| 19 | Minimize `useImperativeHandle` — only for DOM focus/scroll | ✅ Automated | `no-restricted-syntax` bans usage |
+| 19 | Minimize `useImperativeHandle` / `forwardRef` — use ref-as-prop instead | ✅ Automated | `no-restricted-syntax` + `@eslint-react/no-forward-ref` (React 19) |
 | 20 | Component Decoupling — split monoliths via compound components | ✅ Automated | `sonarjs/cognitive-complexity`, `max-lines`, `max-lines-per-function` / 3.12, 11.4 |
 | 21 | Domain Co-location — group by feature, not file type | ✅ Automated | `import-x/no-restricted-paths` blocks cross-feature imports |
+| 22 | Naming Conventions — Context/Ref/Id naming consistency | ✅ Automated | `@eslint-react/naming-convention-*` rules |
+| 23 | Purity — components/hooks must not call impure functions during render | ✅ Automated | `@eslint-react/purity` |
+| 24 | Error Boundaries — validate error boundary usage | ✅ Automated | `@eslint-react/error-boundaries` |
+| 25 | React 19 Migration — forwardRef, Context.Provider, useContext, useFormState | ✅ Automated | `@eslint-react/no-forward-ref`, `no-context-provider`, `no-use-context`, `dom-no-use-form-state` (auto-fix) |
 
 ### 0.2 Audit Process
 
@@ -40,12 +44,14 @@ Before approving code:
 
 1. **`npm run lint`** — fix all errors before manual review
 2. **Check dep arrays** — verify every reactive value is listed in `useEffect`/`useMemo`/`useCallback`
-3. **Search `eslint-disable`** — automated by `no-restricted-comments`
+3. **Search `eslint-disable`** — automated by `local-rules/no-restricted-disable`
 4. **Scan `useState` → `useRef`** — timer IDs, subscription handles that don't need rendering
 5. **Check context consumers** — fast-changing values split from static ones?
-6. **Verify subscription cleanup** — every `addEventListener`/`setInterval` has a return cleanup
+6. **Verify subscription cleanup** — `web-api-no-leaked-*` rules auto-detect missing cleanup for event listeners, fetch, intervals, timeouts, observers
 7. **Audit component size** — any file > 300 lines or function > 80 lines? Split it (`max-lines`, `max-lines-per-function`).
 8. **Check file organization** — feature files co-located or scattered in `/components`?
+9. **React 19 migration** — `no-forward-ref`, `no-context-provider`, `no-use-context`, `dom-no-use-form-state` auto-fix deprecated patterns
+10. **Naming conventions** — `naming-convention-*` rules enforce consistent Context/Ref/Id naming
 
 ---
 
@@ -843,6 +849,38 @@ function List({ items }: { items: Item[] }) {
 
 ---
 
+### 2.16 Web API Resource Leaks
+
+**Bad:**
+
+```ts
+useEffect(() => {
+  const timer = setTimeout(() => setData(result), 1000)
+  // no cleanup — timer leaks if component unmounts
+}, [])
+```
+
+**Good:**
+
+```ts
+useEffect(() => {
+  const timer = setTimeout(() => setData(result), 1000)
+  return () => clearTimeout(timer)
+}, [])
+```
+
+**Why:** Every `setTimeout`, `setInterval`, `addEventListener`, `fetch`, `IntersectionObserver`, and `ResizeObserver` created in a component or hook must have a corresponding cleanup. Leaked resources cause memory leaks, duplicate handlers, and stale state — especially in development with Strict Mode double-mounting.
+
+**Rules (all ✅ Automated):**
+- `@eslint-react/web-api-no-leaked-timeout` — setTimeout ↔ clearTimeout
+- `@eslint-react/web-api-no-leaked-interval` — setInterval ↔ clearInterval
+- `@eslint-react/web-api-no-leaked-event-listener` — addEventListener ↔ removeEventListener
+- `@eslint-react/web-api-no-leaked-fetch` — fetch ↔ AbortController
+- `@eslint-react/web-api-no-leaked-intersection-observer` — IntersectionObserver ↔ disconnect()
+- `@eslint-react/web-api-no-leaked-resize-observer` — ResizeObserver ↔ disconnect()
+
+---
+
 ## 3. React Component Design
 
 ### 3.1 `React.FC` / `FunctionComponent` Typing
@@ -1075,13 +1113,13 @@ const config = useMemo(() => ({ key: value }), [value]);
 
 ---
 
-### 3.12 Huge Components (>500 Lines)
+### 3.12 Huge Components (>300 Lines)
 
 **Bad:**
 
 ```ts
 function Page() {
-  // 600 lines of JSX, state, effects, handlers...
+  // 400 lines of JSX, state, effects, handlers...
 }
 ```
 

@@ -48,7 +48,7 @@ export function BookshelfCardGrid({
   fileMissing,
   onOpen,
   onDelete,
-}: BookshelfCardGridProps) {
+}: Readonly<BookshelfCardGridProps>) {
   return (
     <Card className="group relative w-full gap-0 overflow-hidden p-0 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
       <CardHeader className="flex flex-row items-center justify-between gap-3 px-6 pt-6 pb-5">
@@ -125,17 +125,20 @@ export function BookshelfCardGrid({
           {timeLeft}
         </span>
         <div className="flex items-center gap-2 shrink-0">
-          <ConfirmDeleteDialog onConfirm={onDelete}>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-9 rounded-full hover:bg-destructive/20 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20"
-              onClick={(e) => e.stopPropagation()}
-              aria-label="Delete document"
-            >
-              <TrashIcon className="size-4" />
-            </Button>
-          </ConfirmDeleteDialog>
+          <ConfirmDeleteDialog
+            onConfirm={onDelete}
+            renderTrigger={({ onClick }) => (
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-9 rounded-full hover:bg-destructive/20 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20"
+                onClick={onClick}
+                aria-label="Delete document"
+              >
+                <TrashIcon className="size-4" />
+              </Button>
+            )}
+          />
           <Button
             size="icon"
             className="size-9 rounded-full"

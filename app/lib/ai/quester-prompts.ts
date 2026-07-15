@@ -171,7 +171,7 @@ export function compressMessages(
 
     const userMsg = messages[i]
     const modelMsg = messages[i + 1]
-    lastQuestion = userMsg.content.substring(0, 120)
+    lastQuestion = userMsg.content.slice(0, 120)
 
     const pageRefs = modelMsg.content.match(/page\s+(\d+)/gi) ?? []
     for (const ref of pageRefs) {
@@ -244,7 +244,7 @@ export function buildAnswerSystemInstruction({
     "     } // Optional: Include only if you need visual/image context of a page you do not currently have\n" +
     "   }\n" +
     "1. FETCH MISSING PAGES FIRST: Before answering, check if you have enough context. If the <Context> does not contain the definitions, formulas, or explanations needed to answer properly, IMMEDIATELY call `retrieve_pages` with the relevant page numbers. NEVER answer with \"the text does not contain\" or \"I will now fetch\" — just call the tool and get the data, then answer properly on the next turn.\n" +
-    "2. EXACT HIGHLIGHT VERBATIMS: If highlight is not empty, the snippet MUST be a verbatim, word-for-word copy of text that exists on that page in the provided <Context>. Do not paraphrase, summarize, or edit punctuation. Use an empty string \"\" if no highlight is needed. CRITICAL: The 'highlight' field MUST be 100% plain text verbatim from the context. Never use LaTeX math ($...$ or $$...$$), markdown (**...**), or formatting characters inside the 'highlight' field. Copy the text exactly as it appears in <Context>, including plain representations of formulas.\n" +
+    "2. EXACT HIGHLIGHT VERBATIMS: If highlight is not empty, the snippet MUST be a verbatim, word-for-word copy of text that exists on that page in the provided <Context>. Do not paraphrase, summarize, or edit punctuation. Use an empty string \"\" if no highlight is needed. CRITICAL: The 'highlight' field MUST be 100% plain text verbatim from the context. Never use LaTeX math ($...$ or $$...$$), markdown (**...**), or formatting characters inside the 'highlight' field. Copy the text exactly as it appears in <Context>, including plain representations of formulas. PAGE NUMBER VERIFICATION: After locating the verbatim text, scan backwards in <Context> to find the nearest `[Page N ...]` header that precedes that text — the `page` field in your JSON MUST equal that page number N. Never assign a page number that differs from the page header your highlight text appears under.\n" +
     "3. TARGET CORE CONCEPTS & FORMULAS: Do not highlight generic phrases or random sentences. Every step's highlight MUST target the most critical and specific formula, definition, key quote, or equation being discussed. It must be the exact text representing that mathematical concept or core idea as it appears in <Context>.\n" +
     "4. SPECIFIC LABELS & MATH BLOCKS: If the step discusses a formula (e.g. 'y = mx + c') or a question part (e.g. 'part (b)'), you MUST highlight that exact formula block or label as it appears on the page. Ensure your highlights are highly relevant and visually direct the user to the precise concept on the page.\n" +
     "5. MULTI-PAGE RETRIEVAL & PERSISTENT SEARCH: You have access to the text content of the requested pages (under 'Provided Text Content for Reference'). If the question is about the document but the relevant text is missing from the provided context, you MUST request different pages using 'requestPages' to keep searching. Do NOT give up after one attempt. If the provided text looks like an index, glossary, or appendix (entries with page numbers like 'adhesion, 340' or 'see page 120'), extract the referenced page numbers and request those content pages. Use the Table of Contents to identify likely chapters. You can make multiple rounds of page requests — keep narrowing your search until you find the answer. If the term is genuinely not in the document, provide a helpful response using your general knowledge, clearly indicating it is from general knowledge and not the document. You MUST answer using the information from the pages when available, generating steps that navigate the user to those pages. Never state that you cannot answer without the user turning the page; guide them automatically.\n" +
@@ -286,74 +286,104 @@ export function createGeminiContents(
   ]
 }
 
-export function sanitizeJsonString(jsonString: string): string {
-  if (!jsonString) return jsonString
-  const start = jsonString.indexOf("{")
-  if (start === -1) return jsonString
+const KNOWN_LATEX_COMMANDS: Record<string, string[]> = {
+  n: [
+    "nabla", "nearrow", "newline", "node", "normalsize", "num", "number",
+    "neg", "neq", "ni", "not", "notin", "nsub", "nsubset", "nsupset", "ncong",
+    "nparallel", "nsim", "nsimeq", "nexist", "nexists", "nleftarrow", "nrightarrow",
+  ],
+  t: [
+    "theta", "times", "tan", "tilde", "text", "triangle", "tau", "tfrac", "top", "to",
+    "textbf", "textit", "texttt", "textsf", "textrm", "tiny", "tr", "trace", "transpose",
+    "triangledown", "triangleleft", "triangleright", "twoheadleftarrow", "twoheadrightarrow", "tag", "tbinom",
+  ],
+  r: [
+    "rho", "right", "rightarrow", "real", "rangle", "rfloor", "rceil", "raw", "ref",
+    "rbrace", "re", "Rightarrow", "rightarrowtail", "rightharpoondown", "rightharpoonup",
+    "rightleftarrows", "rightrightarrows", "rightsquigarrow", "rtimes", "root",
+  ],
+  b: [
+    "beta", "bar", "begin", "box", "bold", "boldsymbol", "bullet", "boundary",
+    "backprime", "backsim", "backsimeq", "backslash", "barwedge", "mathbf", "mathcal",
+    "mathrm", "mathsf", "big", "Big", "bigg", "Bigg", "bigcap", "bigcirc", "bigcup",
+    "bigl", "Bigl", "bigm", "Bigm", "bigodot", "bigoplus", "bigotimes", "bigr", "Bigr",
+    "bigsqcup", "bigstar", "bigtriangledown", "bigtriangleup", "biguplus", "bigvee", "bigwedge",
+    "binom", "bmod", "bot", "bowtie", "boxdot", "boxminus", "boxplus", "boxtimes", "breve", "bumpeq",
+  ],
+  f: [
+    "frac", "forall", "f", "flat", "fourier", "fallingdotseq", "fbox", "footnotesize", "frown",
+  ],
+}
+
+function isKnownLatexCommand(cmd: string): boolean {
+  const lower = cmd.toLowerCase()
+  const firstChar = lower[0]
+  if (firstChar in KNOWN_LATEX_COMMANDS) {
+    return KNOWN_LATEX_COMMANDS[firstChar].includes(lower)
+  }
+  return false
+}
+
+function escapeLatexCommand(match: string, cmd: string): string {
+  const firstChar = cmd[0]
+  if (["n", "t", "r", "b", "f"].includes(firstChar)) {
+    const restOfWord = cmd.slice(1)
+    if (restOfWord.length === 0) return match
+    if (isKnownLatexCommand(cmd)) return "\\\\" + cmd
+    return "\\" + firstChar + restOfWord
+  }
+  if (/^[uU][0-9a-fA-F]{4}/.test(cmd)) return match
+  return "\\\\" + cmd
+}
+
+function processCharState(
+  ch: string,
+  inString: boolean,
+  escape: boolean
+): { inString: boolean; escape: boolean; skip: boolean } {
+  if (escape) return { inString, escape: false, skip: true }
+  if (ch === "\\" && inString) return { inString, escape: true, skip: true }
+  if (ch === '"') return { inString: !inString, escape, skip: true }
+  if (inString) return { inString, escape, skip: true }
+  return { inString, escape, skip: false }
+}
+
+function trackBracketDepth(jsonString: string, start: number): number {
   let depth = 0
   let inString = false
   let escape = false
-  let end = -1
+
   for (let i = start; i < jsonString.length; i++) {
     const ch = jsonString[i]
-    if (escape) { escape = false; continue }
-    if (ch === "\\" && inString) { escape = true; continue }
-    if (ch === '"') { inString = !inString; continue }
-    if (inString) continue
+    const state = processCharState(ch, inString, escape)
+    inString = state.inString
+    escape = state.escape
+    if (state.skip) continue
     if (ch === "{") depth++
-    else if (ch === "}") {
-      depth--
-      if (depth === 0) { end = i; break }
-    }
+    else if (ch === "}" && --depth === 0) return i
   }
-  if (end === -1) {
-    end = jsonString.lastIndexOf("}")
-    if (end <= start) return jsonString
-  }
-  const cleanStr = jsonString.substring(start, end + 1)
-  return cleanStr
-    // 1. Escape LaTeX commands (e.g. \frac, \theta, \alpha) which would otherwise be treated as invalid escapes or bad control chars (like \f, \t)
-    .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1: string) => {
-      const firstChar = p1[0]
-      if (["n", "t", "r", "b", "f"].includes(firstChar)) {
-        const knownLatexCommands = [
-          // n
-          "nabla", "nearrow", "newline", "node", "normalsize", "num", "number",
-          "neg", "neq", "ni", "not", "notin", "nsub", "nsubset", "nsupset", "ncong",
-          "nparallel", "nsim", "nsimeq", "nexist", "nexists", "nleftarrow", "nrightarrow",
-          // t
-          "theta", "times", "tan", "tilde", "text", "triangle", "tau", "tfrac", "top", "to",
-          "textbf", "textit", "texttt", "textsf", "textrm", "tiny", "tr", "trace", "transpose",
-          "triangledown", "triangleleft", "triangleright", "twoheadleftarrow", "twoheadrightarrow", "tag", "tbinom",
-          // r
-          "rho", "right", "rightarrow", "real", "rangle", "rfloor", "rceil", "raw", "ref",
-          "rbrace", "re", "Rightarrow", "rightarrowtail", "rightharpoondown", "rightharpoonup",
-          "rightleftarrows", "rightrightarrows", "rightsquigarrow", "rtimes", "root",
-          // b
-          "beta", "bar", "begin", "box", "bold", "boldsymbol", "bullet", "boundary",
-          "backprime", "backsim", "backsimeq", "backslash", "barwedge", "mathbf", "mathcal",
-          "mathrm", "mathsf", "big", "Big", "bigg", "Bigg", "bigcap", "bigcirc", "bigcup",
-          "bigl", "Bigl", "bigm", "Bigm", "bigodot", "bigoplus", "bigotimes", "bigr", "Bigr",
-          "bigsqcup", "bigstar", "bigtriangledown", "bigtriangleup", "biguplus", "bigvee", "bigwedge",
-          "binom", "bmod", "bot", "bowtie", "boxdot", "boxminus", "boxplus", "boxtimes", "breve", "bumpeq",
-          // f
-          "frac", "forall", "f", "flat", "fourier", "fallingdotseq", "fbox", "footnotesize", "frown"
-        ]
-        const restOfWord = p1.slice(1)
-        if (restOfWord.length === 0) {
-          return match
-        }
-        if (knownLatexCommands.includes(p1.toLowerCase())) {
-          return "\\\\" + p1
-        }
-        return "\\" + firstChar + restOfWord
-      }
+  return -1
+}
 
-      if (/^[uU][0-9a-fA-F]{4}/.test(p1)) {
-        return match
-      }
-      return "\\\\" + p1
-    })
-    // 2. Escape any other backslashes that are not valid JSON escape sequences (e.g., \$, \{, \])
+function findJsonBounds(jsonString: string): { start: number; end: number } | null {
+  const start = jsonString.indexOf("{")
+  if (start === -1) return null
+
+  const end = trackBracketDepth(jsonString, start)
+  if (end === -1) {
+    const fallback = jsonString.lastIndexOf("}")
+    if (fallback <= start) return null
+    return { start, end: fallback }
+  }
+  return { start, end }
+}
+
+export function sanitizeJsonString(jsonString: string): string {
+  if (!jsonString) return jsonString
+  const bounds = findJsonBounds(jsonString)
+  if (!bounds) return jsonString
+  const cleanStr = jsonString.slice(bounds.start, bounds.end + 1)
+  return cleanStr
+    .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1: string) => escapeLatexCommand(match, p1))
     .replace(/(?<!\\)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, "\\\\")
 }

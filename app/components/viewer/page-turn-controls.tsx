@@ -25,7 +25,7 @@ function PageTurnButton({
   label,
   onClick,
   children,
-}: PageTurnButtonProps) {
+}: Readonly<PageTurnButtonProps>) {
   return (
     <button
       disabled={disabled}
@@ -50,7 +50,7 @@ export function PageTurnControls({
   zoomValue,
   onPrevPage,
   onNextPage,
-}: PageTurnControlsProps) {
+}: Readonly<PageTurnControlsProps>) {
   if (!isReady || pageCount <= 1 || zoomValue > 1) {
     return null
   }

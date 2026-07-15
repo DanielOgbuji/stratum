@@ -4,10 +4,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { ScrollArea } from "~/components/ui/scroll-area"
 import { Button } from "~/components/ui/button"
 import type { ViewerOptions } from "~/hooks/use-stratum-viewer"
-import { GearIcon, BookOpenIcon, RulerIcon } from "@phosphor-icons/react"
+import { GearIcon, BookOpenIcon, RulerIcon, BooksIcon } from "@phosphor-icons/react"
 import { SettingsGeneral } from "./settings-general"
 import { SettingsFlipbook } from "./settings-flipbook"
 import { SettingsTesting } from "./settings-testing"
+import { LibrarySection } from "./settings/library-section"
 
 interface SettingsDialogProps {
   open: boolean
@@ -16,6 +17,9 @@ interface SettingsDialogProps {
   isRTL: boolean
   pageCount: number
   onClose: () => void
+  userName: string
+  onUserNameChange: (name: string) => void
+  onStorageSaved?: () => void
 }
 
 let _lastSettingsTab = "general"
@@ -27,8 +31,12 @@ export function SettingsDialog({
   isRTL: _isRTL,
   pageCount: _pageCount,
   onClose,
-}: SettingsDialogProps) {
+  userName,
+  onUserNameChange,
+  onStorageSaved,
+}: Readonly<SettingsDialogProps>) {
   const [activeTab, setActiveTab] = React.useState(_lastSettingsTab)
+
   const handleTabChange = React.useCallback((value: string) => {
     _lastSettingsTab = value
     setActiveTab(value)
@@ -75,6 +83,11 @@ export function SettingsDialog({
                 <span><RulerIcon /> Render</span>
               </Button>
             </TabsTrigger>
+            <TabsTrigger value="library" className="h-auto flex-none py-0! px-2">
+              <Button asChild className="w-full justify-start gap-3" variant="ghost">
+                <span><BooksIcon /> Library</span>
+              </Button>
+            </TabsTrigger>
           </TabsList>
           <ScrollArea className="flex-1 bg-muted/20">
             <div className="p-6">
@@ -88,6 +101,13 @@ export function SettingsDialog({
                 <SettingsTesting
                   options={options}
                   onChange={onChange}
+                />
+              </TabsContent>
+              <TabsContent value="library">
+                <LibrarySection
+                  userName={userName}
+                  onUserNameChange={onUserNameChange}
+                  onStorageSaved={onStorageSaved}
                 />
               </TabsContent>
             </div>

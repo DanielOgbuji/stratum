@@ -10,12 +10,12 @@ import {
 } from "~/components/ui/select"
 import { SettingsSection } from "~/components/viewer/settings-controls"
 
-interface SettingsTestingProps extends SettingsTabProps {}
+type SettingsTestingProps = SettingsTabProps
 
 export function SettingsTesting({
   options,
   onChange,
-}: SettingsTestingProps) {
+}: Readonly<SettingsTestingProps>) {
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection title="Engine context">

@@ -6,9 +6,9 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function useInstallPrompt() {
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [canInstall, setCanInstall] = useState(false)
 
   useEffect(() => {

@@ -22,7 +22,7 @@ interface ClearAnimationRefs {
 // ── helpers copied verbatim from the gallery source ───────────────────────
 
 function readNum(name: string, fb: number): number {
-  const v = parseFloat(
+  const v = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue(name)
   )
   return Number.isFinite(v) ? v : fb
@@ -38,7 +38,7 @@ function readEase(name: string, fb: string): string {
 function makeEase(ease: string): (t: number) => number {
   const m = /cubic-bezier\s*\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i.exec(ease)
   if (!m) return (t) => t
-  const [x1, y1, x2, y2] = [m[1], m[2], m[3], m[4]].map(parseFloat)
+  const [x1, y1, x2, y2] = [m[1], m[2], m[3], m[4]].map(Number.parseFloat)
   const cx = 3 * x1,  bx = 3 * (x2 - x1) - cx,  ax = 1 - cx - bx
   const cy = 3 * y1,  by = 3 * (y2 - y1) - cy,  ay = 1 - cy - by
   const sX = (s: number) => ((ax * s + bx) * s + cx) * s
@@ -120,13 +120,13 @@ export function useClearAnimation({
   placeholderRef,
   glowRef,
 }: ClearAnimationRefs) {
-  const isClearing = useRef(false)
+  const isClearingRef = useRef(false)
   const rafRef     = useRef<number | undefined>(undefined)
 
   const cancelClear = useCallback(() => {
     if (rafRef.current !== undefined) cancelAnimationFrame(rafRef.current)
     rafRef.current = undefined
-    if (!isClearing.current) return
+    if (!isClearingRef.current) return
     const wrap   = wrapperRef.current
     const mirror = mirrorRef.current
     const fakePh = placeholderRef.current
@@ -139,7 +139,7 @@ export function useClearAnimation({
       mirror.textContent = ""
     }
     if (glow) { glow.style.cssText = "" }
-    isClearing.current = false
+    isClearingRef.current = false
   }, [wrapperRef, mirrorRef, placeholderRef, glowRef])
 
   const triggerClear = useCallback(
@@ -149,12 +149,12 @@ export function useClearAnimation({
       const fakePh = placeholderRef.current
       const glow   = glowRef.current
       if (!wrap || !mirror || !fakePh || !glow) return
-      if (isClearing.current || !query) return
+      if (isClearingRef.current || !query) return
 
-      isClearing.current = true
+      isClearingRef.current = true
 
       // Populate mirror with NBSP-normalised text (gallery: .replace(/ /g, "\u00a0"))
-      // eslint-disable-next-line react-compiler/react-compiler -- DOM manipulation via ref, not prop mutation
+      // eslint-disable-next-line react-compiler/react-compiler -- intentional imperative DOM mutation for animation
       mirror.textContent = query.replace(/ /g, "\u00a0")
 
       // Build gradient stack (must happen before we read wrap width from layout)
@@ -231,7 +231,7 @@ export function useClearAnimation({
           mirror.textContent  = ""
           glow.style.opacity  = "0"
           glow.style.background = ""
-          isClearing.current  = false
+          isClearingRef.current  = false
           onDone?.()
         }
       }

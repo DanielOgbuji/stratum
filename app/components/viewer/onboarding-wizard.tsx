@@ -13,7 +13,7 @@ interface OnboardingWizardProps {
   onStepChange?: (step: number) => void
 }
 
-export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: OnboardingWizardProps) {
+export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Readonly<OnboardingWizardProps>) {
   const [step, setStep] = React.useState(0)
   const [limitMb, setLimitMb] = React.useState(DEFAULT_LIMIT_MB)
   const [name, setName] = React.useState("")
@@ -145,6 +145,7 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Onb
               <div className="flex items-center justify-center py-8">
                 <input
                   autoFocus={step === 2}
+                  name="userName"
                   value={name}
                   onChange={handleNameChange}
                   onKeyDown={handleKeyDown}

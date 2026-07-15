@@ -1,42 +1,23 @@
 import { useCallback } from "react"
-import { Button } from "~/components/ui/button"
 import { Separator } from "~/components/ui/separator"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  TooltipProvider,
-} from "~/components/ui/tooltip"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu"
-import { cn } from "~/lib/utils"
+import { TooltipProvider } from "~/components/ui/tooltip"
 import {
   CaretLeftIcon,
   CaretRightIcon,
-  CaretDoubleLeftIcon,
-  CaretDoubleRightIcon,
   MagnifyingGlassPlusIcon,
   MagnifyingGlassMinusIcon,
-  CameraIcon,
-  VideoCameraIcon,
   PlayIcon,
   PauseIcon,
-  CornersOutIcon,
   SpeakerHighIcon,
   SpeakerXIcon,
-  DotsThreeIcon,
-  ArrowFatLineUpIcon,
-  ArrowFatLineDownIcon,
-  EyeSlashIcon,
   SparkleIcon,
+  CursorTextIcon,
 } from "@phosphor-icons/react"
 import { useAutoPlay } from "~/hooks/use-autoplay"
 import { ToolbarButton } from "./toolbar-button"
 import { PageForm } from "./page-form"
+import { ToolbarUtilitiesMenu } from "./toolbar-utilities-menu"
+import { ToolbarPositionSwitcher } from "./toolbar-position-switcher"
 
 interface ViewerToolbarProps {
   currentPage: number
@@ -65,6 +46,9 @@ interface ViewerToolbarProps {
   // AI
   isAiOpen?: boolean
   onToggleAi?: () => void
+  // Select mode
+  isSelectMode?: boolean
+  onToggleSelectMode?: () => void
 }
 
 // ─── Fullscreen helper ────────────────────────────────────────────────────────
@@ -95,6 +79,8 @@ export function ViewerToolbar({
   onPositionChange,
   isAiOpen,
   onToggleAi,
+  isSelectMode,
+  onToggleSelectMode,
 }: Readonly<ViewerToolbarProps>) {
   const { isPlaying, toggleAutoPlay } = useAutoPlay(onNextPage)
   const toggleFullscreen = useCallback(() => {
@@ -113,7 +99,7 @@ export function ViewerToolbar({
         className="viewer-toolbar absolute left-1/2 z-10 flex h-10 max-w-[95%] -translate-x-1/2 scrollbar-none items-center gap-1 overflow-x-auto bg-popover/80 px-1 whitespace-nowrap text-popover-foreground ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot=separator]:bg-foreground/8"
         style={{
           bottom: controlsPosition === "top" ? "auto" : "12px",
-          top: controlsPosition === "top" ? "12px" : "auto",
+          top: controlsPosition === "top" ? "calc(3.0625rem + 12px)" : "auto",
         }}
       >
         {/* ── Navigation ── */}
@@ -184,58 +170,30 @@ export function ViewerToolbar({
 
         <Separator orientation="vertical" />
 
+        {/* ── Select text ── */}
+        <ToolbarButton
+          tooltip={isSelectMode ? "Exit text selection mode" : "Select text"}
+          onClick={onToggleSelectMode}
+          variant={isSelectMode ? "secondary" : "ghost"}
+        >
+          <CursorTextIcon />
+        </ToolbarButton>
+
+        <Separator orientation="vertical" />
+
         {/* ── Utilities dropdown ── */}
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <DotsThreeIcon weight="bold" />
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>More actions</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent
-            align="center"
-            side={controlsPosition === "top" ? "bottom" : "top"}
-          >
-            <DropdownMenuItem
-              onClick={onFirstPage}
-              disabled={!isReady || currentPage <= 1}
-            >
-              <CaretDoubleLeftIcon className="mr-2 h-4 w-4" />
-              First page
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={onLastPage}
-              disabled={!isReady || currentPage >= pageCount}
-            >
-              <CaretDoubleRightIcon className="mr-2 h-4 w-4" />
-              Last page
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onTakeScreenshot} disabled={!isReady}>
-              <CameraIcon className="mr-2 h-4 w-4" />
-              Screenshot (Alt+Q)
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={onStartRecording}
-              disabled={!isReady || recordingStatus !== "idle"}
-              className={cn(
-                recordingStatus === "recording" && "text-destructive"
-              )}
-            >
-              <VideoCameraIcon className="mr-2 h-4 w-4" />
-              {recordingStatus === "idle"
-                ? "Record loop (Alt+R)"
-                : "Recording…"}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={toggleFullscreen}>
-              <CornersOutIcon className="mr-2 h-4 w-4" />
-              Fullscreen
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ToolbarUtilitiesMenu
+          isReady={isReady}
+          currentPage={currentPage}
+          pageCount={pageCount}
+          onFirstPage={onFirstPage}
+          onLastPage={onLastPage}
+          onTakeScreenshot={onTakeScreenshot}
+          onStartRecording={onStartRecording}
+          recordingStatus={recordingStatus}
+          controlsPosition={controlsPosition}
+          toggleFullscreen={toggleFullscreen}
+        />
 
         <Separator orientation="vertical" />
 
@@ -252,39 +210,10 @@ export function ViewerToolbar({
         <Separator orientation="vertical" />
 
         {/* ── Position switcher ── */}
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  {controlsPosition === "top" ? (
-                    <ArrowFatLineUpIcon />
-                  ) : (
-                    <ArrowFatLineDownIcon />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>Toolbar position</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent
-            align="center"
-            side={controlsPosition === "top" ? "bottom" : "top"}
-          >
-            <DropdownMenuItem onClick={() => onPositionChange?.("top")}>
-              <ArrowFatLineUpIcon className="mr-2 h-4 w-4" />
-              Move to top
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onPositionChange?.("bottom")}>
-              <ArrowFatLineDownIcon className="mr-2 h-4 w-4" />
-              Move to bottom
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onPositionChange?.("hidden")}>
-              <EyeSlashIcon className="mr-2 h-4 w-4" />
-              Hide toolbar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ToolbarPositionSwitcher
+          controlsPosition={controlsPosition}
+          onPositionChange={onPositionChange}
+        />
       </div>
     </TooltipProvider>
   )

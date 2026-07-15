@@ -9,6 +9,7 @@ export function useHomeViewer() {
   const containerRef = React.useRef<HTMLDivElement | null>(null)
   const [highlight, setHighlight] = React.useState<HighlightRequest>(null)
   const [isAiOpen, setIsAiOpen] = React.useState(false)
+  const [isSelectMode, setIsSelectMode] = React.useState(false)
   const lastToolbarPositionRef = React.useRef<"top" | "bottom">("bottom")
 
   const viewer = useStratumViewer(
@@ -70,6 +71,39 @@ export function useHomeViewer() {
     setIsAiOpen(false)
   }, [])
 
+  const toggleSelectMode = React.useCallback(() => {
+    setIsSelectMode((prev) => !prev)
+  }, [])
+
+  const { updateOptions } = session
+  const viewerTypeRef = React.useRef(session.options.viewerType)
+  const prevIsSelectModeRef = React.useRef(isSelectMode)
+
+  React.useEffect(() => {
+    const wasSelectMode = prevIsSelectModeRef.current
+    prevIsSelectModeRef.current = isSelectMode
+
+    // Just entered select mode → snapshot current type, switch to slider
+    if (isSelectMode && !wasSelectMode) {
+      viewerTypeRef.current = session.options.viewerType
+      updateOptions({ viewerType: "slider" })
+      return
+    }
+
+    // Just exited select mode → restore if viewer is still slider
+    if (!isSelectMode && wasSelectMode) {
+      if (session.options.viewerType === "slider") {
+        updateOptions({ viewerType: viewerTypeRef.current })
+      }
+      return
+    }
+
+    // Externally changed viewer type while select mode active → exit select mode
+    if (isSelectMode && session.options.viewerType !== "slider") {
+      setIsSelectMode(false)
+    }
+  }, [isSelectMode, session.options.viewerType, updateOptions])
+
   const showToolbar = React.useCallback(() => {
     session.updateOptions({
       controlsPosition: lastToolbarPositionRef.current,
@@ -84,6 +118,8 @@ export function useHomeViewer() {
     toggleAi,
     closeAi,
     setHighlight,
+    isSelectMode,
+    toggleSelectMode,
     isToolbarHidden: session.options.controlsPosition === "hidden",
     showToolbar,
     closeSettings,

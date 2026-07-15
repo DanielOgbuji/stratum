@@ -25,7 +25,7 @@ const PRESET_COLORS = [
   "#E2E8F0", // Slate light
 ]
 
-export function ColorPicker({ value, onChange, id }: ColorPickerProps) {
+export function ColorPicker({ value, onChange, id }: Readonly<ColorPickerProps>) {
   // Normalize color to uppercase hex
   const formattedValue = React.useMemo(() => {
     return value.toUpperCase()

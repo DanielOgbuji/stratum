@@ -1,35 +1,79 @@
 import { useCallback, useRef, useEffect } from "react"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
 import MiniSearch from "minisearch"
-import { removeStopwords } from "stopword"
+import {
+  extractSearchKeywords,
+  deriveCandidateTerms,
+  collectPageHits,
+  sortAndFilterCandidates,
+} from "~/lib/pdf-search-utils"
+
+interface PageDoc { id: number; pageNumber: number; text: string }
+
+function createSearchIndex() {
+  return new MiniSearch<PageDoc>({
+    fields: ["text"],
+    storeFields: ["pageNumber"],
+    idField: "id",
+  })
+}
+
+async function extractShardedText(
+  pages: number[],
+  extractFn: (pageNumber: number) => Promise<string>,
+): Promise<PageDoc[]> {
+  const N_SHARDS = 10
+  const BATCH_SIZE = 10
+  const shards: number[][] = Array.from({ length: N_SHARDS }, () => [])
+  for (const [i, page] of pages.entries()) {
+    shards[i % N_SHARDS].push(page)
+  }
+  const shardResults = await Promise.all(
+    shards.map(async (shard) => {
+      const docs: PageDoc[] = []
+      for (let i = 0; i < shard.length; i += BATCH_SIZE) {
+        const batch = shard.slice(i, i + BATCH_SIZE)
+        const results = await Promise.all(
+          batch.map(async (p) => {
+            const text = await extractFn(p)
+            return { id: p, pageNumber: p, text }
+          })
+        )
+        docs.push(...results)
+      }
+      return docs
+    })
+  )
+  return shardResults.flat()
+}
 
 export function usePdfText(
   pdfDocument: PDFDocumentProxy | null,
   searchDocument?: (query: string, signal?: AbortSignal) => Promise<{ page: number; hits: number }[]>
 ) {
-  const textCache = useRef<Record<number, string>>({})
+  const textCacheRef = useRef<Record<number, string>>({})
   const miniSearchRef = useRef<MiniSearch | null>(null)
-  const indexedPageSet = useRef<Set<number>>(new Set())
+  const indexedPageSetRef = useRef<Set<number>>(new Set())
 
   useEffect(() => {
-    textCache.current = {}
+    textCacheRef.current = {}
     miniSearchRef.current = null
-    indexedPageSet.current = new Set()
+    indexedPageSetRef.current = new Set()
   }, [pdfDocument])
 
   const extractPageTextInternal = useCallback(
     async (pageNumber: number): Promise<string> => {
       if (!pdfDocument) return ""
-      if (textCache.current[pageNumber] !== undefined) return textCache.current[pageNumber]
+      if (textCacheRef.current[pageNumber] !== undefined) return textCacheRef.current[pageNumber]
       try {
-        console.log(`[usePdfText] extractPageTextInternal: Fetching page ${pageNumber} from PDF.js...`)
+        console.debug(`[usePdfText] extractPageTextInternal: Fetching page ${pageNumber} from PDF.js...`)
         const page = await pdfDocument.getPage(pageNumber)
         const textContent = await page.getTextContent()
         const text = textContent.items.map((item) => item.str ?? "").join(" ").trim()
-        textCache.current[pageNumber] = text
+        textCacheRef.current[pageNumber] = text
         return text
-      } catch (err) {
-        console.error(`[usePdfText] extractPageTextInternal: Failed to extract page ${pageNumber}`, err)
+      } catch (error) {
+        console.error(`[usePdfText] extractPageTextInternal: Failed to extract page ${pageNumber}`, error)
         return ""
       }
     },
@@ -41,85 +85,45 @@ export function usePdfText(
     if (!pdfDocument) return
 
     const totalPages = pdfDocument.numPages
-    if (indexedPageSet.current.size >= totalPages) return
+    if (indexedPageSetRef.current.size >= totalPages) return
 
-    miniSearchRef.current ??= new MiniSearch({
-      fields: ["text"],
-      storeFields: ["pageNumber"],
-      idField: "id",
-    })
+    miniSearchRef.current ??= createSearchIndex()
 
     const missingPages: number[] = []
     for (let i = 1; i <= totalPages; i++) {
-      if (!indexedPageSet.current.has(i)) {
+      if (!indexedPageSetRef.current.has(i)) {
         missingPages.push(i)
       }
     }
 
     if (missingPages.length === 0) return
 
-    console.log(`[usePdfText] Sharded indexing: ${missingPages.length} pages across 10 shards`)
-
-    // Distribute pages round-robin across N shards for uniform coverage
-    const N_SHARDS = 10
-    const shards: number[][] = Array.from({ length: N_SHARDS }, () => [])
-    for (let i = 0; i < missingPages.length; i++) {
-      shards[i % N_SHARDS].push(missingPages[i])
+    const allDocs = await extractShardedText(missingPages, extractPageTextInternal)
+    const valid = allDocs.filter((d) => d.text.length > 0)
+    if (valid.length > 0) {
+      miniSearchRef.current.addAll(valid)
+      for (const d of valid) indexedPageSetRef.current.add(d.id)
     }
-
-    // Each shard extracts text concurrently, buffers results
-    const BATCH_SIZE = 10
-    const shardResults = await Promise.all(
-      shards.map(async (pages) => {
-        const docs: { id: number; pageNumber: number; text: string }[] = []
-        for (let i = 0; i < pages.length; i += BATCH_SIZE) {
-          const batch = pages.slice(i, i + BATCH_SIZE)
-          const results = await Promise.all(
-            batch.map(async (p) => {
-              const text = textCache.current[p] ?? await extractPageTextInternal(p)
-              return { id: p, pageNumber: p, text }
-            })
-          )
-          docs.push(...results)
-        }
-        return docs
-      })
-    )
-
-    // Commit to MiniSearch serially (its addAll is synchronous — would race on concurrent writes)
-    for (const docs of shardResults) {
-      const valid = docs.filter((d) => d.text.length > 0)
-      if (valid.length > 0) {
-        miniSearchRef.current.addAll(valid)
-        valid.forEach((d) => indexedPageSet.current.add(d.id))
-      }
-    }
-
-    console.log(`[usePdfText] Sharded indexing completed. Total indexed: ${indexedPageSet.current.size} / ${totalPages}`)
   }, [pdfDocument, extractPageTextInternal])
 
   const indexPages = useCallback(
     async (pages: number[]) => {
       if (!pdfDocument) return
 
-      miniSearchRef.current ??= new MiniSearch({
-        fields: ["text"],
-        storeFields: ["pageNumber"],
-        idField: "id",
-      })
+      miniSearchRef.current ??= createSearchIndex()
 
       const totalPages = pdfDocument.numPages
       const missingPages = pages.filter(
-        (p) => p >= 1 && p <= totalPages && !indexedPageSet.current.has(p)
+        (p) => p >= 1 && p <= totalPages && !indexedPageSetRef.current.has(p)
       )
 
       if (missingPages.length === 0) return
 
-      console.log(`[usePdfText] Indexing pages on demand: [${missingPages.join(", ")}]`)
+      console.debug(`[usePdfText] Indexing pages on demand: [${missingPages.join(", ")}]`)
 
       const docs = await Promise.all(
         missingPages.map(async (p) => {
-          const text = textCache.current[p] ?? (await extractPageTextInternal(p))
+          const text = textCacheRef.current[p] ?? (await extractPageTextInternal(p))
           return { id: p, pageNumber: p, text }
         })
       )
@@ -127,7 +131,7 @@ export function usePdfText(
       const valid = docs.filter((d) => d.text.length > 0)
       if (valid.length > 0) {
         miniSearchRef.current.addAll(valid)
-        valid.forEach((d) => indexedPageSet.current.add(d.id))
+        for (const d of valid) indexedPageSetRef.current.add(d.id)
       }
     },
     [pdfDocument, extractPageTextInternal]
@@ -138,57 +142,28 @@ export function usePdfText(
       if (!pdfDocument) return []
       const cleanQuery = query.trim()
       if (!cleanQuery) return []
-      console.log(`[usePdfText] searchPages: Executing search for query: "${cleanQuery}"`)
+      console.debug(`[usePdfText] searchPages: Executing search for query: "${cleanQuery}"`)
 
       if (searchDocument) {
         try {
-          const rawWords = cleanQuery.toLowerCase().replace(/[?,.:;!]/g, "").split(/\s+/).filter(Boolean)
-          const keywords = removeStopwords(rawWords).filter((w) => w.length >= 3)
-          console.log(`[usePdfText] Search terms:`, keywords)
+          const keywords = extractSearchKeywords(cleanQuery)
+          console.debug(`[usePdfText] Search terms:`, keywords)
 
-          // 2. Derive prefix/stem search terms for the candidate match scan
-          const candidateSearchTerms = keywords.map((word) => {
-            if (word.length >= 6) {
-              return word.slice(0, Math.max(4, Math.floor(word.length * 0.6)))
-            }
-            return word
-          })
+          const candidateSearchTerms = deriveCandidateTerms(keywords)
 
-          // 3. Scan the document for matched pages using the fast legacy search
-          const searchPromises = candidateSearchTerms.map((term) =>
-            searchDocument(term, signal).catch(() => [])
-          )
-          const results = await Promise.all(searchPromises)
+          const pageHitsMap = await collectPageHits(candidateSearchTerms, searchDocument, signal)
+          const sortedCandidates = sortAndFilterCandidates(pageHitsMap, allowedPages)
 
-          const pageHitsMap = new Map<number, number>()
-          for (const hitList of results) {
-            for (const hit of hitList) {
-              pageHitsMap.set(hit.page, (pageHitsMap.get(hit.page) ?? 0) + hit.hits)
-            }
-          }
-
-          // 4. Sort candidates by hit count and take the top 15 pages to keep search fast
-          let sortedCandidates = Array.from(pageHitsMap.entries())
-            .sort((a, b) => b[1] - a[1])
-            .map(([page]) => page)
-
-          if (allowedPages) {
-            sortedCandidates = sortedCandidates.filter((p) => allowedPages.includes(p))
-          }
-          sortedCandidates = sortedCandidates.slice(0, 15)
-
-          console.log(`[usePdfText] Candidate pages found: [${sortedCandidates.join(", ")}]`)
+          console.debug(`[usePdfText] Candidate pages found: [${sortedCandidates.join(", ")}]`)
 
           if (sortedCandidates.length > 0) {
-            // 5. Index only these candidate pages into MiniSearch on the fly
             await indexPages(sortedCandidates)
           }
-        } catch (err) {
-          console.error(`[usePdfText] On-demand search failed, falling back to full index`, err)
+        } catch (error) {
+          console.error(`[usePdfText] On-demand search failed, falling back to full index`, error)
           await ensureSearchIndex()
         }
       } else {
-        // Fallback: index the entire document if searchDocument is not passed
         await ensureSearchIndex()
       }
 
@@ -200,7 +175,7 @@ export function usePdfText(
         prefix: true,
         bm25: { b: 0.3, k: 1.2, d: 0.5 },
       })
-      console.log(
+      console.debug(
         `[usePdfText] searchPages: Search completed. Found ${results.length} matches.`,
         results.map((r) => `Page ${r.id} (score: ${r.score.toFixed(2)})`)
       )

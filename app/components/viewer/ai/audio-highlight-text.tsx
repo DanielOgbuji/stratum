@@ -17,39 +17,24 @@ function splitSentencesSafely(text: string): string[] {
   let i = 0
 
   while (i < text.length) {
-    if (text.startsWith("$$", i)) {
-      insideMathBlock = !insideMathBlock
-      current += "$$"
-      i += 2
-      continue
-    }
-    if (text[i] === "$") {
-      insideMathInline = !insideMathInline
-      current += "$"
-      i++
+    const consumed = consumeMathDelimiter(text, i, current, { insideMathBlock, insideMathInline })
+    if (consumed) {
+      current = consumed.text
+      insideMathBlock = consumed.insideMathBlock
+      insideMathInline = consumed.insideMathInline
+      i = consumed.pos
       continue
     }
 
     const char = text[i]
     current += char
 
-    // Split on punctuation only outside of math blocks
     if (!insideMathBlock && !insideMathInline && /[.!?]/.test(char)) {
-      const prev = i > 0 ? text[i - 1] : ""
-      const next = text[i + 1]
-      // Skip if this is a numbered list marker like "1. " or "2. "
-      if (char === "." && prev && /\d/.test(prev) && (!next || /\s/.test(next))) {
-        i++
-        continue
-      }
-      if (!next || /\s/.test(next)) {
-        i++
-        while (i < text.length && /\s/.test(text[i])) {
-          current += text[i]
-          i++
-        }
-        sentences.push(current)
+      const result = trySplitAtPunctuation(text, i, current)
+      if (result) {
+        sentences.push(result.sentence)
         current = ""
+        i = result.nextPos
         continue
       }
     }
@@ -61,6 +46,64 @@ function splitSentencesSafely(text: string): string[] {
   }
 
   return sentences
+}
+
+interface MathConsumeResult {
+  text: string
+  insideMathBlock: boolean
+  insideMathInline: boolean
+  pos: number
+}
+
+function consumeMathDelimiter(
+  text: string,
+  pos: number,
+  current: string,
+  opts: { insideMathBlock: boolean; insideMathInline: boolean }
+): MathConsumeResult | null {
+  const { insideMathBlock, insideMathInline } = opts
+  if (text.startsWith("$$", pos)) {
+    return {
+      text: current + "$$",
+      insideMathBlock: !insideMathBlock,
+      insideMathInline,
+      pos: pos + 2,
+    }
+  }
+  if (text[pos] === "$") {
+    return {
+      text: current + "$",
+      insideMathBlock,
+      insideMathInline: !insideMathInline,
+      pos: pos + 1,
+    }
+  }
+  return null
+}
+
+function trySplitAtPunctuation(
+  text: string,
+  pos: number,
+  current: string
+): { sentence: string; nextPos: number } | null {
+  const char = text[pos]
+  const prev = pos > 0 ? text[pos - 1] : ""
+  const next = text[pos + 1]
+
+  if (char === "." && prev && /\d/.test(prev) && (!next || /\s/.test(next))) {
+    return null
+  }
+
+  if (!next || /\s/.test(next)) {
+    let nextPos = pos + 1
+    while (nextPos < text.length && /\s/.test(text[nextPos])) {
+      current += text[nextPos]
+      nextPos++
+    }
+    return { sentence: current, nextPos }
+  }
+
+  return null
 }
 
 function cleanSentenceText(text: string): string {
@@ -133,7 +176,7 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
     }
 
     return (
-      <React.Fragment key={idx}>
+      <React.Fragment key={sentence.trim().slice(0, 50)}>
         <span className={colorClass}>
           <FormattedText content={sentence.trim()} className="inline [&_p]:inline [&_div]:inline" />
         </span>

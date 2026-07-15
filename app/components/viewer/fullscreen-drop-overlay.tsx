@@ -8,8 +8,8 @@ export interface FullScreenDropOverlayProps {
 
 export function FullScreenDropOverlay({
   onFileSelect,
-}: FullScreenDropOverlayProps) {
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+}: Readonly<FullScreenDropOverlayProps>) {
+  // eslint-disable-next-line local-rules/no-invisible-state -- state controls component render via imperatively-checked conditional, not directly in JSX expression
   const [showOverlay, setShowOverlay] = useState(false)
 
   useEffect(() => {

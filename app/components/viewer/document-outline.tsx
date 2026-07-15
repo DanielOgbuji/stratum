@@ -12,8 +12,11 @@ export function DocumentOutline({
   items,
   currentPage,
   onPageSelect,
-}: DocumentOutlineProps) {
-  const { expandedItems, toggleItem } = useDocumentOutline()
+}: Readonly<DocumentOutlineProps>) {
+  const { expandedItems, toggleItem } = useDocumentOutline({
+    items,
+    currentPage,
+  })
 
   return (
     <OutlineItems

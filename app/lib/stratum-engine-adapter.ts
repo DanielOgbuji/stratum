@@ -85,7 +85,7 @@ export function createViewerElement(container: HTMLDivElement) {
   const viewerElement = document.createElement("div")
   viewerElement.className = "w-full h-full"
   container.innerHTML = ""
-  container.appendChild(viewerElement)
+  container.append(viewerElement)
   return viewerElement
 }
 

@@ -26,7 +26,7 @@ export function OutlineItem({
   onPageSelect,
   currentPage,
   depth = 0,
-}: OutlineItemProps) {
+}: Readonly<OutlineItemProps>) {
   const hasChildren = item.items.length > 0
   const isExpanded = expandedItems.has(itemKey)
   const pageNumber = item.pageNumber
@@ -121,7 +121,7 @@ export function OutlineItems({
   currentPage,
   depth = 0,
   parentKey = "",
-}: OutlineItemsProps) {
+}: Readonly<OutlineItemsProps>) {
   return items.map((item, index) => {
     const itemKey = parentKey ? `${parentKey}-${index}` : `${index}`
 

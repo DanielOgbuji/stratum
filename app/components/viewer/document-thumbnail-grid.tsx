@@ -14,7 +14,7 @@ export function DocumentThumbnailGrid({
   currentPage,
   pdfDocument,
   onPageSelect,
-}: DocumentThumbnailGridProps) {
+}: Readonly<DocumentThumbnailGridProps>) {
   const pages = useMemo(
     () => Array.from({ length: pageCount }, (_, index) => index + 1),
     [pageCount]

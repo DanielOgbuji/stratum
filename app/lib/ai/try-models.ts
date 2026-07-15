@@ -8,9 +8,9 @@ export async function tryModels<T>(
   for (const model of models) {
     try {
       return await fn(model)
-    } catch (err) {
-      if (err instanceof GeminiError && err.isModelNotFound) continue
-      throw err
+    } catch (error) {
+      if (error instanceof GeminiError && error.isModelNotFound) continue
+      throw error
     }
   }
   throw new Error(`All Gemini ${label} exhausted or failed.`)

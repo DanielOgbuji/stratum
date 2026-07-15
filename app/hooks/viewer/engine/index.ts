@@ -3,6 +3,8 @@ export { syncDynamicViewerOptions, syncMockupModeOptions } from "./dynamic-optio
 export { getPdfFingerprint, isPDFDocumentProxy, resolveDocumentOutline } from "./pdf-document"
 export { redrawPdfHighlight, wrapPdfDocumentWithHighlight } from "./pdf-highlight"
 export type { HighlightRequest } from "./pdf-highlight"
+export type { PdfTextItem } from "./pdf-text-matching"
+export { findMatchingTextItems, findMatchingTextGroups } from "./pdf-text-matching"
 export {
   DEFAULT_VIEWER_OPTIONS,
   type PDFDocumentProxy,

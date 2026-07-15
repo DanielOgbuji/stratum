@@ -8,7 +8,7 @@ interface UseAiSpeechBridgeProps {
   pageCount: number
   currentPage: number
   onPageSelect: (page: number) => void
-  sendMessageRef: React.MutableRefObject<((text: string) => Promise<void>) | undefined>
+  sendMessageRef: React.RefObject<((text: string) => Promise<void>) | undefined>
 }
 
 export function useAiSpeechBridge({
@@ -17,7 +17,7 @@ export function useAiSpeechBridge({
   onPageSelect,
   sendMessageRef,
 }: UseAiSpeechBridgeProps) {
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [speechEnabled, setSpeechEnabled] = useState(true)
 
   const handleVoiceResult = useCallback((text: string) => {
@@ -57,7 +57,7 @@ export function useAiSpeechBridge({
   const handleSpeak = useCallback((text: string, messageSteps?: Step[]) => {
     if (messageSteps && messageSteps.length > 0) {
       pendingStepsRef.current = messageSteps
-      messageSteps.forEach((step) => preload(step.explanation))
+      for (const step of messageSteps) void preload(step.explanation)
     } else {
       pendingStepsRef.current = null
     }

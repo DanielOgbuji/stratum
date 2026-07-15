@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field"
 import { Slider } from "~/components/ui/slider"
+import { cn } from "~/lib/utils"
 
 interface SettingsSectionProps {
   title: string
@@ -19,7 +20,27 @@ interface SettingsSliderFieldProps {
   onValueChange: (value: number) => void
 }
 
-export function SettingsSection({ title, children }: SettingsSectionProps) {
+interface SliderNotchesProps {
+  count: number
+  className?: string
+}
+
+export function SliderNotches({ count, className }: Readonly<SliderNotchesProps>) {
+  if (count < 2) return null
+  return (
+    <div className={cn("relative h-2 mx-1.5", className)}>
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          className="absolute top-0 w-0 border-l-2 ml-[-0.5px] border-border h-1"
+          style={{ left: `${(i / (count - 1)) * 100}%` }}
+        />
+      ))}
+    </div>
+  )
+}
+
+export function SettingsSection({ title, children }: Readonly<SettingsSectionProps>) {
   return (
     <FieldGroup>
       <p className="font-heading text-sm text-muted-foreground">{title}</p>
@@ -38,7 +59,7 @@ export function SettingsSliderField({
   max,
   step,
   onValueChange,
-}: SettingsSliderFieldProps) {
+}: Readonly<SettingsSliderFieldProps>) {
   return (
     <Field>
       <div className="flex items-center justify-between">

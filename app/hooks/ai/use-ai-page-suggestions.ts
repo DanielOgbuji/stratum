@@ -54,7 +54,7 @@ export function useAiPageSuggestions({
       })
     }
 
-    flatOutline.forEach((item) => {
+    for (const item of flatOutline) {
       const matchesTitle = item.title.toLowerCase().includes(queryLower)
       const matchesPage = String(item.pageNumber).includes(queryLower)
 
@@ -65,7 +65,7 @@ export function useAiPageSuggestions({
           subtitle: `Page ${item.pageNumber}`,
         })
       }
-    })
+    }
 
     const parsedPage = Number.parseInt(suggestionQuery, 10)
     if (
@@ -95,7 +95,7 @@ export function useAiPageSuggestions({
 
       const lastAtIndex = inputText.lastIndexOf("@")
       if (lastAtIndex !== -1) {
-        setInputText(inputText.substring(0, lastAtIndex))
+        setInputText(inputText.slice(0, Math.max(0, lastAtIndex)))
       }
 
       clearSuggestions()
@@ -113,7 +113,7 @@ export function useAiPageSuggestions({
         return
       }
 
-      const textAfterAt = value.substring(lastAtIndex + 1)
+      const textAfterAt = value.slice(Math.max(0, lastAtIndex + 1))
       if (/\s/.test(textAfterAt)) {
         clearSuggestions()
         return
@@ -174,13 +174,13 @@ export function useAiPageSuggestions({
     ]
   )
 
-  /* eslint-disable react-hooks/set-state-in-effect -- clears suggestion state on dialog close; side effect, not derivation */
+   
   React.useEffect(() => {
     if (!isOpen) {
       clearSuggestions()
     }
   }, [clearSuggestions, isOpen])
-  /* eslint-enable react-hooks/set-state-in-effect */
+   
 
   return {
     showSuggestions,

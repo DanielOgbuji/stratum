@@ -8,6 +8,8 @@ import {
 } from "~/lib/ai/gemini-client"
 import { gatherChatContext } from "~/lib/ai/chat-context"
 
+const noopResolve = () => {} // eslint-disable-line @typescript-eslint/no-empty-function -- placeholder for resolveFetch
+
 // API boundary mocks (external systems — the only acceptable module mocks)
 vi.mock("~/lib/ai/gemini-client", () => ({
   assertGeminiApiKeys: vi.fn(),
@@ -338,6 +340,7 @@ describe("useAiChatState (behavior)", () => {
     })
 
     // Speech synthesis should not have been called
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- test assertion on spy
     expect(window.speechSynthesis.speak).not.toHaveBeenCalled()
   })
 
@@ -403,7 +406,7 @@ describe("useAiChatState (behavior)", () => {
       expect(result.current.currentSessionId).not.toBeNull()
     })
 
-    let resolveFetch: (value: Response) => void = () => {} // eslint-disable-line @typescript-eslint/no-empty-function -- placeholder, reassigned below
+    let resolveFetch: (value: Response) => void = noopResolve
     const fetchPromise = new Promise<Response>((resolve) => {
       resolveFetch = resolve
     })

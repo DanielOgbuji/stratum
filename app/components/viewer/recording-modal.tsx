@@ -22,7 +22,7 @@ export function RecordingModal({
   status,
   videoUrl,
   onClose,
-}: RecordingModalProps) {
+}: Readonly<RecordingModalProps>) {
   const handleOpenChange = useCallback(
     (open: boolean) => { if (!open) onClose() },
     [onClose]

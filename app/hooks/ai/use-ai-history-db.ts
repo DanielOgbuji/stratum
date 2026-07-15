@@ -18,7 +18,7 @@ export {
   renameSession,
 }
 
-export function useAiHistoryDb() {
+export function aiHistoryDb() {
   return {
     loadHistory,
     saveMessage,

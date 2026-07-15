@@ -19,7 +19,7 @@ describe("useStratumViewer", () => {
     await db.file.put({ id: "doc-fingerprint", page: 5 })
     const engine = installStratumEngine("doc-fingerprint")
     const container = document.createElement("div")
-    document.body.appendChild(container)
+    document.body.append(container)
 
     const ref = { current: container }
     const { result, unmount } = renderHook(() =>
@@ -50,7 +50,7 @@ describe("useStratumViewer", () => {
   it("supports native search, clear search, and search navigation", async () => {
     const engine = installStratumEngine("doc-fingerprint")
     const container = document.createElement("div")
-    document.body.appendChild(container)
+    document.body.append(container)
 
     const ref = { current: container }
     const { result, unmount } = renderHook(() =>

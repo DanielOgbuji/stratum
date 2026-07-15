@@ -1,6 +1,8 @@
+export type PDFOutlineDestination = string | unknown[] | null
+
 export interface PDFOutlineItem {
   title: string
-  dest: string | unknown[] | null
+  dest: PDFOutlineDestination
   items: PDFOutlineItem[]
 }
 
@@ -61,6 +63,7 @@ export function sanitizeTitle(title: string | undefined | null): string {
   if (!title) return "Untitled"
   const sanitized = title
     .replace(/[\r\n\t]+/g, " ")
+    // eslint-disable-next-line no-control-regex -- intentional: strip control chars from PDF outline titles
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
     .trim()
   return sanitized || "Untitled"
@@ -110,9 +113,43 @@ export function flattenResolvedOutline(
   return result
 }
 
+export function findSectionForPage(
+  outline: ResolvedOutlineItem[] | null,
+  page: number
+): string | null {
+  if (!outline || outline.length === 0) return null
+
+  const entries: { pageNumber: number; path: string[] }[] = []
+
+  const walk = (items: ResolvedOutlineItem[], ancestors: string[]) => {
+    for (const item of items) {
+      if (typeof item.pageNumber === "number") {
+        entries.push({
+          pageNumber: item.pageNumber,
+          path: [...ancestors, item.title],
+        })
+      }
+      if (item.items.length > 0) {
+        walk(item.items, [...ancestors, item.title])
+      }
+    }
+  }
+
+  walk(outline, [])
+  entries.sort((a, b) => a.pageNumber - b.pageNumber)
+
+  let best: string | null = null
+  for (const entry of entries) {
+    if (entry.pageNumber <= page) best = entry.path.join(" > ")
+    else break
+  }
+
+  return best
+}
+
 async function resolveDestinationPageNumber(
   pdfDoc: PDFDocumentOutlineSource,
-  dest: string | unknown[] | null
+  dest: PDFOutlineDestination
 ) {
   const destArray = await resolveDestinationArray(pdfDoc, dest)
 
@@ -129,8 +166,8 @@ async function resolveDestinationPageNumber(
       return typeof pageIndex === "number" && pageIndex >= 0
         ? pageIndex + 1
         : null
-    } catch (e) {
-      console.warn("Error getting page index for ref:", pageRef, e)
+    } catch (error) {
+      console.warn("Error getting page index for ref:", pageRef, error)
       return null
     }
   }
@@ -144,7 +181,7 @@ async function resolveDestinationPageNumber(
 
 async function resolveDestinationArray(
   pdfDoc: PDFDocumentOutlineSource,
-  dest: string | unknown[] | null
+  dest: PDFOutlineDestination
 ) {
   if (!dest) {
     return null
@@ -155,8 +192,8 @@ async function resolveDestinationArray(
       const result = await pdfDoc.getDestination(dest)
 
       return Array.isArray(result) ? result : null
-    } catch (e) {
-      console.warn("Error getting destination for named dest:", dest, e)
+    } catch (error) {
+      console.warn("Error getting destination for named dest:", dest, error)
       return null
     }
   }

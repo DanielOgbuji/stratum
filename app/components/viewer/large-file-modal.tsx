@@ -31,7 +31,7 @@ export function LargeFileModal({
   expectedSize,
   onClose,
   onFileSelect,
-}: LargeFileModalProps) {
+}: Readonly<LargeFileModalProps>) {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
 

@@ -1,5 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import type { Step } from "~/lib/db"
+import { useStepAutoplay } from "./use-step-autoplay"
+
+function clearTimeoutRef(ref: { current: NodeJS.Timeout | null }) {
+  if (ref.current) {
+    clearTimeout(ref.current)
+    ref.current = null
+  }
+}
 
 interface UseAiStepperParams {
   pageCount: number
@@ -22,39 +30,27 @@ export function useAiStepper({
   isSpeakingLoading,
   speechEnabled,
 }: UseAiStepperParams) {
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [steps, setSteps] = useState<Step[]>([])
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isAutoplayActive, setIsAutoplayActive] = useState(false)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
-  const [autoplayProgress, setAutoplayProgress] = useState(0)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
   const [isPageTurning, setIsPageTurning] = useState(false)
+  const isPageTurningRef = useRef(false)
 
   const lastNavigatedStepIndexRef = useRef<number | null>(null)
   const lastSpokenStepIndexRef = useRef<number | null>(null)
   const pageTurnTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-  const progressTimerRef = useRef<NodeJS.Timeout | null>(null)
-
-  const stepsRef = useRef<Step[]>([])
-  const currentStepIndexRef = useRef(currentStepIndex)
-  const isAutoplayActiveRef = useRef(isAutoplayActive)
-
-  useEffect(() => {
-    stepsRef.current = steps
-  }, [steps])
-
-  useEffect(() => {
-    currentStepIndexRef.current = currentStepIndex
-  }, [currentStepIndex])
-
-  useEffect(() => {
-    isAutoplayActiveRef.current = isAutoplayActive
-  }, [isAutoplayActive])
 
   const isSpeakingActive = isSpeaking || isSpeakingLoading
+
+  const { autoplayProgress, resetProgress } = useStepAutoplay({
+    isAutoplayActive,
+    isSpeakingActive,
+    isPageTurning,
+    steps,
+    currentStepIndex,
+    onAdvanceStep: useCallback(() => setCurrentStepIndex((prev) => prev + 1), []),
+    onAutoplayFinished: useCallback(() => setIsAutoplayActive(false), []),
+  })
 
   const toggleAutoplay = useCallback(() => {
     setIsAutoplayActive((prev) => {
@@ -91,15 +87,12 @@ export function useAiStepper({
     stopSpeaking()
     setSteps([])
     setCurrentStepIndex(0)
-    setAutoplayProgress(0)
     setIsPageTurning(false)
+    resetProgress()
     lastNavigatedStepIndexRef.current = null
     lastSpokenStepIndexRef.current = null
-    if (pageTurnTimeoutRef.current) {
-      clearTimeout(pageTurnTimeoutRef.current)
-      pageTurnTimeoutRef.current = null
-    }
-  }, [stopSpeaking])
+    clearTimeoutRef(pageTurnTimeoutRef)
+  }, [stopSpeaking, resetProgress])
 
   const startStepper = useCallback(
     (messageSteps: Step[]) => {
@@ -108,72 +101,22 @@ export function useAiStepper({
       stopSpeaking()
       setSteps(messageSteps)
       setCurrentStepIndex(0)
-      setAutoplayProgress(0)
       setIsPageTurning(false)
+      resetProgress()
       lastNavigatedStepIndexRef.current = null
       lastSpokenStepIndexRef.current = null
-      if (pageTurnTimeoutRef.current) {
-        clearTimeout(pageTurnTimeoutRef.current)
-        pageTurnTimeoutRef.current = null
-      }
+      clearTimeoutRef(pageTurnTimeoutRef)
       setIsAutoplayActive(true)
     },
-    [stopSpeaking]
+    [stopSpeaking, resetProgress]
   )
 
-  // Handle countdown progress and autoplay transitions
-  /* eslint-disable react-hooks/set-state-in-effect -- timer-based autoplay progress with multiple state mutations; not derived state */
-  useEffect(() => {
-    if (!isAutoplayActive || isSpeakingActive || isPageTurning || steps.length === 0) {
-      setAutoplayProgress(0)
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current)
-        progressTimerRef.current = null
-      }
-      return
-    }
-
-    const durationMs = 2000
-    const intervalMs = 100
-    let elapsedMs = 0
-
-    const timerId = setInterval(() => {
-      elapsedMs += intervalMs
-      const pct = Math.min(100, (elapsedMs / durationMs) * 100)
-      setAutoplayProgress(pct)
-
-      if (elapsedMs >= durationMs) {
-        clearInterval(timerId)
-        progressTimerRef.current = null
-
-        // Go to next step
-        if (currentStepIndexRef.current < stepsRef.current.length - 1) {
-          setCurrentStepIndex((prev) => prev + 1)
-        } else {
-          // Autoplay finished!
-          setIsAutoplayActive(false)
-        }
-      }
-    }, intervalMs)
-    progressTimerRef.current = timerId
-
-    return () => {
-      clearInterval(timerId)
-    }
-  }, [isAutoplayActive, isSpeakingActive, isPageTurning, steps, currentStepIndex])
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  // Process and load the active step
-  /* eslint-disable react-hooks/set-state-in-effect -- orchestrates navigation, timers, and speech; not derived state */
   useEffect(() => {
     if (steps.length === 0 || !steps[currentStepIndex]) {
       lastNavigatedStepIndexRef.current = null
       lastSpokenStepIndexRef.current = null
       setIsPageTurning(false)
-      if (pageTurnTimeoutRef.current) {
-        clearTimeout(pageTurnTimeoutRef.current)
-        pageTurnTimeoutRef.current = null
-      }
+      clearTimeoutRef(pageTurnTimeoutRef)
       return
     }
 
@@ -184,30 +127,29 @@ export function useAiStepper({
       lastNavigatedStepIndexRef.current = currentStepIndex
       if (step.page >= 1 && step.page <= pageCount) {
         if (currentPage !== step.page) {
+          isPageTurningRef.current = true
           setIsPageTurning(true)
-          if (pageTurnTimeoutRef.current) {
-            clearTimeout(pageTurnTimeoutRef.current)
-          }
+          clearTimeoutRef(pageTurnTimeoutRef)
           pageTurnTimeoutRef.current = setTimeout(() => {
+            isPageTurningRef.current = false
             setIsPageTurning(false)
             pageTurnTimeoutRef.current = null
           }, 2000)
           onPageSelect(step.page)
         } else {
+          isPageTurningRef.current = false
           setIsPageTurning(false)
         }
       }
     }
 
     // 2. Check if page turning is complete (currentPage matches target page or turning is false)
-    const isTargetPageReached = currentPage === step.page
+    const isTargetPageReached = currentPage === step.page || !isPageTurningRef.current
 
     if (isTargetPageReached) {
+      isPageTurningRef.current = false
       setIsPageTurning(false)
-      if (pageTurnTimeoutRef.current) {
-        clearTimeout(pageTurnTimeoutRef.current)
-        pageTurnTimeoutRef.current = null
-      }
+      clearTimeoutRef(pageTurnTimeoutRef)
 
       // If we haven't spoken yet for this step, trigger speech
       if (lastSpokenStepIndexRef.current !== currentStepIndex && speechEnabled) {
@@ -215,14 +157,12 @@ export function useAiStepper({
         speak(step.explanation)
       }
     }
-  }, [steps, currentStepIndex, currentPage, pageCount, speechEnabled, onPageSelect, speak, isPageTurning])
-  /* eslint-enable react-hooks/set-state-in-effect */
+  }, [steps, currentStepIndex, currentPage, pageCount, speechEnabled, onPageSelect, speak])
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (pageTurnTimeoutRef.current) clearTimeout(pageTurnTimeoutRef.current)
-      if (progressTimerRef.current) clearInterval(progressTimerRef.current)
     }
   }, [])
 

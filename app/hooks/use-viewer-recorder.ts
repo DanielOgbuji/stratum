@@ -1,27 +1,22 @@
 import { useState, useCallback, useEffect, useRef } from "react"
 import type { RecordingStatus, StratumAppInstance } from "./use-stratum-viewer"
 import { THREE } from "~/lib/stratum-engine-wrapper"
-
-const RECORDING_TIMINGS = {
-  FLIP_STEP_MS: 200,
-  FORWARD_FLIP_END: 2000,
-  PAUSE_END: 3000,
-  NEXT_FLIP_END: 4000,
-  GO_TO_END: 5000,
-  REWIND_END: 7000,
-  GO_TO_START: 8000,
-  PHASE_DURATION: 10000,
-}
+import {
+  RECORDING_TIMINGS,
+  selectBestMimeType,
+  swapGroundForRecording,
+  restoreGroundMaterial,
+} from "~/lib/recorder-utils"
 
 /**
  * Custom hook to isolate and manage MediaRecorder WebM/MP4 canvas capturing
  * for the Stratum 3D Flipbook Viewer.
  */
 export function useViewerRecorder(backgroundColor: string) {
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [recordingStatus, setRecordingStatus] =
     useState<RecordingStatus>("idle")
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null)
 
   const activeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -87,24 +82,12 @@ export function useViewerRecorder(backgroundColor: string) {
       const oldMaterial = ground.material
       const oldShadowMaterial = ground.shadowMaterial
 
-      // Temporarily replace ground texture material for clear recording backdrop
-      if (THREE && ground.material && ground.oldMaterial) {
-        try {
-          ground.shadowMaterial = ground.material
-          ground.material = ground.oldMaterial
-          if (
-            Array.isArray(ground.material) &&
-            ground.material[4] &&
-            "color" in ground.material[4]
-          ) {
-            const mats = ground.material as { color: unknown }[]
-            mats[4].color = new (THREE as unknown as { Color: new (c: string) => unknown }).Color(backgroundColor)
-          }
-        } catch (err) {
-          console.error("Failed to set ground material:", err)
-          setRecordingStatus("idle")
-          return
-        }
+      try {
+        swapGroundForRecording(ground, backgroundColor, THREE)
+      } catch (error) {
+        console.error("Failed to set ground material:", error)
+        setRecordingStatus("idle")
+        return
       }
 
       setRecordingStatus("preparing")
@@ -121,19 +104,7 @@ export function useViewerRecorder(backgroundColor: string) {
       const stream = canvas.captureStream(25)
 
       let recorder: MediaRecorder
-      const mimeTypes = [
-        'video/mp4; codecs="avc1.42E01E"',
-        "video/webm; codecs=vp9",
-        "video/webm",
-      ]
-
-      let selectedMime = ""
-      for (const mime of mimeTypes) {
-        if (MediaRecorder.isTypeSupported(mime)) {
-          selectedMime = mime
-          break
-        }
-      }
+      const selectedMime = selectBestMimeType()
 
       try {
         recorder = new MediaRecorder(stream, {
@@ -141,8 +112,8 @@ export function useViewerRecorder(backgroundColor: string) {
           videoBitsPerSecond: 5000000,
           mimeType: selectedMime || undefined,
         })
-      } catch (e) {
-        console.warn("MediaRecorder creation error, falling back:", e)
+      } catch (error) {
+        console.warn("MediaRecorder creation error, falling back:", error)
         recorder = new MediaRecorder(stream)
       }
 
@@ -164,10 +135,7 @@ export function useViewerRecorder(backgroundColor: string) {
 
         // Reset styles and settings
         appInstance.options.duration = prevDuration
-        if (THREE) {
-          ground.material = oldMaterial
-          ground.shadowMaterial = oldShadowMaterial
-        }
+        restoreGroundMaterial(ground, oldMaterial, oldShadowMaterial, THREE)
         appInstance.resize()
         appInstance.viewer.refresh()
         activeRecorderRef.current = null

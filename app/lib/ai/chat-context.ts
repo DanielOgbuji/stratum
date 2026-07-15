@@ -24,6 +24,15 @@ export interface GatherContextParams {
   documentFingerprint?: string | null
 }
 
+interface CollectPagesToFetchParams {
+  currentPage: number
+  pageCount: number
+  contextRange: number
+  mergedPinnedPages: number[]
+  searchHits: { page: number; score: number }[]
+  outline: ResolvedOutlineItem[] | null
+}
+
 export interface TocSection {
   index: number
   title: string
@@ -116,14 +125,14 @@ export async function getOrBuildTocEmbeddings(
     const validCached = cached.filter((c) => c.version === CURRENT_VERSION)
 
     if (validCached.length === sections.length) {
-      console.log(`[HybridRouter] Using cached TOC embeddings for fingerprint: ${fingerprint}`)
+      console.debug(`[HybridRouter] Using cached TOC embeddings for fingerprint: ${fingerprint}`)
       for (const item of validCached) {
         vectorsMap[item.sectionIndex] = item.vector
       }
       return vectorsMap
     }
 
-    console.log(`[HybridRouter] Cache invalid/missing. Generating embeddings for ${sections.length} sections...`)
+    console.debug(`[HybridRouter] Cache invalid/missing. Generating embeddings for ${sections.length} sections...`)
     await db.tocEmbeddings.where("fingerprint").equals(fingerprint).delete()
 
     const texts = sections.map(compileSectionText)
@@ -140,11 +149,11 @@ export async function getOrBuildTocEmbeddings(
 
     await db.tocEmbeddings.bulkAdd(dbEntries)
     
-    for (let i = 0; i < sections.length; i++) {
-      vectorsMap[sections[i].index] = vectors[i]
+    for (const [i, section] of sections.entries()) {
+      vectorsMap[section.index] = vectors[i]
     }
-  } catch (err) {
-    console.error("[HybridRouter] Failed to build TOC embeddings:", err)
+  } catch (error) {
+    console.error("[HybridRouter] Failed to build TOC embeddings:", error)
   }
   return vectorsMap
 }
@@ -188,8 +197,8 @@ export async function routeQueryToPages({
       if (Object.keys(sectionVectors).length > 0) {
         queryVector = await fetchGeminiEmbedding(text)
       }
-    } catch (err) {
-      console.warn("[HybridRouter] Failed to acquire embeddings for routing:", err)
+    } catch (error) {
+      console.warn("[HybridRouter] Failed to acquire embeddings for routing:", error)
     }
   }
 
@@ -208,7 +217,7 @@ export async function routeQueryToPages({
   })
 
   scoredSections.sort((a, b) => b.score - a.score)
-  console.log(`[HybridRouter] Ranked sections:`, scoredSections.slice(0, 5).map(s => `${s.section.title}(score:${s.score.toFixed(2)}, range:${s.section.startPage}-${s.section.endPage})`))
+  console.debug(`[HybridRouter] Ranked sections:`, scoredSections.slice(0, 5).map(s => `${s.section.title}(score:${s.score.toFixed(2)}, range:${s.section.startPage}-${s.section.endPage})`))
 
   const topSections = scoredSections.slice(0, 3)
   const allowedPages = new Set<number>()
@@ -219,6 +228,95 @@ export async function routeQueryToPages({
   }
 
   return Array.from(allowedPages)
+}
+
+async function searchPagesWithTimeout(
+  searchPages: GatherContextParams["searchPages"],
+  text: string,
+  allowedPages: number[] | undefined
+): Promise<{ searchHits: { page: number; score: number }[]; timedOut: boolean }> {
+  const searchTimeoutController = new AbortController()
+  const searchPromise = searchPages(text, searchTimeoutController.signal, allowedPages)
+    .catch(() => [] as { page: number; score: number }[])
+
+  let timedOut = false
+  const timeout = new Promise<{ page: number; score: number }[]>((resolve) =>
+    setTimeout(() => {
+      timedOut = true
+      searchTimeoutController.abort()
+      resolve([])
+    }, 2000)
+  )
+
+  const searchHits = await Promise.race([searchPromise, timeout])
+  return { searchHits, timedOut }
+}
+
+function collectPagesToFetch({ currentPage, pageCount, contextRange, mergedPinnedPages, searchHits, outline }: CollectPagesToFetchParams): number[] {
+  const pagesToFetch: number[] = []
+  const addPage = (p: number) => {
+    if (p >= 1 && p <= pageCount && !pagesToFetch.includes(p)) pagesToFetch.push(p)
+  }
+
+  const section = outline ? findEnclosingSection(outline, currentPage, pageCount) : null
+  const rangeStart = section ? section.start : Math.max(1, currentPage - contextRange)
+  const rangeEnd = section ? section.end : Math.min(pageCount, currentPage + contextRange)
+  for (let p = rangeStart; p <= rangeEnd; p++) {
+    addPage(p)
+  }
+
+  for (const page of mergedPinnedPages) addPage(page)
+
+  if (searchHits && searchHits.length > 0) {
+    const topHits = searchHits.slice(0, 5)
+    for (const hit of topHits) {
+      addPage(hit.page)
+      addPage(hit.page - 1)
+      addPage(hit.page + 1)
+    }
+  }
+
+  return pagesToFetch
+}
+
+async function buildPageTexts(
+  uniquePages: number[],
+  outline: ResolvedOutlineItem[] | null,
+  extractPageText: GatherContextParams["extractPageText"]
+): Promise<{ contextText: string; imageOnlyPages: number[] }> {
+  const imageOnlyPages: number[] = []
+  const extraContexts = await Promise.all(
+    uniquePages.map(async (pageNum) => {
+      const outlineTitle = outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
+      const pageText = await extractPageText(pageNum)
+      if (pageText && pageText.trim().length > 0) {
+        return `[Page ${pageNum} (${outlineTitle})]\n${pageText}`
+      }
+      imageOnlyPages.push(pageNum)
+      return `[Page ${pageNum} (${outlineTitle})]\n[No extractable text - page image rendered for visual inspection]`
+    })
+  )
+  return { contextText: extraContexts.filter(Boolean).join("\n\n"), imageOnlyPages }
+}
+
+async function capturePageVisuals(
+  pdfDocument: PDFDocumentProxy | null,
+  pagesToCapture: number[]
+): Promise<{ inlineData: { mimeType: string; data: string } }[]> {
+  if (!pdfDocument || pagesToCapture.length === 0) return []
+  const parts = await Promise.all(
+    pagesToCapture.map(async (pageNum) => {
+      try {
+        const dataUrl = await renderPageToPng(pdfDocument, pageNum, 800)
+        const base64Data = dataUrl.split(",")[1]
+        return { inlineData: { mimeType: "image/png" as const, data: base64Data } }
+      } catch (error) {
+        console.error(`[gatherChatContext] Failed to capture visual for page ${pageNum}:`, error)
+        return null
+      }
+    })
+  )
+  return parts.filter((p): p is NonNullable<typeof p> => p !== null)
 }
 
 export async function gatherChatContext({
@@ -234,124 +332,41 @@ export async function gatherChatContext({
   contextRange = 5,
   documentFingerprint,
 }: GatherContextParams) {
-  console.log(`[gatherChatContext] Entering baseline context gathering for query: "${text}" | currentPage: ${currentPage} | pinnedPages: [${pinnedPages.join(", ")}] | activeVisualPages: [${activeVisualPages.join(", ")}] | contextRange: ${contextRange}`)
+  console.debug(`[gatherChatContext] Entering baseline context gathering for query: "${text}" | currentPage: ${currentPage} | pinnedPages: [${pinnedPages.join(", ")}] | activeVisualPages: [${activeVisualPages.join(", ")}] | contextRange: ${contextRange}`)
   
   const typedPinnedPages = parsePinnedPageMentions(text, pageCount)
   const mergedPinnedPages = Array.from(new Set([...pinnedPages, ...typedPinnedPages]))
   if (typedPinnedPages.length > 0) {
-    console.log(`[gatherChatContext] Detected page mentions in query text: [${typedPinnedPages.join(", ")}]`)
+    console.debug(`[gatherChatContext] Detected page mentions in query text: [${typedPinnedPages.join(", ")}]`)
   }
 
-  // 1. Semantic routing
   let allowedPages: number[] | undefined = undefined
   if (outline && documentFingerprint) {
-    const pages = await routeQueryToPages({
-      text,
-      outline,
-      pageCount,
-      documentFingerprint,
-    })
+    const pages = await routeQueryToPages({ text, outline, pageCount, documentFingerprint })
     if (pages) allowedPages = pages
   }
 
-  // 2. Local search with 2s timeout
-  let searchTimedOut = false
-  const searchTimeoutController = new AbortController()
-
-  const searchPromise = searchPages(text, searchTimeoutController.signal, allowedPages)
-    .catch(() => [] as { page: number; score: number }[])
-
-  const timeout = new Promise<{ page: number; score: number }[]>(
-    (resolve) => setTimeout(() => {
-      searchTimedOut = true
-      searchTimeoutController.abort()
-      resolve([])
-    }, 2000)
-  )
-
-  const searchHits = await Promise.race([searchPromise, timeout])
+  const { searchHits, timedOut } = await searchPagesWithTimeout(searchPages, text, allowedPages)
+  const searchTimedOut = timedOut
   if (searchTimedOut) {
-    console.log(`[gatherChatContext] Pre-query search timed out (2s), proceeding with neighbors only`)
+    console.debug(`[gatherChatContext] Pre-query search timed out (2s), proceeding with neighbors only`)
   } else {
-    console.log(`[gatherChatContext] Pre-query search found ${searchHits.length} hits:`, searchHits.slice(0, 10))
+    console.debug(`[gatherChatContext] Pre-query search found ${searchHits.length} hits:`, searchHits.slice(0, 10))
   }
 
-  const pagesToFetch: number[] = []
-  const addPage = (p: number) => {
-    if (p >= 1 && p <= pageCount && !pagesToFetch.includes(p)) pagesToFetch.push(p)
-  }
-
-  const section = outline ? findEnclosingSection(outline, currentPage, pageCount) : null
-  const rangeStart = section ? section.start : Math.max(1, currentPage - contextRange)
-  const rangeEnd = section ? section.end : Math.min(pageCount, currentPage + contextRange)
-  for (let p = rangeStart; p <= rangeEnd; p++) {
-    addPage(p)
-  }
-
-  mergedPinnedPages.forEach(addPage)
-
-  if (searchHits && searchHits.length > 0) {
-    const topHits = searchHits.slice(0, 5)
-    for (const hit of topHits) {
-      addPage(hit.page)
-      addPage(hit.page - 1)
-      addPage(hit.page + 1)
-    }
-    const formatHit = (h: { page: number; score: number }) => `${h.page}(s:${h.score.toFixed(1)})`
-    console.log(`[gatherChatContext] Search hits merged into pages: [${topHits.map(formatHit).join(", ")}]`)
-  }
-
-  console.log(`[gatherChatContext] Baseline pages selected for retrieval: [${pagesToFetch.join(", ")}]`)
+  const pagesToFetch = collectPagesToFetch({ currentPage, pageCount, contextRange, mergedPinnedPages, searchHits, outline })
+  console.debug(`[gatherChatContext] Baseline pages selected for retrieval: [${pagesToFetch.join(", ")}]`)
 
   const uniquePages = normalizePagesToFetch(pagesToFetch, pageCount)
-  const imageOnlyPages: number[] = []
-  const extraContexts = await Promise.all(
-    uniquePages.map(async (pageNum) => {
-      const outlineTitle =
-        outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
-      const pageText = await extractPageText(pageNum)
-      if (pageText && pageText.trim().length > 0) {
-        console.log(`[gatherChatContext] Attaching FULL text for page ${pageNum} (${outlineTitle}) | length: ${pageText.length} chars`)
-        return `[Page ${pageNum} (${outlineTitle})]\n${pageText}`
-      }
-      console.log(`[gatherChatContext] No extractable text for page ${pageNum} (${outlineTitle}). Flagging for visual capture fallback.`)
-      imageOnlyPages.push(pageNum)
-      return `[Page ${pageNum} (${outlineTitle})]\n[No extractable text - page image rendered for visual inspection]`
-    })
-  )
-
-  const contextText = extraContexts.filter(Boolean).join("\n\n")
+  const { contextText, imageOnlyPages } = await buildPageTexts(uniquePages, outline, extractPageText)
   const filteredOutline = filterOutlineTree(outline, uniquePages)
-  console.log(`[gatherChatContext] Completed baseline context build | total text context length: ${contextText.length} chars`)
+  console.debug(`[gatherChatContext] Completed baseline context build | total text context length: ${contextText.length} chars`)
 
   const pagesToCapture = Array.from(new Set([...activeVisualPages, ...imageOnlyPages, currentPage]))
   if (pagesToCapture.length > 0) {
-    console.log(`[gatherChatContext] Rendering page screenshots for: [${pagesToCapture.join(", ")}]`)
+    console.debug(`[gatherChatContext] Rendering page screenshots for: [${pagesToCapture.join(", ")}]`)
   }
-  let visualParts: { inlineData: { mimeType: string; data: string } }[] = []
-  if (pdfDocument) {
-    visualParts = await Promise.all(
-      pagesToCapture.map(async (pageNum) => {
-        try {
-          const dataUrl = await renderPageToPng(pdfDocument, pageNum, 800)
-          const base64Data = dataUrl.split(",")[1]
-          return {
-            inlineData: {
-              mimeType: "image/png",
-              data: base64Data,
-            },
-          }
-        } catch (error) {
-          console.error(`[gatherChatContext] Failed to capture visual for page ${pageNum}:`, error)
-          return null
-        }
-      })
-    ).then((parts) =>
-      parts.filter(
-        (p): p is { inlineData: { mimeType: string; data: string } } => p !== null
-      )
-    )
-  }
+  const visualParts = await capturePageVisuals(pdfDocument, pagesToCapture)
 
   return {
     uniquePages,
@@ -382,7 +397,7 @@ export async function executeSearchRetrieval({
   extractPageText,
   documentFingerprint,
 }: SearchRetrievalParams): Promise<{ pages: number[]; contextText: string; filteredOutline: ResolvedOutlineItem[] }> {
-  console.log(`[executeSearchRetrieval] Executing search retrieval for query: "${query}"`)
+  console.debug(`[executeSearchRetrieval] Executing search retrieval for query: "${query}"`)
   
   let allowedPages: number[] | undefined = undefined
   if (outline && documentFingerprint) {
@@ -412,7 +427,7 @@ export async function executeSearchRetrieval({
   }
 
   const sortedPages = Array.from(pagesSet).sort((a, b) => a - b)
-  console.log(`[executeSearchRetrieval] Expanded & chronological pages: [${sortedPages.join(", ")}]`)
+  console.debug(`[executeSearchRetrieval] Expanded & chronological pages: [${sortedPages.join(", ")}]`)
 
   const textBlocks = await Promise.all(
     sortedPages.map(async (pageNum) => {
@@ -435,27 +450,24 @@ export async function executeSearchRetrieval({
   }
 }
 
-export function findEnclosingSection(
-  outline: ResolvedOutlineItem[],
-  currentPage: number,
-  pageCount: number
-): { start: number; end: number } | null {
-  const flatItems: { pageNumber: number; depth: number }[] = []
-
-  function walk(items: ResolvedOutlineItem[], depth: number) {
-    for (const item of items) {
-      if (item.pageNumber != null) {
-        flatItems.push({ pageNumber: item.pageNumber, depth })
-      }
-      walk(item.items, depth + 1)
+function flattenOutlineItems(
+  items: ResolvedOutlineItem[],
+  depth: number
+): { pageNumber: number; depth: number }[] {
+  const flat: { pageNumber: number; depth: number }[] = []
+  for (const item of items) {
+    if (item.pageNumber != null) {
+      flat.push({ pageNumber: item.pageNumber, depth })
     }
+    flat.push(...flattenOutlineItems(item.items, depth + 1))
   }
+  return flat
+}
 
-  walk(outline, 0)
-  if (flatItems.length === 0) return null
-
-  flatItems.sort((a, b) => a.pageNumber - b.pageNumber)
-
+function findBestSectionIndex(
+  flatItems: { pageNumber: number; depth: number }[],
+  currentPage: number
+): number {
   let bestIdx = -1
   for (let i = 0; i < flatItems.length; i++) {
     const item = flatItems[i]
@@ -464,24 +476,46 @@ export function findEnclosingSection(
         bestIdx = i
       } else {
         const bestItem = flatItems[bestIdx]
-        if (item.pageNumber > bestItem.pageNumber || (item.pageNumber === bestItem.pageNumber && item.depth >= bestItem.depth)) {
+        if (
+          item.pageNumber > bestItem.pageNumber ||
+          (item.pageNumber === bestItem.pageNumber && item.depth >= bestItem.depth)
+        ) {
           bestIdx = i
         }
       }
     }
   }
+  return bestIdx
+}
 
+function findSectionEnd(
+  flatItems: { pageNumber: number; depth: number }[],
+  bestIdx: number,
+  pageCount: number
+): number {
+  const bestDepth = flatItems[bestIdx].depth
+  for (let i = bestIdx + 1; i < flatItems.length; i++) {
+    if (flatItems[i].depth <= bestDepth) {
+      return flatItems[i].pageNumber - 1
+    }
+  }
+  return pageCount
+}
+
+export function findEnclosingSection(
+  outline: ResolvedOutlineItem[],
+  currentPage: number,
+  pageCount: number
+): { start: number; end: number } | null {
+  const flatItems = flattenOutlineItems(outline, 0)
+  if (flatItems.length === 0) return null
+
+  flatItems.sort((a, b) => a.pageNumber - b.pageNumber)
+
+  const bestIdx = findBestSectionIndex(flatItems, currentPage)
   if (bestIdx === -1) return null
 
   const sectionStart = flatItems[bestIdx].pageNumber
-  const bestDepth = flatItems[bestIdx].depth
-  let sectionEnd = pageCount
-  for (let i = bestIdx + 1; i < flatItems.length; i++) {
-    if (flatItems[i].depth <= bestDepth) {
-      sectionEnd = flatItems[i].pageNumber - 1
-      break
-    }
-  }
-
+  const sectionEnd = findSectionEnd(flatItems, bestIdx, pageCount)
   return { start: sectionStart, end: sectionEnd }
 }

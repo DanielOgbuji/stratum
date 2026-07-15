@@ -10,6 +10,45 @@ function mockRect(el: HTMLElement, rect: DOMRect) {
   vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect)
 }
 
+function setupDom(pageNumber: number) {
+  const el = document.createElement("div")
+  el.setAttribute("data-page", String(pageNumber))
+  mockRect(el, { left: 100, top: 200, width: 400, height: 500, right: 500, bottom: 700, x: 100, y: 200 } as DOMRect)
+  document.body.append(el)
+  return el
+}
+
+function setupCanvas(width: number, height: number) {
+  const canvas = document.createElement("canvas")
+  mockRect(canvas, { left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0 } as DOMRect)
+  document.body.append(canvas)
+  return canvas
+}
+
+function renderWithHighlightLayout(steps: ReturnType<typeof makeStep>[]) {
+  const { result } = renderHook(() =>
+    useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: steps[0]?.page ?? 1 })
+  )
+  act(() => {
+    result.current.activeHighlight?.onRectsResolved(
+      [{ x: 50, y: 100, width: 200, height: 150 }],
+      { width: 400, height: 500 } as HTMLCanvasElement
+    )
+  })
+  return result
+}
+
+function setupTextLayer(text: string, rect: Partial<DOMRect>) {
+  const parent = document.createElement("div")
+  parent.className = "textLayer"
+  const span = document.createElement("span")
+  span.textContent = text
+  mockRect(span, { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, ...rect } as DOMRect)
+  parent.append(span)
+  document.body.append(parent)
+  return parent
+}
+
 describe("useAiHighlightResolver", () => {
   afterEach(() => {
     document.body.innerHTML = ""
@@ -18,7 +57,7 @@ describe("useAiHighlightResolver", () => {
   describe("null/empty guards", () => {
     it("returns null for empty steps", () => {
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps: [], currentStepIndex: 0 })
+        useAiHighlightResolver({ steps: [], currentStepIndex: 0, currentPage: 1 })
       )
       expect(result.current.activeHighlight).toBeNull()
       expect(result.current.highlightCoords).toBeNull()
@@ -27,30 +66,20 @@ describe("useAiHighlightResolver", () => {
     it("returns null when step index is out of range", () => {
       const steps = [makeStep(1)]
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 5 })
+        useAiHighlightResolver({ steps, currentStepIndex: 5, currentPage: 1 })
       )
       expect(result.current.activeHighlight).toBeNull()
     })
   })
 
   describe("DOM page element path", () => {
-    function setupDom(pageNumber: number) {
-      const el = document.createElement("div")
-      el.setAttribute("data-page", String(pageNumber))
-      mockRect(el, { left: 100, top: 200, width: 400, height: 500, right: 500, bottom: 700, x: 100, y: 200 } as DOMRect)
-      document.body.appendChild(el)
-      return el
-    }
-
     it("computes scaled coords from [data-page] element with highlightLayout", () => {
       setupDom(3)
       const steps = [makeStep(3)]
 
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 3 })
       )
-
-      // Set highlightLayout via the public onRectsResolved callback
       act(() => {
         result.current.activeHighlight?.onRectsResolved(
           [{ x: 50, y: 100, width: 200, height: 150 }],
@@ -75,7 +104,7 @@ describe("useAiHighlightResolver", () => {
       const steps = [makeStep(3)]
 
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 3 })
       )
 
       act(() => {
@@ -101,7 +130,7 @@ describe("useAiHighlightResolver", () => {
       const steps = [makeStep(99)]
 
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 99 })
       )
 
       act(() => {
@@ -112,32 +141,12 @@ describe("useAiHighlightResolver", () => {
       })
 
       // highlightLayout changed but no [data-page="99"] exists, so DOM path + canvas path fail
-      // The effect will set fallback because #pdf-container doesn't exist
+      // No fallback → coords are null
       expect(result.current.highlightCoords).toBeNull()
     })
   })
 
   describe("WebGL canvas path", () => {
-    function setupCanvas(width: number, height: number) {
-      const canvas = document.createElement("canvas")
-      mockRect(canvas, { left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0 } as DOMRect)
-      document.body.appendChild(canvas)
-      return canvas
-    }
-
-    function renderWithHighlightLayout(steps: ReturnType<typeof makeStep>[]) {
-      const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
-      )
-      act(() => {
-        result.current.activeHighlight?.onRectsResolved(
-          [{ x: 50, y: 100, width: 200, height: 150 }],
-          { width: 400, height: 500 } as HTMLCanvasElement
-        )
-      })
-      return result
-    }
-
     it("positions on single-page canvas centered layout", () => {
       setupCanvas(800, 600) // width <= height*1.1 so single-page mode
       const steps = [makeStep(1)]
@@ -194,23 +203,12 @@ describe("useAiHighlightResolver", () => {
   })
 
   describe("textLayer span path", () => {
-    function setupTextLayer(text: string, rect: Partial<DOMRect>) {
-      const parent = document.createElement("div")
-      parent.className = "textLayer"
-      const span = document.createElement("span")
-      span.textContent = text
-      mockRect(span, { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, ...rect } as DOMRect)
-      parent.appendChild(span)
-      document.body.appendChild(parent)
-      return span
-    }
-
     it("matches textLayer span by exact cleaned text content", () => {
       setupTextLayer("This is a test highlight", { left: 50, top: 100, width: 200, height: 20, right: 250, bottom: 120, x: 50, y: 100 })
       const steps = [makeStep(1, "This is a test highlight")]
 
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 1 })
       )
 
       // On mount: effect sets fallback (null), calls updateHighlightCoords which
@@ -228,7 +226,7 @@ describe("useAiHighlightResolver", () => {
       const steps = [makeStep(1, "First Second")]
 
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 1 })
       )
 
       expect(result.current.highlightCoords).toEqual({
@@ -244,7 +242,7 @@ describe("useAiHighlightResolver", () => {
       const steps = [makeStep(1, "SomethingElse")]
 
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 1 })
       )
 
       // No match → updateHighlightCoords returns false, fallback sets null
@@ -256,7 +254,7 @@ describe("useAiHighlightResolver", () => {
     it("computes bounding union from multiple rects", () => {
       const steps = [makeStep(1)]
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 1 })
       )
 
       act(() => {
@@ -281,11 +279,11 @@ describe("useAiHighlightResolver", () => {
       const viewer = document.createElement("div")
       viewer.id = "pdf-container"
       mockRect(viewer, { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0 } as DOMRect)
-      document.body.appendChild(viewer)
+      document.body.append(viewer)
 
       const steps = [makeStep(1)]
       const { result } = renderHook(() =>
-        useAiHighlightResolver({ steps, currentStepIndex: 0 })
+        useAiHighlightResolver({ steps, currentStepIndex: 0, currentPage: 1 })
       )
 
       // First set a valid layout
@@ -311,13 +309,8 @@ describe("useAiHighlightResolver", () => {
 
       // highlightLayout cleared → effect re-runs → updateHighlightCoords tries all
       // paths with null highlightLayout → all fail → returns false
-      // Viewer container fallback is still set by the effect
-      expect(result.current.highlightCoords).toEqual({
-        left: 240,
-        top: 400,
-        width: 320,
-        height: 120,
-      })
+      // No fallback set → coords are null
+      expect(result.current.highlightCoords).toBeNull()
     })
   })
 })

@@ -1,28 +1,13 @@
 import * as React from "react"
 import {
-  ArrowUpIcon,
-  ArrowDownIcon,
-  ClockClockwiseIcon,
-  TextAaIcon,
-  HardDriveIcon,
-  FileIcon,
   FileSearchIcon,
   MagnifyingGlassIcon,
-  SquaresFourIcon,
-  RowsIcon,
 } from "@phosphor-icons/react"
 import { type DocumentMetadata } from "~/lib/db"
 import { BookshelfCard } from "./bookshelf-card"
 import { BookshelfHeader } from "./bookshelf-header"
+import { BookshelfToolbar } from "./bookshelf-toolbar"
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
-import { Button } from "~/components/ui/button"
 import {
   Empty,
   EmptyHeader,
@@ -54,7 +39,7 @@ export function Bookshelf({
   onOpenUrl,
   userName,
   usageRefreshKey,
-}: BookshelfProps) {
+}: Readonly<BookshelfProps>) {
   const [viewMode, setViewMode] = React.useState<"grid" | "compact">(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("bookshelf_view_mode")
@@ -73,11 +58,11 @@ export function Bookshelf({
     setUsageInfo(info)
   }, [])
 
-  /* eslint-disable react-hooks/set-state-in-effect -- fetches async usage data; not derived state */
+   
   React.useEffect(() => {
     void loadUsage()
   }, [loadUsage, usageRefreshKey])
-  /* eslint-enable react-hooks/set-state-in-effect */
+   
 
   const toggleViewMode = React.useCallback(() => {
     setViewMode((prev) => {
@@ -122,7 +107,6 @@ export function Bookshelf({
   }, [documents, searchQuery, sortBy, sortOrder])
 
   return (
-    <>
     <div className="flex h-full w-full max-w-7xl flex-col p-8 lg:p-12 xl:p-16 py-0 lg:py-0 xl:py-0 mx-auto overflow-y-auto">
       <BookshelfHeader
         onFileSelect={onFileSelect}
@@ -133,57 +117,14 @@ export function Bookshelf({
         usageInfo={usageInfo}
       />
 
-      <div className="mb-12 flex items-center gap-3">
-        <Select
-          value={sortBy}
-          onValueChange={(v) => setSortBy(v as SortKey)}
-        >
-          <SelectTrigger className="w-35">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="lastOpened">
-              <ClockClockwiseIcon />
-              Last opened
-            </SelectItem>
-            <SelectItem value="name">
-              <TextAaIcon />
-              Name
-            </SelectItem>
-            <SelectItem value="size">
-              <HardDriveIcon />
-              Size
-            </SelectItem>
-            <SelectItem value="pageCount">
-              <FileIcon />
-              Pages
-            </SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleSortOrder}
-          title={sortOrder === "asc" ? "Ascending" : "Descending"}
-        >
-          {sortOrder === "asc" ? <ArrowUpIcon /> : <ArrowDownIcon />}
-        </Button>
-
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleViewMode}
-          title={viewMode === "grid" ? "Switch to compact view" : "Switch to grid view"}
-          className="text-muted-foreground"
-        >
-          {viewMode === "grid" ? (
-            <RowsIcon className="size-5" />
-          ) : (
-            <SquaresFourIcon className="size-5" />
-          )}
-        </Button>
-      </div>
+      <BookshelfToolbar
+        sortBy={sortBy}
+        onSortByChange={setSortBy}
+        sortOrder={sortOrder}
+        onToggleSortOrder={toggleSortOrder}
+        viewMode={viewMode}
+        onToggleViewMode={toggleViewMode}
+      />
 
       {filtered.length === 0 ? (
         <Empty className="-mt-12">
@@ -219,6 +160,5 @@ export function Bookshelf({
         </div>
       )}
     </div>
-    </>
   )
 }

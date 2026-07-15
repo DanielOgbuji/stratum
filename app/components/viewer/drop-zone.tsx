@@ -12,7 +12,7 @@ interface DropZoneProps {
   className?: string
 }
 
-export function DropZone({ onFileSelect, className }: DropZoneProps) {
+export function DropZone({ onFileSelect, className }: Readonly<DropZoneProps>) {
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

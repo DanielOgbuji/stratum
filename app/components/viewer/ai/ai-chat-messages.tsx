@@ -58,6 +58,7 @@ export function AIChatMessages({
       <ChatScrollManager messagesCount={messages.length} />
       <MessageScroller className="flex-1">
         <MessageScrollerViewport>
+          <div className="sticky top-0 z-10 h-3 -mb-3 border-t dark:border-t-border/50 bg-linear-to-b from-black/10 dark:from-black/20 to-transparent pointer-events-none" />
           <MessageScrollerContent aria-busy={isLoading} className="p-4">
             {messages.map((message, index) => {
               const id = `msg-${message.role}-${message.timestamp.getTime()}-${index}`

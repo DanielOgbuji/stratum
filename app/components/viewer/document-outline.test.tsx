@@ -25,7 +25,7 @@ describe("DocumentOutline", () => {
     render(
       <DocumentOutline
         items={outline}
-        currentPage={1}
+        currentPage={0}
         onPageSelect={onPageSelect}
       />
     )

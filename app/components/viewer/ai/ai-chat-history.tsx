@@ -32,7 +32,7 @@ function HistorySessionItem({
 }: Readonly<HistorySessionItemProps>) {
   const [isEditing, setIsEditing] = useState(false)
   const [title, setTitle] = useState(session.title)
-  const isClickingSave = useRef(false)
+  const isClickingSaveRef = useRef(false)
 
   const handleSave = () => {
     if (title.trim() && title !== session.title) {
@@ -42,7 +42,7 @@ function HistorySessionItem({
   }
 
   const handleBlur = () => {
-    if (!isClickingSave.current) {
+    if (!isClickingSaveRef.current) {
       handleSave()
     }
   }
@@ -125,11 +125,11 @@ function HistorySessionItem({
             variant="ghost"
             size="icon-sm"
             onPointerDown={() => {
-              isClickingSave.current = true
+              isClickingSaveRef.current = true
             }}
             onClick={(e) => {
               e.stopPropagation()
-              isClickingSave.current = false
+              isClickingSaveRef.current = false
               handleSave()
             }}
             aria-label="Save name"

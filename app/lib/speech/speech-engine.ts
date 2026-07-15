@@ -89,7 +89,7 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
   const estTokens = Math.max(1000, Math.ceil(text.length / 4))
 
   return tryModels<string>(models, async (modelPath) =>
-    geminiCoordinator.execute<string>("speech", estTokens, async (apiKey, keyIndex, keyName, release) => {
+    geminiCoordinator.execute<string>({ modality: "speech", estimatedTokens: estTokens, fn: async (apiKey, keyIndex, keyName, release) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
@@ -151,7 +151,7 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
       }
 
       throw new GeminiError(`TTS failed: ${response.statusText}`, "API_ERROR")
-    })
+    } })
   , "speech synthesis models")
 }
 
@@ -184,8 +184,8 @@ export async function resolveCachedAudio(
       audioCache.set(cleanText, url)
       return { source: "db", url }
     }
-  } catch (dbErr) {
-    console.warn("Failed to check speechCache DB:", dbErr)
+  } catch (error) {
+    console.warn("Failed to check speechCache DB:", error)
   }
 
   return null
@@ -205,15 +205,15 @@ export async function storeCachedAudio(cleanText: string, blob: Blob): Promise<s
   try {
     await db.speechCache.put({ text: cleanText, audioData: blob, updatedAt: Date.now() })
     void evictStaleData()
-  } catch (dbErr) {
-    if (dbErr instanceof DOMException && dbErr.name === "QuotaExceededError") {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") {
       console.warn("IndexedDB quota exceeded for speech cache; clearing old entries")
       await db.speechCache.orderBy("updatedAt").limit(100).delete()
       try {
         await db.speechCache.put({ text: cleanText, audioData: blob, updatedAt: Date.now() })
       } catch { /* give up */ }
     } else {
-      console.warn("Failed to save to speechCache DB:", dbErr)
+      console.warn("Failed to save to speechCache DB:", error)
     }
   }
 
@@ -292,8 +292,8 @@ async function processPreloadQueue() {
         const wavBytes = addWavHeaderHelper(base64Audio)
         const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" })
         await storeCachedAudio(cleanText, blob)
-      } catch (err) {
-        console.warn("Queue preload failed for text:", cleanText, err)
+      } catch (error) {
+        console.warn("Queue preload failed for text:", cleanText, error)
       }
 
       preloadQueue.shift()

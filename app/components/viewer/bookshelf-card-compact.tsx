@@ -33,7 +33,7 @@ export function BookshelfCardCompact({
   fileMissing,
   onOpen,
   onDelete,
-}: BookshelfCardCompactProps) {
+}: Readonly<BookshelfCardCompactProps>) {
   return (
     <Card className="group relative flex w-full flex-row items-center gap-3 p-3 border-px border-border/40 bg-card hover:bg-muted/10 transition-all duration-300">
       <div
@@ -88,17 +88,20 @@ export function BookshelfCardCompact({
         >
           <PlayIcon className="size-4 fill-current" aria-hidden="true" />
         </Button>
-        <ConfirmDeleteDialog onConfirm={onDelete}>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-9 rounded-full hover:bg-destructive/20 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20"
-            onClick={(e) => e.stopPropagation()}
-            aria-label="Delete document"
-          >
-            <TrashIcon className="size-4" />
-          </Button>
-        </ConfirmDeleteDialog>
+        <ConfirmDeleteDialog
+          onConfirm={onDelete}
+          renderTrigger={({ onClick }) => (
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-9 rounded-full hover:bg-destructive/20 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20"
+              onClick={onClick}
+              aria-label="Delete document"
+            >
+              <TrashIcon className="size-4" />
+            </Button>
+          )}
+        />
 
       </div>
     </Card>

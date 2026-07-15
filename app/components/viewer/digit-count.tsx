@@ -23,7 +23,8 @@ export function DigitCount({ value, className }: Readonly<DigitCountProps>) {
 
     // Remove → reflow → re-add (the spec replay pattern)
     group.classList.remove("is-animating")
-    void group.offsetWidth          // force reflow
+    // eslint-disable-next-line sonarjs/void-use -- intentional reflow read
+    void group.offsetWidth
     group.classList.add("is-animating")
   }, [value])
 
@@ -39,7 +40,8 @@ export function DigitCount({ value, className }: Readonly<DigitCountProps>) {
     >
       {digits.map((ch, i) => (
         <span
-          key={i}
+          // eslint-disable-next-line @eslint-react/no-array-index-key -- digits of a number; entire list replaced on value change
+          key={`d-${i}-${ch}`}
           className="t-digit"
           // stagger index capped at 2 (CSS only defines up to data-stagger="2")
           data-stagger={i === 0 ? undefined : Math.min(i, 2)}

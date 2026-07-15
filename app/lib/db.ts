@@ -46,6 +46,7 @@ export interface ChatSession {
   title: string
   createdAt: number
   updatedAt: number
+  lastOpenedAt?: number
 }
 
 export interface SpeechCache {
@@ -83,11 +84,11 @@ class StratumDatabase extends Dexie {
 
   constructor() {
     super("stratum")
-    this.version(1).stores({
+    this.version(2).stores({
       file: "id, page",
       config: "key",
       chatHistory: "++id, documentId, sessionId",
-      chatSessions: "id, documentId",
+      chatSessions: "id, documentId, lastOpenedAt",
       speechCache: "text",
       documents: "id, lastOpened",
       requestLogs: "++id, timestamp, keyIndex",
@@ -100,69 +101,72 @@ const MAX_SPEECH_CACHE = 500
 const MAX_MESSAGES_PER_SESSION = 200
 const MAX_DOCUMENTS_COUNT = 10
 
+async function evictOldDocuments(): Promise<void> {
+  const allDocs = await db.documents.toArray()
+  if (allDocs.length === 0) return
+  allDocs.sort((a, b) => a.lastOpened - b.lastOpened)
+  if (allDocs.length > MAX_DOCUMENTS_COUNT) {
+    const excess = allDocs.length - MAX_DOCUMENTS_COUNT
+    const keysToDelete = allDocs.slice(0, excess).map(d => d.id)
+    if (keysToDelete.length > 0) {
+      await db.documents.bulkDelete(keysToDelete)
+      const { deleteFromOpfs } = await import("~/lib/opfs")
+      await Promise.all(keysToDelete.map((id) => deleteFromOpfs(id)))
+    }
+  }
+}
+
+async function evictSpeechCacheEntries(): Promise<void> {
+  const speechCount = await db.speechCache.count()
+  if (speechCount <= MAX_SPEECH_CACHE) return
+  const allSpeech = await db.speechCache.toArray()
+  allSpeech.sort((a, b) => (a.updatedAt ?? 0) - (b.updatedAt ?? 0))
+  const excess = allSpeech.length - MAX_SPEECH_CACHE
+  const keysToDelete = allSpeech.slice(0, excess).map((s) => s.text)
+  if (keysToDelete.length > 0) await db.speechCache.bulkDelete(keysToDelete)
+}
+
+async function evictOldChatMessages(): Promise<void> {
+  const sessionIds = await db.chatSessions.toCollection().primaryKeys()
+  for (const sid of sessionIds) {
+    const msgs = await db.chatHistory.where("sessionId").equals(sid as string).toArray()
+    if (msgs.length <= MAX_MESSAGES_PER_SESSION) continue
+    msgs.sort((a, b) => a.timestamp - b.timestamp)
+    const excess = msgs.length - MAX_MESSAGES_PER_SESSION
+    const ids: number[] = []
+    for (const m of msgs.slice(0, excess)) {
+      if (m.id !== undefined) ids.push(m.id)
+    }
+    await db.chatHistory.bulkDelete(ids)
+  }
+}
+
+async function evictOldRequestLogs(): Promise<void> {
+  const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000
+  await db.requestLogs.where("timestamp").below(oneDayAgo).delete()
+}
+
+async function evictOrphanedTocEmbeddings(): Promise<void> {
+  const validDocIds = (await db.documents.toArray()).map((d) => d.id)
+  if (validDocIds.length === 0) return
+  const orphaned = await db.tocEmbeddings.where("fingerprint").noneOf(validDocIds).toArray()
+  if (orphaned.length === 0) return
+  const orphanIds: number[] = []
+  for (const e of orphaned) {
+    if (e.id !== undefined) orphanIds.push(e.id)
+  }
+  await db.tocEmbeddings.bulkDelete(orphanIds)
+}
+
 export async function evictStaleData(): Promise<void> {
   try {
-    // Evict old documents
-    const allDocs = await db.documents.toArray()
-    if (allDocs.length > 0) {
-      allDocs.sort((a, b) => a.lastOpened - b.lastOpened)
-
-      if (allDocs.length > MAX_DOCUMENTS_COUNT) {
-        const excess = allDocs.length - MAX_DOCUMENTS_COUNT
-        const keysToDelete = allDocs.slice(0, excess).map(d => d.id)
-        if (keysToDelete.length > 0) {
-          await db.documents.bulkDelete(keysToDelete)
-        }
-        allDocs.splice(0, excess)
-      }
-    }
-
-    // Evict speech cache: keep newest MAX_SPEECH_CACHE entries
-    const speechCount = await db.speechCache.count()
-    if (speechCount > MAX_SPEECH_CACHE) {
-      const allSpeech = await db.speechCache.toArray()
-      allSpeech.sort((a, b) => (a.updatedAt ?? 0) - (b.updatedAt ?? 0))
-      const excess = allSpeech.length - MAX_SPEECH_CACHE
-      const keysToDelete = allSpeech.slice(0, excess).map((s) => s.text)
-      if (keysToDelete.length > 0) {
-        await db.speechCache.bulkDelete(keysToDelete)
-      }
-    }
-
-    // Evict old chat messages: keep newest 200 per session
-    const sessionIds = await db.chatSessions.toCollection().primaryKeys()
-    for (const sid of sessionIds) {
-      const msgs = await db.chatHistory.where("sessionId").equals(sid as string).toArray()
-      if (msgs.length > MAX_MESSAGES_PER_SESSION) {
-        msgs.sort((a, b) => a.timestamp - b.timestamp)
-        const excess = msgs.length - MAX_MESSAGES_PER_SESSION
-        const excessMsgs = msgs.slice(0, excess)
-        const ids: number[] = []
-        for (const m of excessMsgs) {
-          if (m.id !== undefined) ids.push(m.id)
-        }
-        await db.chatHistory.bulkDelete(ids)
-      }
-    }
-
-    // Evict old request logs: older than 24 hours
-    const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000
-    await db.requestLogs.where("timestamp").below(oneDayAgo).delete()
-
-    // Evict orphaned toc embeddings
-    const validDocIds = (await db.documents.toArray()).map((d) => d.id)
-    if (validDocIds.length > 0) {
-      const orphaned = await db.tocEmbeddings.where("fingerprint").noneOf(validDocIds).toArray()
-      if (orphaned.length > 0) {
-        const orphanIds: number[] = []
-        for (const e of orphaned) {
-          if (e.id !== undefined) orphanIds.push(e.id)
-        }
-        await db.tocEmbeddings.bulkDelete(orphanIds)
-      }
-    }
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "QuotaExceededError") {
+    await evictOldDocuments()
+    await evictSpeechCacheEntries()
+    await evictOldChatMessages()
+    await evictOldRequestLogs()
+    await evictOrphanedTocEmbeddings()
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") {
       console.warn("IndexedDB quota exceeded; evicting aggressively")
       await db.speechCache.clear()
     }

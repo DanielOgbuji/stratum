@@ -24,6 +24,11 @@ interface ViewerHeaderProps {
   onSearch?: () => void
 }
 
+function getSourceName(source: ViewerSource) {
+  if (!source) return ""
+  return typeof source === "string" ? source : source.name.replace(/\.pdf$/i, "")
+}
+
 export function ViewerHeader({
   source,
   onCloseDocument,
@@ -33,17 +38,12 @@ export function ViewerHeader({
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
 
-  // eslint-disable-next-line local-rules/no-derived-state-in-effect, react-hooks/set-state-in-effect -- SSR hydration gate; not derived state
+  // eslint-disable-next-line local-rules/no-derived-state-in-effect -- SSR hydration gate; not derived state
   useEffect(() => { setMounted(true) }, [])
 
   const toggleTheme = useCallback(() => {
     setTheme(theme === "dark" ? "light" : "dark")
   }, [theme, setTheme])
-
-  const getSourceName = (source: ViewerSource) => {
-    if (!source) return ""
-    return typeof source === "string" ? source : source.name.replace(/\.pdf$/i, "")
-  }
 
   const sourceName = getSourceName(source)
   const hasDocument = Boolean(source)

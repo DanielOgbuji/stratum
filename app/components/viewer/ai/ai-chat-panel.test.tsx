@@ -164,7 +164,8 @@ describe("AIChatPanel", () => {
     expect(input).toBeInTheDocument()
     const form = input.closest("form")
     expect(form).not.toBeNull()
-    fireEvent.submit(form!)
+    if (!form) return
+    fireEvent.submit(form)
     expect(onSendMessage).toHaveBeenCalledWith("test query")
   })
 

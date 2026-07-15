@@ -54,12 +54,15 @@ When asked to audit or review code, follow this ordered process:
 ### Phase 1 — Automated Scan (2 minutes)
 
 ```bash
-# 1. Run the linter — catches ~14 of the 21 rules automatically
+# 1. Run the linter — catches ~22 of the 25 rules automatically
 npm run lint
 
 # 2. Check specific categories from the output against Section 0
 #    - Errors marked ✅ Automated in Section 0 are already caught
-#    - Warnings from local-rules/* flag invisible state, derived state, redundant useCallback
+#    - @eslint-react/web-api-no-leaked-* catches resource leaks (rule #17)
+#    - @eslint-react/naming-convention-* catches naming issues (rule #22)
+#    - @eslint-react/no-forward-ref, no-context-provider, no-use-context catch React 19 migration (rule #25)
+#    - local-rules/* flag invisible state, derived state, redundant useCallback
 
 # 3. Run type check for compiler-level issues
 npm run typecheck
@@ -81,6 +84,7 @@ For each file in the diff or audit scope:
 | **12** — URL-driven state | Could this filter/tab be a search param instead of local state? |
 | **15** — Query consolidation | Are query keys scattered or centralized? |
 | **18** — Hook composition | Do three primitive hooks do one job better as a compound hook? |
+| **6** — Optimistic UI | Could this manual rollback pattern use `useOptimistic` instead? |
 
 ### Phase 3 — Architecture Check
 
@@ -98,13 +102,17 @@ Summarize findings as:
 ## Audit: <scope>
 
 ### Automated (fixed or clean)
-- no-restricted-syntax/useImperativeHandle: 0 violations
+- @eslint-react/rules-of-hooks: 0 violations
+- @eslint-react/web-api-no-leaked-*: 0 violations
+- @eslint-react/naming-convention-*: 0 violations
+- @eslint-react/no-forward-ref: 0 violations (React 19 migration)
 - local-rules/no-invisible-state: 3 warnings (use-viewer-session.ts)
 - max-lines: home.tsx (638 > 300) — split recommendation
 
 ### Manual review findings
 - Rule 4 (helper-in-closure): viewer-engine.ts:42 — `fetchPage()` used only in one effect, move inside
 - Rule 11 (context granularity): theme-context.tsx bundles user + theme + locale — split
+- Rule 6 (optimistic UI): message-list.tsx — manual rollback pattern could use `useOptimistic`
 
 ### Architecture
 - import-x/no-restricted-paths: clean, no cross-feature leaks

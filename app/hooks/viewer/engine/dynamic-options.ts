@@ -147,9 +147,9 @@ function syncSheetsColor(
 
   appInstance.viewer.rightSheets?.setMatColor(options.color3DSheets)
   appInstance.viewer.leftSheets?.setMatColor(options.color3DSheets)
-  appInstance.viewer.sheets?.forEach((sheet) => {
+  if (appInstance.viewer.sheets) for (const sheet of appInstance.viewer.sheets) {
     sheet.matColor = threeColor
-  })
+  }
   appInstance.renderRequestStart()
 }
 
@@ -167,9 +167,9 @@ function syncSpiralColor(
   }
 
   const threeColor = new THREE.Color(options.spiralColor)
-  spirals.children.forEach((spiral) => {
+  for (const spiral of spirals.children) {
     spiral.material.color = threeColor
-  })
+  }
   appInstance.renderRequestStart()
 }
 

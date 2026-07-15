@@ -47,7 +47,7 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
   const estTokens = 2000
 
   return tryModels<string>(models, async (modelPath) =>
-    geminiCoordinator.execute("speech", estTokens, async (apiKey) => {
+    geminiCoordinator.execute({ modality: "speech", estimatedTokens: estTokens, fn: async (apiKey) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
@@ -102,20 +102,27 @@ async function transcribeAudioWithGemini(base64Data: string, mimeType: string): 
       }
 
       throw new GeminiError(`Transcription failed: ${response.statusText}`, "API_ERROR")
-    })
+    } })
   , "audio transcription models")
 }
 
 export function useSpeechToText(options?: UseSpeechToTextOptions) {
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
-  const [isSupported, setIsSupported] = useState(false)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
+  const [isSupported] = useState(() => {
+    if (typeof window === "undefined") return false
+    return !!(
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function" &&
+      window.MediaRecorder
+    )
+  })
+
   const [isListening, setIsListening] = useState(false)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [isTranscribing, setIsTranscribing] = useState(false)
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [transcript, setTranscript] = useState("")
-  // eslint-disable-next-line local-rules/no-invisible-state -- hook returns state to consuming components
+
   const [speechError, setSpeechError] = useState<string | null>(null)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -127,17 +134,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
     optionsRef.current = options
   }, [options])
 
-  /* eslint-disable react-hooks/set-state-in-effect -- mount-time browser feature check + MediaRecorder cleanup; not derived state */
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const supported = !!(
-        navigator.mediaDevices &&
-        typeof navigator.mediaDevices.getUserMedia === "function" &&
-        window.MediaRecorder
-      )
-      setIsSupported(supported)
-    }
-
     return () => {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try {
@@ -148,7 +145,6 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       }
     }
   }, [])
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const startListening = useCallback(async () => {
     setSpeechError(null)
@@ -181,7 +177,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       }
 
       mediaRecorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop())
+        for (const track of stream.getTracks()) track.stop()
 
         if (discardRef.current) {
           audioChunksRef.current = []
@@ -207,9 +203,9 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
           if (optionsRef.current?.onResult && text.trim()) {
             optionsRef.current.onResult(text)
           }
-        } catch (err) {
-          console.error("Gemini audio transcription failed:", err)
-          const errorMsg = err instanceof Error ? err.message : "Failed to transcribe audio."
+        } catch (error) {
+          console.error("Gemini audio transcription failed:", error)
+          const errorMsg = error instanceof Error ? error.message : "Failed to transcribe audio."
           setSpeechError(errorMsg)
           if (optionsRef.current?.onError) {
             optionsRef.current.onError(errorMsg)
@@ -224,8 +220,8 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       }
 
       mediaRecorder.start()
-    } catch (err) {
-      console.error("Failed to start media recording:", err)
+    } catch (error) {
+      console.error("Failed to start media recording:", error)
       const errorMsg =
         "Microphone access blocked. Please enable microphone permission in browser settings."
       setSpeechError(errorMsg)

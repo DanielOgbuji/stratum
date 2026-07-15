@@ -2,39 +2,19 @@
   type ChangeEventHandler,
   type KeyboardEventHandler,
   type SubmitEventHandler,
-  useEffect,
   useRef,
   useState,
   useMemo,
 } from "react"
-import {
-  MicrophoneIcon,
-  MicrophoneSlashIcon,
-  PaperPlaneRightIcon,
-  StopIcon,
-  XIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
-  CameraIcon,
-  FileTextIcon,
-} from "@phosphor-icons/react"
-import { Button } from "~/components/ui/button"
-import { Attachment, AttachmentGroup, AttachmentMedia, AttachmentContent, AttachmentTitle, AttachmentActions, AttachmentAction } from "~/components/ui/attachment"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
 import type { PageSuggestion } from "~/hooks/ai/use-ai-page-suggestions"
 import {
   getActiveAiInfo,
-  GEMINI_MODELS,
   setActiveModel,
 } from "~/lib/ai/gemini-client"
 import type { PDFDocumentProxy } from "~/hooks/use-stratum-viewer"
-import { cn } from "~/lib/utils"
+import { useAutoResizeTextarea } from "~/hooks/ai/use-auto-resize-textarea"
+import { PageAttachmentsBar } from "./page-attachments-bar"
+import { ComposerToolbar } from "./composer-toolbar"
 
 interface AIChatComposerProps {
   inputText: string
@@ -60,54 +40,6 @@ interface AIChatComposerProps {
   toggleVisualPage: (pageNum: number) => void
   referencedPages: number[]
   onRemoveReferencedPage: (pageNum: number) => void
-}
-
-function PageAttachment({
-  pageNumber,
-  isAutoSent,
-  hasImage,
-  onRemove,
-  onToggleImage,
-  disabled = false,
-}: {
-  pageNumber: number
-  isAutoSent: boolean
-  hasImage: boolean
-  onRemove: () => void
-  onToggleImage: () => void
-  disabled?: boolean
-}) {
-  return (
-    <Attachment size="xs" className="min-w-28 max-w-36 shrink-0 has-data-[slot=attachment-media]:p-0">
-      <AttachmentMedia variant={hasImage ? "image" : "icon"}>
-        <button
-          type="button"
-          disabled={isAutoSent || disabled}
-          onClick={onToggleImage}
-          className={cn(
-            "flex size-full items-center justify-center transition-all",
-            hasImage ? "text-sidebar-primary" : "opacity-40 grayscale hover:opacity-100 hover:grayscale-0"
-          )}
-          aria-label={hasImage ? "Remove image" : "Attach image"}
-        >
-          {hasImage ? <CameraIcon /> : <FileTextIcon />}
-        </button>
-      </AttachmentMedia>
-      <AttachmentContent>
-        <AttachmentTitle>@{pageNumber}</AttachmentTitle>
-      </AttachmentContent>
-      <AttachmentActions>
-        <AttachmentAction
-          disabled={disabled}
-          onClick={onRemove}
-          aria-label={`Remove Page ${pageNumber}`}
-          className="mr-0.5"
-        >
-          <XIcon className="size-4" />
-        </AttachmentAction>
-      </AttachmentActions>
-    </Attachment>
-  )
 }
 
 export function AIChatComposer({
@@ -140,43 +72,11 @@ export function AIChatComposer({
 
   const combinedPages = useMemo(() => {
     const pages = new Set<number>()
-    pinnedPages.forEach((p) => pages.add(p))
+    for (const p of pinnedPages) pages.add(p)
     return Array.from(pages).sort((a, b) => a - b)
   }, [pinnedPages])
 
-  const attachmentGroupRef = useRef<HTMLDivElement>(null)
-  const scrollAttachments = (dir: "prev" | "next") => {
-    attachmentGroupRef.current?.scrollBy({ left: dir === "next" ? 200 : -200, behavior: "smooth" })
-  }
-
-  useEffect(() => {
-    const textarea = textareaRef.current
-    if (!textarea) return
-
-    const measure = () => {
-      textarea.style.height = "auto"
-      const scrollHeight = textarea.scrollHeight
-
-      const isMulti = scrollHeight > 38 || inputText.includes("\n")
-
-      if (isMulti) {
-        textarea.style.height = "78px"
-      } else {
-        textarea.style.height = "36px"
-      }
-    }
-
-    measure()
-
-    const observer = new ResizeObserver(() => {
-      measure()
-    })
-    observer.observe(textarea)
-
-    return () => {
-      observer.disconnect()
-    }
-  }, [inputText])
+  useAutoResizeTextarea({ textareaRef, inputText })
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (showSuggestions && suggestions.length > 0) {
@@ -199,46 +99,16 @@ export function AIChatComposer({
 
   return (
     <div className="relative flex flex-col border-t border-border">
-      {combinedPages.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border/40 bg-muted/50 text-[10px] text-muted-foreground select-none min-h-9">
-          <div className="flex items-center flex-1 min-w-0">
-            <Button variant="ghost" size="sm" className="shrink-0 px-2.5 h-7 hover:bg-transparent! hover:text-current! transition-none rounded-none" onClick={() => scrollAttachments("prev")}>
-              <CaretLeftIcon />
-            </Button>
-            <AttachmentGroup ref={attachmentGroupRef} className="flex-1 min-w-0 gap-1">
-              {combinedPages.map((pageNum) => {
-                const isAutoSent = pageNum === currentPage
-                const isImageSelected = activeVisualPages.includes(pageNum)
-                const isPinned = pinnedPages.includes(pageNum)
-
-                return (
-                  <PageAttachment
-                    key={pageNum}
-                    pageNumber={pageNum}
-                    isAutoSent={isAutoSent}
-                    hasImage={isImageSelected}
-                    disabled={isLoading}
-                    onRemove={() => {
-                      if (isPinned) {
-                        onTogglePinPage(pageNum)
-                      }
-                      onRemoveReferencedPage(pageNum)
-                    }}
-                    onToggleImage={() => {
-                      if (!isAutoSent) {
-                        toggleVisualPage(pageNum)
-                      }
-                    }}
-                  />
-                )
-              })}
-            </AttachmentGroup>
-            <Button variant="ghost" size="sm" className="shrink-0 px-2.5 h-7 hover:bg-transparent! hover:text-current! transition-none rounded-none" onClick={() => scrollAttachments("next")}>
-              <CaretRightIcon />
-            </Button>
-          </div>
-          </div>
-        )}
+      <PageAttachmentsBar
+        combinedPages={combinedPages}
+        currentPage={currentPage}
+        pinnedPages={pinnedPages}
+        activeVisualPages={activeVisualPages}
+        isLoading={isLoading}
+        onTogglePinPage={onTogglePinPage}
+        onRemoveReferencedPage={onRemoveReferencedPage}
+        toggleVisualPage={toggleVisualPage}
+      />
 
       {showSuggestions && suggestions.length > 0 && (
         <div className="absolute inset-x-0 bottom-full z-30 max-h-50 shadow-md ring-1 ring-foreground/10">
@@ -282,64 +152,18 @@ export function AIChatComposer({
           rows={1}
           className="min-h-9 max-h-18 w-full resize-none rounded-none border border-border bg-background px-3 py-2.25 text-xs transition-all duration-300 outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-xs dark:bg-input/30"
         />
-        <div className="flex items-center justify-between gap-1.5 w-full">
-          <Select value={activeModelName} onValueChange={handleModelChange}>
-            <SelectTrigger className="h-9 min-w-36 max-w-50 rounded-none border border-input bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground capitalize outline-none transition-colors">
-              <SelectValue placeholder="Select model" />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start">
-              {GEMINI_MODELS.map((m) => {
-                const name = m.replace("models/", "").replace(":generateContent", "")
-                return (
-                  <SelectItem key={m} value={name} className="capitalize">
-                    {name}
-                  </SelectItem>
-                )
-              })}
-            </SelectContent>
-          </Select>
-          <div className="flex items-center gap-1.5">
-            {isVoiceSupported && (
-              <Button
-                type="button"
-                variant={isListening ? "destructive" : "outline"}
-                size="icon"
-                disabled={disabled}
-                className="h-9 w-9 rounded-none border-border shadow-sm"
-                onClick={onToggleListening}
-                title={isListening ? "Stop recording" : "Ask with Voice"}
-              >
-                {isListening ? (
-                  <MicrophoneSlashIcon className="size-4 animate-bounce" />
-                ) : (
-                  <MicrophoneIcon className="size-4" />
-                )}
-              </Button>
-            )}
-            {isLoading ? (
-              <Button
-                type="button"
-                size="icon"
-                variant="destructive"
-                onClick={onAbort}
-                className="h-9 w-9 rounded-none shadow-sm"
-              >
-                <StopIcon className="size-4" />
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!canSend}
-                className="h-9 w-9 rounded-none bg-primary text-primary-foreground shadow-sm"
-              >
-                <PaperPlaneRightIcon className="size-4" />
-              </Button>
-            )}
-          </div>
-        </div>
+        <ComposerToolbar
+          activeModelName={activeModelName}
+          onModelChange={handleModelChange}
+          isVoiceSupported={isVoiceSupported}
+          isListening={isListening}
+          isLoading={isLoading}
+          canSend={canSend}
+          disabled={disabled}
+          onToggleListening={onToggleListening}
+          onAbort={onAbort}
+        />
       </form>
     </div>
   )
 }
-

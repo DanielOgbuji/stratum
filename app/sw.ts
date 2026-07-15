@@ -40,8 +40,9 @@ registerRoute(
 )
 
 registerRoute(
-  ({ request }) =>
-    request.destination === "style" || request.destination === "script" || request.destination === "font",
+  ({ request, url }) =>
+    !url.pathname.includes("/.vite/") &&
+    (request.destination === "style" || request.destination === "script" || request.destination === "font"),
   new CacheFirst({
     cacheName: "static",
     plugins: [

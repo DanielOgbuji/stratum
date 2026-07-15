@@ -11,7 +11,7 @@ export function AIChatQuickActions({
   isLoading,
   hasOutline,
   onQuickAction,
-}: AIChatQuickActionsProps) {
+}: Readonly<AIChatQuickActionsProps>) {
   return (
     <div className="flex items-center gap-1 border-t border-border/40 bg-card/50 px-2 py-1.5">
       <Button

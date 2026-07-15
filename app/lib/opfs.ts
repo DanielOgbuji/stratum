@@ -107,11 +107,26 @@ export async function setLimitMb(mb: number): Promise<void> {
   await db.config.put({ key: SIZE_LIMIT_KEY, value: mb })
 }
 
+export async function evictOrphanedOpfsFiles(): Promise<void> {
+  const root = await getRoot()
+  const validIds = new Set((await db.documents.toArray()).map((d) => d.id))
+  const orphans: string[] = []
+  for await (const [name] of root.entries()) {
+    if (!name.endsWith(".pdf")) continue
+    const fp = name.slice(0, -4)
+    if (!validIds.has(fp)) orphans.push(name)
+  }
+  if (orphans.length === 0) return
+  await Promise.allSettled(orphans.map((name) => root.removeEntry(name)))
+}
+
 export async function getUsageRatio(): Promise<{
   used: number
   limit: number
   ratio: number
 }> {
+  await evictOrphanedOpfsFiles()
+  await recalcBytesUsed()
   const used = await getBytesUsed()
   const limit = (await getLimitMb()) * 1024 * 1024
   return { used, limit, ratio: limit > 0 ? used / limit : 0 }

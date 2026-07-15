@@ -148,9 +148,9 @@ const noRedundantUseCallback = {
 const noRestrictedDisable = {
   meta: {
     type: "problem",
-    docs: { description: "Ban eslint-disable for react-hooks/exhaustive-deps" },
+    docs: { description: "Ban eslint-disable for exhaustive-deps rules" },
     messages: {
-      banned: "Do not disable react-hooks/exhaustive-deps. Fix the dependency array instead.",
+      banned: "Do not disable exhaustive-deps. Fix the dependency array instead.",
     },
     schema: [],
   },
@@ -158,7 +158,9 @@ const noRestrictedDisable = {
     const sourceCode = context.sourceCode
     const comments = sourceCode.getAllComments()
     for (const comment of comments) {
-      if (comment.value.includes("eslint-disable-next-line react-hooks/exhaustive-deps") ||
+      if (comment.value.includes("eslint-disable-next-line @eslint-react/exhaustive-deps") ||
+          comment.value.includes("eslint-disable @eslint-react/exhaustive-deps") ||
+          comment.value.includes("eslint-disable-next-line react-hooks/exhaustive-deps") ||
           comment.value.includes("eslint-disable react-hooks/exhaustive-deps")) {
         context.report({ node: comment, messageId: "banned" })
       }
@@ -203,6 +205,59 @@ const noPhosphorWithoutIconSuffix = {
   },
 }
 
+const preferReadonlyProps = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Enforce Readonly<Props> wrapper on React component props parameters" },
+    messages: {
+      wrapReadonly: "Props parameter should be wrapped with `Readonly<{{name}}>`.",
+    },
+    schema: [],
+    fixable: "code",
+  },
+  create(context) {
+    function getFunctionName(node) {
+      if (node.id) return node.id.name
+      if (node.parent?.type === "VariableDeclarator" && node.parent.id?.type === "Identifier") return node.parent.id.name
+      return null
+    }
+    function isComponent(name) {
+      return name && name[0] === name[0].toUpperCase()
+    }
+    function checkParam(param) {
+      if (!param?.typeAnnotation) return
+      const typeAnn = param.typeAnnotation.typeAnnotation
+      if (typeAnn.type !== "TSTypeReference") return
+      if (typeAnn.typeName.type !== "Identifier") return
+      if (!typeAnn.typeName.name.endsWith("Props")) return
+      if (typeAnn.typeName.name === "Readonly") return
+      context.report({
+        node: param,
+        messageId: "wrapReadonly",
+        data: { name: typeAnn.typeName.name },
+        fix: (fixer) => {
+          const src = context.sourceCode.getText(typeAnn)
+          return fixer.replaceText(typeAnn, `Readonly<${src}>`)
+        },
+      })
+    }
+    return {
+      FunctionDeclaration(node) {
+        const name = getFunctionName(node)
+        if (!isComponent(name)) return
+        if (node.params.length > 0) checkParam(node.params[0])
+      },
+      VariableDeclarator(node) {
+        if (!node.init) return
+        if (node.init.type !== "ArrowFunctionExpression" && node.init.type !== "FunctionExpression") return
+        const name = getFunctionName(node.init)
+        if (!isComponent(name)) return
+        if (node.init.params.length > 0) checkParam(node.init.params[0])
+      },
+    }
+  },
+}
+
 export default {
   rules: {
     "no-derived-state-in-effect": noDerivedStateInEffect,
@@ -210,5 +265,6 @@ export default {
     "no-redundant-usecallback-native": noRedundantUseCallback,
     "no-restricted-disable": noRestrictedDisable,
     "no-phosphor-without-icon-suffix": noPhosphorWithoutIconSuffix,
+    "prefer-readonly-props": preferReadonlyProps,
   },
 }

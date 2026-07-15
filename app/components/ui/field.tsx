@@ -159,7 +159,7 @@ function FieldSeparator({
       {...props}
     >
       <Separator className="absolute inset-0 top-1/2" />
-      {children && (
+      {children != null && (
         <span
           className="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
           data-slot="field-separator-content"
@@ -178,8 +178,9 @@ function FieldError({
   ...props
 }: React.ComponentProps<"div"> & {
   errors?: ({ message?: string } | undefined)[]
-}) {
-  const content = useMemo(() => {
+}): React.ReactElement | null {
+  // eslint-disable-next-line sonarjs/function-return-type -- branches return ReactNode subtypes (string | null | JSX.Element)
+  const content = useMemo((): React.ReactNode => {
     if (children) {
       return children
     }
@@ -199,8 +200,8 @@ function FieldError({
     return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
         {uniqueErrors.map(
-          (error, index) =>
-            error?.message && <li key={index}>{error.message}</li>
+          (error) =>
+            error?.message != null && error.message !== "" && <li key={error.message}>{error.message}</li>
         )}
       </ul>
     )

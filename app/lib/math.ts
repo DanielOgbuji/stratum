@@ -3,9 +3,9 @@ export function cosineSimilarity(a: number[], b: number[]): number {
   let dotProduct = 0
   let normA = 0
   let normB = 0
-  for (let i = 0; i < a.length; i++) {
-    dotProduct += a[i] * b[i]
-    normA += a[i] * a[i]
+  for (const [i, element] of a.entries()) {
+    dotProduct += element * b[i]
+    normA += element * element
     normB += b[i] * b[i]
   }
   const denom = Math.sqrt(normA) * Math.sqrt(normB)

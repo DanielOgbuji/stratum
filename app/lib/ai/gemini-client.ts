@@ -65,7 +65,7 @@ if (typeof window !== "undefined") {
       const cutoff = Date.now() - 24 * 60 * 60 * 1000
       inMemoryLogs = logs.filter((l) => l.timestamp > cutoff)
     })
-    .catch((err) => console.error("Failed to load request logs from Dexie:", err))
+    .catch((error) => console.error("Failed to load request logs from Dexie:", error))
 }
 
 function getRequestLogs(): RequestLogEntry[] {
@@ -82,7 +82,7 @@ function logRequest(keyIndex: number, model: string, tokens: number) {
   inMemoryLogs = inMemoryLogs.filter((l) => l.timestamp > cutoff)
 
   if (typeof window !== "undefined") {
-    db.requestLogs.add(entry).catch((err) => console.error("Failed to persist request log:", err))
+    db.requestLogs.add(entry).catch((error) => console.error("Failed to persist request log:", error))
   }
 }
 
@@ -133,7 +133,7 @@ export async function fetchGeminiContent(
   const estTokens = Math.max(1000, Math.ceil(bodyText.length / 4))
 
   return tryModels(orderedModels, async (modelPath) =>
-    geminiCoordinator.execute("chat", estTokens, async (apiKey, keyIndex, keyName, release) => {
+    geminiCoordinator.execute({ modality: "chat", estimatedTokens: estTokens, fn: async (apiKey, keyIndex, keyName, release) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}?key=${apiKey}`
 
       const MAX_RETRIES = 3
@@ -199,7 +199,7 @@ export async function fetchGeminiContent(
 
       release(estTokens)
       throw lastError ?? new Error("Gemini request failed after retries")
-    })
+    } })
   , "models")
 }
 
@@ -231,7 +231,7 @@ export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
   const estTokens = Math.ceil(text.length / 4)
 
   return tryModels(GEMINI_EMBEDDING_MODELS, async (modelPath) =>
-    geminiCoordinator.execute("embed", estTokens, async (apiKey, keyIndex, keyName, release) => {
+    geminiCoordinator.execute({ modality: "embed", estimatedTokens: estTokens, fn: async (apiKey, keyIndex, keyName, release) => {
       const url = `https://generativelanguage.googleapis.com/v1/${modelPath}:embedContent?key=${apiKey}`
       const response = await fetch(url, {
         method: "POST",
@@ -265,7 +265,7 @@ export async function fetchGeminiEmbedding(text: string): Promise<number[]> {
         `Embedding API error: ${response.statusText}. Details: ${errorText}`,
         "API_ERROR"
       )
-    })
+    } })
   , "models")
 }
 
@@ -278,7 +278,7 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
     chunks.push(texts.slice(i, i + BATCH_LIMIT))
   }
 
-  console.log(`[gemini-client] fetchGeminiEmbeddingsBatch: Chunked ${texts.length} inputs into ${chunks.length} batches of max ${BATCH_LIMIT}`)
+  console.debug(`[gemini-client] fetchGeminiEmbeddingsBatch: Chunked ${texts.length} inputs into ${chunks.length} batches of max ${BATCH_LIMIT}`)
 
   for (const chunk of chunks) {
     const chunkTexts = chunk
@@ -290,7 +290,7 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
     const maxRetries = Math.max(keys.length, 5)
 
     const chunkResults = await tryModels(GEMINI_EMBEDDING_MODELS, async (modelPath) =>
-      geminiCoordinator.execute("embed", totalEstTokens, async (apiKey, keyIndex, keyName, release) => {
+      geminiCoordinator.execute({ modality: "embed", estimatedTokens: totalEstTokens, maxRetries, fn: async (apiKey, keyIndex, keyName, release) => {
         const url = `https://generativelanguage.googleapis.com/v1/${modelPath}:batchEmbedContents?key=${apiKey}`
         const response = await fetch(url, {
           method: "POST",
@@ -326,7 +326,7 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
           `Batch Embedding API error: ${response.statusText}. Details: ${errorText}`,
           "API_ERROR"
         )
-      }, maxRetries)
+      } })
     , "models")
 
     results.push(...chunkResults)

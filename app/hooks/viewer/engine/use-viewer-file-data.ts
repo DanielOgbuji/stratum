@@ -11,7 +11,7 @@ export function useViewerFileData({
 }: UseViewerFileDataParams) {
   const [fileData, setFileData] = React.useState<Uint8Array | null>(null)
 
-  /* eslint-disable react-hooks/set-state-in-effect -- async file read with cleanup; not derived state */
+   
   React.useEffect(() => {
     if (!(source instanceof File)) {
       setFileData(null)
@@ -38,7 +38,7 @@ export function useViewerFileData({
       active = false
     }
   }, [setLoading, source])
-  /* eslint-enable react-hooks/set-state-in-effect */
+   
 
   return fileData
 }

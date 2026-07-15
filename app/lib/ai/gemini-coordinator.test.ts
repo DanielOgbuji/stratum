@@ -65,7 +65,7 @@ describe("GeminiKeyCoordinator", () => {
     await promise
     expect(slotAcquired).toBe(true)
 
-    activeSlots.forEach((s) => s.release())
+    for (const s of activeSlots) s.release()
   })
 
   it("should handle error retries and exponential backoff on 429", async () => {
@@ -82,7 +82,7 @@ describe("GeminiKeyCoordinator", () => {
     })
 
     // Execute with retry
-    const execPromise = coordinator.execute("chat", 1000, failingFunc, 3, 100)
+    const execPromise = coordinator.execute({ modality: "chat", estimatedTokens: 1000, fn: failingFunc, maxRetries: 3, baseDelayMs: 100 })
     
     // Wait for slot triggers and backoff delays
     await vi.advanceTimersByTimeAsync(500)
@@ -99,10 +99,10 @@ describe("GeminiKeyCoordinator", () => {
     const fnB = vi.fn().mockResolvedValue("SUCCESS_B")
 
     // First call uses KEY_A, fails, and gets blocked
-    await expect(coordinator.execute("chat", 1000, fnA, 1)).rejects.toThrow()
+    await expect(coordinator.execute({ modality: "chat", estimatedTokens: 1000, fn: fnA, maxRetries: 1 })).rejects.toThrow()
 
     // Second call should choose KEY_B because KEY_A is blocked
-    const result = await coordinator.execute("chat", 1000, fnB, 1)
+    const result = await coordinator.execute({ modality: "chat", estimatedTokens: 1000, fn: fnB, maxRetries: 1 })
     expect(result).toBe("SUCCESS_B")
     expect(fnA).toHaveBeenCalledTimes(1)
     expect(fnB).toHaveBeenCalledTimes(1)
@@ -120,7 +120,7 @@ describe("GeminiKeyCoordinator", () => {
       return "SUCCESS"
     })
 
-    const result = await coordinator.execute("embed", 1000, fn, 2, 100)
+    const result = await coordinator.execute({ modality: "embed", estimatedTokens: 1000, fn, maxRetries: 2, baseDelayMs: 100 })
     expect(result).toBe("SUCCESS")
     expect(fn).toHaveBeenCalledTimes(2)
   })

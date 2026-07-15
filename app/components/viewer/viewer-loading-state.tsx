@@ -4,7 +4,7 @@ interface LoadingIndicatorProps {
   message: string
 }
 
-function LoadingIndicator({ message }: LoadingIndicatorProps) {
+function LoadingIndicator({ message }: Readonly<LoadingIndicatorProps>) {
   return (
     <div
       className="flex flex-col items-center gap-4"

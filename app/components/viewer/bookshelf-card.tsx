@@ -29,7 +29,7 @@ export function BookshelfCard({
   onOpen,
   onDelete,
   viewMode,
-}: BookshelfCardProps) {
+}: Readonly<BookshelfCardProps>) {
   const { loadProgress } = useViewerSessionProgress()
   const [fileMissing, setFileMissing] = React.useState(false)
 

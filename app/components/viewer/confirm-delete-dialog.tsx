@@ -15,14 +15,14 @@ import {
 const SKIP_DELETE_KEY = "stratum-skip-delete-confirmation"
 
 interface ConfirmDeleteDialogProps {
-  children: React.ReactNode
+  renderTrigger: (props: { onClick: React.MouseEventHandler }) => React.ReactNode
   onConfirm: () => void
 }
 
 export function ConfirmDeleteDialog({
-  children,
+  renderTrigger,
   onConfirm,
-}: ConfirmDeleteDialogProps) {
+}: Readonly<ConfirmDeleteDialogProps>) {
   const [open, setOpen] = React.useState(false)
   const [skip, setSkip] = React.useState(false)
 
@@ -46,10 +46,7 @@ export function ConfirmDeleteDialog({
 
   return (
     <>
-      {React.cloneElement(
-        React.Children.only(children) as React.ReactElement<{ onClick?: React.MouseEventHandler }>,
-        { onClick: handleTrigger }
-      )}
+      {renderTrigger({ onClick: handleTrigger })}
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
