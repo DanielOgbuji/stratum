@@ -1,9 +1,4 @@
 {
-  "functions": {
-    "api/embed.ts": {
-      "maxDuration": 15
-    }
-  },
   "rewrites": [
     {
       "source": "/api/embed",
