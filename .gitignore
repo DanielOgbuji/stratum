@@ -13,3 +13,6 @@ node_modules/
 _lint.json
 eslint-report.json
 /build/
+
+# HuggingFace model cache
+/.cache/
