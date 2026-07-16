@@ -381,7 +381,7 @@ export function prewarmBrowserExtractor() {
     try {
       const { pipeline, env } = await import("@huggingface/transformers")
       env.allowLocalModels = false
-      const extractor = (await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2")) as unknown as BrowserExtractor
+      const extractor = (await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "q8" })) as unknown as BrowserExtractor
       isBrowserModelReady = true
       console.debug("[EmbeddingClient] Browser-local transformers pre-warmed and ready.")
       return extractor

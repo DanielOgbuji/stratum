@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "node scripts/prune-onnx.js",
     "build": "react-router build",
     "dev": "react-router dev",
     "start": "npx serve -s build/client",
