@@ -360,12 +360,47 @@ export async function fetchLocalEmbeddingsBatch(texts: string[]): Promise<number
   return result.data.map((item) => item.embedding)
 }
 
+interface BrowserExtractorOutput {
+  data: Float32Array
+}
+
+type BrowserExtractor = (
+  text: string,
+  opts?: { pooling: string; normalize: boolean }
+) => Promise<BrowserExtractorOutput>
+
+let browserExtractorPromise: Promise<BrowserExtractor> | null = null
+
+async function fetchBrowserEmbeddings(texts: string[]): Promise<number[][]> {
+  console.debug("[EmbeddingClient] Falling back to browser-local embeddings generation...")
+  if (!browserExtractorPromise) {
+    const { pipeline, env } = await import("@huggingface/transformers")
+    env.allowLocalModels = false
+    browserExtractorPromise = pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2") as Promise<BrowserExtractor>
+  }
+  const extractor = await browserExtractorPromise
+  const results: number[][] = []
+  for (const text of texts) {
+    const output = await extractor(text, {
+      pooling: "mean",
+      normalize: true,
+    })
+    results.push(Array.from(output.data))
+  }
+  return results
+}
+
 export async function getEmbeddings(texts: string[]): Promise<number[][]> {
   try {
     return await fetchLocalEmbeddingsBatch(texts)
   } catch (error) {
-    console.warn("[EmbeddingClient] Local embedding failed; falling back to Gemini API", error)
-    return fetchGeminiEmbeddingsBatch(texts)
+    console.warn("[EmbeddingClient] Local server endpoint failed. Falling back to browser-local transformers.", error)
+    try {
+      return await fetchBrowserEmbeddings(texts)
+    } catch (browserError) {
+      console.error("[EmbeddingClient] Browser-local embedding failed. Falling back to Gemini API.", browserError)
+      return fetchGeminiEmbeddingsBatch(texts)
+    }
   }
 }
 

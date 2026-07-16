@@ -566,7 +566,7 @@ function collectBatchPages(ctx: BatchIndexingContext, p: number): number[] {
 
 function buildChunksFromTexts(
   pageTexts: { pageNum: number; text: string | null }[]
-): Promise<{ pageNum: number; chunkText: string }[]> {
+): { pageNum: number; chunkText: string }[] {
   const chunks: { pageNum: number; chunkText: string }[] = []
   for (const { pageNum, text } of pageTexts) {
     if (text && text.trim().length > 0) {
@@ -620,7 +620,7 @@ async function processPageBatch(
     })
   )
 
-  const allChunksToEmbed = await buildChunksFromTexts(pageTexts)
+  const allChunksToEmbed = buildChunksFromTexts(pageTexts)
   await persistChunkEmbeddings(ctx, allChunksToEmbed)
 
   for (const { pageNum, text } of pageTexts) {
