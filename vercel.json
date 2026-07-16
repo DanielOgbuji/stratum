@@ -1,16 +1,28 @@
 {
-  "rewrites": [
+  "builds": [
     {
-      "source": "/api/embed",
-      "destination": "/api/embed.ts"
+      "src": "api/embed.ts",
+      "use": "@vercel/node"
     },
     {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "build/client"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/embed",
+      "dest": "api/embed.ts"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
     }
   ]
 }
