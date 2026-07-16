@@ -2,11 +2,12 @@ import * as React from "react"
 import { SettingsDialog } from "~/components/viewer/settings-sidebar"
 import { ViewerToolbar } from "~/components/viewer/viewer-toolbar"
 import { RecordingModal } from "~/components/viewer/recording-modal"
-import { Bookshelf } from "~/components/viewer/bookshelf"
+
 import { LargeFileModal } from "~/components/viewer/large-file-modal"
 import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
 import { PdfSearchDialog } from "~/components/viewer/pdf-search-dialog"
+import { LandingPages } from "~/components/viewer/landing-pages"
 import { FloatingStepper } from "~/components/viewer/ai/floating-stepper"
 import { PageTurnControls } from "~/components/viewer/page-turn-controls"
 import { ViewerHeader } from "~/components/viewer/viewer-header"
@@ -30,8 +31,7 @@ import { EyeIcon, SunIcon, MoonStarsIcon, GearIcon } from "@phosphor-icons/react
 import { useTheme } from "next-themes"
 import { useDraggableResizable } from "~/hooks/viewer/use-draggable-resizable"
 
-import { OnboardingLanding } from "~/components/viewer/onboarding-landing"
-import { EmptyStateLanding } from "~/components/viewer/empty-state-landing"
+
 import { AiFloatingPanel } from "~/components/viewer/ai-floating-panel"
 
 const unsubscribeNoop = () => undefined
@@ -122,6 +122,47 @@ function LandingToolbar({
 
 // ── PDF viewer content (toolbar, nav, search) ────────────────────
 
+interface PdfViewerContentProps {
+  containerRef: React.RefObject<HTMLDivElement | null>
+  isReady: boolean
+  pageCount: number
+  currentPage: number
+  currentPageLabel: string
+  outline: ResolvedOutlineItem[] | null
+  pdfDocument: PDFDocumentProxy | null
+  zoomValue: number
+  canZoomIn: boolean
+  canZoomOut: boolean
+  loading: boolean
+  isToolbarHidden: boolean
+  isAiOpen: boolean
+  isSelectMode: boolean
+  isSearchOpen: boolean
+  isSearching: boolean
+  searchResultsCount: number
+  searchResults: { page: number; hitCount: number; section: string | null }[]
+  recordingStatus: RecordingStatus
+  options: ViewerOptions
+  gotoPage: (page: number) => void
+  gotoPageLabel: (label: string) => void
+  prevPage: () => void
+  nextPage: () => void
+  firstPage: () => void
+  lastPage: () => void
+  zoomIn: () => void
+  zoomOut: () => void
+  showToolbar: () => void
+  takeScreenshot: () => void
+  startRecording: () => void
+  toggleAi: () => void
+  toggleSelectMode: () => void
+  updateOptions: (patch: Record<string, unknown>) => void
+  setIsSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
+  searchDocument: (query: string) => void
+  clearSearch: () => void
+  navigateSearch: (direction: "next" | "prev") => void
+}
+
 function PdfViewerContent({
   containerRef,
   isReady,
@@ -161,46 +202,7 @@ function PdfViewerContent({
   searchDocument,
   clearSearch,
   navigateSearch,
-}: {
-  containerRef: React.RefObject<HTMLDivElement | null>
-  isReady: boolean
-  pageCount: number
-  currentPage: number
-  currentPageLabel: string
-  outline: ResolvedOutlineItem[] | null
-  pdfDocument: PDFDocumentProxy | null
-  zoomValue: number
-  canZoomIn: boolean
-  canZoomOut: boolean
-  loading: boolean
-  isToolbarHidden: boolean
-  isAiOpen: boolean
-  isSelectMode: boolean
-  isSearchOpen: boolean
-  isSearching: boolean
-  searchResultsCount: number
-  searchResults: { page: number; hitCount: number; section: string | null }[]
-  recordingStatus: RecordingStatus
-  options: ViewerOptions
-  gotoPage: (page: number) => void
-  gotoPageLabel: (label: string) => void
-  prevPage: () => void
-  nextPage: () => void
-  firstPage: () => void
-  lastPage: () => void
-  zoomIn: () => void
-  zoomOut: () => void
-  showToolbar: () => void
-  takeScreenshot: () => void
-  startRecording: () => void
-  toggleAi: () => void
-  toggleSelectMode: () => void
-  updateOptions: (patch: Record<string, unknown>) => void
-  setIsSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
-  searchDocument: (query: string) => void
-  clearSearch: () => void
-  navigateSearch: (direction: "next" | "prev") => void
-}) {
+}: Readonly<PdfViewerContentProps>) {
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
@@ -277,63 +279,6 @@ function PdfViewerContent({
       />
     </>
   )
-}
-
-// ── Landing pages (bookshelf / onboarding / empty state) ─────────
-
-function LandingPages({
-  recentFiles,
-  handleOpenRecent,
-  deleteRecentDocument,
-  openDocument,
-  userName,
-  usageRefreshKey,
-  onboardingComplete,
-  showOnboarding,
-  onboardingStep,
-  setOnboardingStep,
-  setUserName,
-  setOnboardingComplete,
-}: {
-  recentFiles: DocumentMetadata[]
-  handleOpenRecent: (id: string) => void
-  deleteRecentDocument: (id: string) => void
-  openDocument: (file: File) => void
-  userName: string
-  usageRefreshKey: number
-  onboardingComplete: boolean
-  showOnboarding: boolean
-  onboardingStep: number
-  setOnboardingStep: React.Dispatch<React.SetStateAction<number>>
-  setUserName: (name: string) => void
-  setOnboardingComplete: (complete: boolean) => void
-}) {
-  if (recentFiles.length > 0) {
-    return (
-      <Bookshelf
-        documents={recentFiles}
-        onOpenDocument={handleOpenRecent}
-        onDeleteDocument={deleteRecentDocument}
-        onFileSelect={openDocument}
-        onOpenUrl={openDocument}
-        userName={userName}
-        usageRefreshKey={usageRefreshKey}
-      />
-    )
-  }
-  if (!onboardingComplete) {
-    return (
-      <OnboardingLanding
-        userName={userName}
-        setUserName={setUserName}
-        setOnboardingComplete={setOnboardingComplete}
-        showOnboarding={showOnboarding}
-        onboardingStep={onboardingStep}
-        setOnboardingStep={setOnboardingStep}
-      />
-    )
-  }
-  return <EmptyStateLanding userName={userName} openDocument={openDocument} />
 }
 
 // ── AI overlay (floating panel + stepper) ────────────────────────

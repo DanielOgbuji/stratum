@@ -169,7 +169,7 @@ export function StorageLimitConfig({ valueMb, onChange, showHint, className }: R
       {showHint && (
         <Alert>
           <AlertTitle>No pressure</AlertTitle>
-          <AlertDescription>You can change the limit later in the library.</AlertDescription>
+          <AlertDescription>You can change the limit later in the settings.</AlertDescription>
         </Alert>
       )}
     </div>
