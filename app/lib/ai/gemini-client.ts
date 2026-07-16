@@ -390,17 +390,23 @@ async function fetchBrowserEmbeddings(texts: string[]): Promise<number[][]> {
   return results
 }
 
+let isLocalServerUnavailable = false
+
 export async function getEmbeddings(texts: string[]): Promise<number[][]> {
-  try {
-    return await fetchLocalEmbeddingsBatch(texts)
-  } catch (error) {
-    console.warn("[EmbeddingClient] Local server endpoint failed. Falling back to browser-local transformers.", error)
+  if (!isLocalServerUnavailable) {
     try {
-      return await fetchBrowserEmbeddings(texts)
-    } catch (browserError) {
-      console.error("[EmbeddingClient] Browser-local embedding failed. Falling back to Gemini API.", browserError)
-      return fetchGeminiEmbeddingsBatch(texts)
+      return await fetchLocalEmbeddingsBatch(texts)
+    } catch (error) {
+      console.warn("[EmbeddingClient] Local server endpoint failed. Falling back to browser-local transformers.", error)
+      isLocalServerUnavailable = true
     }
+  }
+
+  try {
+    return await fetchBrowserEmbeddings(texts)
+  } catch (browserError) {
+    console.error("[EmbeddingClient] Browser-local embedding failed. Falling back to Gemini API.", browserError)
+    return fetchGeminiEmbeddingsBatch(texts)
   }
 }
 
