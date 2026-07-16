@@ -7,7 +7,7 @@ import { renderPageToPng } from "~/lib/pdf-render"
 import type { PDFDocumentProxy, ResolvedOutlineItem } from "~/types/engine"
 import { db } from "~/lib/db"
 import { cosineSimilarity } from "~/lib/math"
-import { getEmbedding, getEmbeddings } from "./gemini-client"
+import { getEmbedding, getEmbeddings, getEmbeddingsForBatch } from "./gemini-client"
 
 export interface GatherContextParams {
   text: string
@@ -583,7 +583,7 @@ async function persistChunkEmbeddings(
   allChunksToEmbed: { pageNum: number; chunkText: string }[]
 ): Promise<void> {
   if (allChunksToEmbed.length === 0) return
-  const vectors = await getEmbeddings(allChunksToEmbed.map((item) => item.chunkText))
+  const vectors = await getEmbeddingsForBatch(allChunksToEmbed.map((item) => item.chunkText))
   const now = Date.now()
   const dbEntries = allChunksToEmbed.map((item, idx) => ({
     fingerprint: ctx.fingerprint,
@@ -686,7 +686,7 @@ export async function getOrBuildPageEmbeddings({
       abortSignal,
       uniqueIndexedPages,
       version: CURRENT_VERSION,
-      batchSize: 10,
+      batchSize: 20,
     }
     for (let p = 1; p <= pageCount; p += indexingCtx.batchSize) {
       const shouldContinue = await processPageBatch(indexingCtx, p)

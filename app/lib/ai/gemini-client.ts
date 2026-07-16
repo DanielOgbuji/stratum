@@ -370,15 +370,42 @@ type BrowserExtractor = (
 ) => Promise<BrowserExtractorOutput>
 
 let browserExtractorPromise: Promise<BrowserExtractor> | null = null
+let isBrowserModelReady = false
+
+export function prewarmBrowserExtractor() {
+  if (typeof window === "undefined") return
+  if (browserExtractorPromise) return
+
+  console.debug("[EmbeddingClient] Pre-warming browser-local transformers in background...")
+  browserExtractorPromise = (async () => {
+    try {
+      const { pipeline, env } = await import("@huggingface/transformers")
+      env.allowLocalModels = false
+      const extractor = (await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2")) as unknown as BrowserExtractor
+      isBrowserModelReady = true
+      console.debug("[EmbeddingClient] Browser-local transformers pre-warmed and ready.")
+      return extractor
+    } catch (error) {
+      console.warn("[EmbeddingClient] Failed to pre-warm browser-local transformers:", error)
+      browserExtractorPromise = null
+      throw error
+    }
+  })()
+}
+
+if (typeof window !== "undefined") {
+  prewarmBrowserExtractor()
+}
 
 async function fetchBrowserEmbeddings(texts: string[]): Promise<number[][]> {
   console.debug("[EmbeddingClient] Falling back to browser-local embeddings generation...")
   if (!browserExtractorPromise) {
-    const { pipeline, env } = await import("@huggingface/transformers")
-    env.allowLocalModels = false
-    browserExtractorPromise = pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2") as Promise<BrowserExtractor>
+    prewarmBrowserExtractor()
   }
   const extractor = await browserExtractorPromise
+  if (!extractor) {
+    throw new Error("Browser-local extractor not initialized")
+  }
   const results: number[][] = []
   for (const text of texts) {
     const output = await extractor(text, {
@@ -408,6 +435,84 @@ export async function getEmbeddings(texts: string[]): Promise<number[][]> {
     console.error("[EmbeddingClient] Browser-local embedding failed. Falling back to Gemini API.", browserError)
     return fetchGeminiEmbeddingsBatch(texts)
   }
+}
+
+export async function getEmbeddingsForBatch(texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) return []
+
+  if (isLocalServerUnavailable) {
+    try {
+      return await fetchBrowserEmbeddings(texts)
+    } catch (browserError) {
+      console.error("[EmbeddingClient] Browser-local embedding failed. Falling back to Gemini API.", browserError)
+      return fetchGeminiEmbeddingsBatch(texts)
+    }
+  }
+
+  if (!isBrowserModelReady) {
+    try {
+      return await fetchLocalEmbeddingsBatch(texts)
+    } catch (error) {
+      console.warn("[EmbeddingClient] Local server endpoint failed. Falling back to browser-local transformers.", error)
+      isLocalServerUnavailable = true
+      try {
+        return await fetchBrowserEmbeddings(texts)
+      } catch (browserError) {
+        console.error("[EmbeddingClient] Browser-local embedding failed. Falling back to Gemini API.", browserError)
+        return fetchGeminiEmbeddingsBatch(texts)
+      }
+    }
+  }
+
+  const serverlessCount = Math.ceil(texts.length * 0.8)
+  const serverlessTexts = texts.slice(0, serverlessCount)
+  const localTexts = texts.slice(serverlessCount)
+
+  console.debug(`[EmbeddingClient] Distributing workload: ${serverlessTexts.length} to Serverless, ${localTexts.length} to Browser-Local`)
+
+  const results = new Array<number[]>(texts.length)
+
+  const serverlessPromise = (async () => {
+    if (serverlessTexts.length === 0) return []
+    try {
+      return await fetchLocalEmbeddingsBatch(serverlessTexts)
+    } catch (error) {
+      console.warn("[EmbeddingClient] Hybrid Serverless chunk failed. Falling back to local/Gemini.", error)
+      isLocalServerUnavailable = true
+      try {
+        return await fetchBrowserEmbeddings(serverlessTexts)
+      } catch (browserError) {
+        console.error("[EmbeddingClient] Local fallback for failed serverless chunks failed.", browserError)
+        return fetchGeminiEmbeddingsBatch(serverlessTexts)
+      }
+    }
+  })()
+
+  const localPromise = (async () => {
+    if (localTexts.length === 0) return []
+    try {
+      return await fetchBrowserEmbeddings(localTexts)
+    } catch (browserError) {
+      console.warn("[EmbeddingClient] Hybrid Local chunk failed. Falling back to Serverless/Gemini.", browserError)
+      try {
+        return await fetchLocalEmbeddingsBatch(localTexts)
+      } catch (error) {
+        console.error("[EmbeddingClient] Serverless fallback for failed local chunks failed.", error)
+        return fetchGeminiEmbeddingsBatch(localTexts)
+      }
+    }
+  })()
+
+  const [serverlessRes, localRes] = await Promise.all([serverlessPromise, localPromise])
+
+  for (const [i, serverlessRe] of serverlessRes.entries()) {
+    results[i] = serverlessRe
+  }
+  for (const [i, localRe] of localRes.entries()) {
+    results[serverlessCount + i] = localRe
+  }
+
+  return results
 }
 
 export async function getEmbedding(text: string): Promise<number[]> {
