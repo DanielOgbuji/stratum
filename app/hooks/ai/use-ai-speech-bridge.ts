@@ -47,7 +47,12 @@ export function useAiSpeechBridge({
     stopSpeaking,
   } = useTextToSpeech({
     onSpeakEnd: () => {
+      console.debug("[QuesterSpeech] onSpeakEnd triggered.", {
+        hasPendingSteps: !!pendingStepsRef.current,
+        pendingStepsCount: pendingStepsRef.current?.length ?? 0,
+      })
       if (pendingStepsRef.current && pendingStepsRef.current.length > 0) {
+        console.debug("[QuesterSpeech] Starting stepper from pending steps.")
         startStepper(pendingStepsRef.current)
         pendingStepsRef.current = null
       }
@@ -55,8 +60,14 @@ export function useAiSpeechBridge({
   })
 
   const handleSpeak = useCallback((text: string, messageSteps?: Step[]) => {
+    console.debug("[QuesterSpeech] handleSpeak called", {
+      textLength: text.length,
+      hasSteps: !!messageSteps,
+      stepsCount: messageSteps?.length ?? 0,
+    })
     if (messageSteps && messageSteps.length > 0) {
       pendingStepsRef.current = messageSteps
+      console.debug("[QuesterSpeech] Preloading step explanations...")
       for (const step of messageSteps) void preload(step.explanation)
     } else {
       pendingStepsRef.current = null

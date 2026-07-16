@@ -7,7 +7,7 @@ import { renderPageToPng } from "~/lib/pdf-render"
 import type { PDFDocumentProxy, ResolvedOutlineItem } from "~/types/engine"
 import { db } from "~/lib/db"
 import { cosineSimilarity } from "~/lib/math"
-import { fetchGeminiEmbedding, fetchGeminiEmbeddingsBatch } from "./gemini-client"
+import { getEmbedding, getEmbeddings } from "./gemini-client"
 
 export interface GatherContextParams {
   text: string
@@ -136,7 +136,7 @@ export async function getOrBuildTocEmbeddings(
     await db.tocEmbeddings.where("fingerprint").equals(fingerprint).delete()
 
     const texts = sections.map(compileSectionText)
-    const vectors = await fetchGeminiEmbeddingsBatch(texts)
+    const vectors = await getEmbeddings(texts)
 
     const now = Date.now()
     const dbEntries = sections.map((sec, idx) => ({
@@ -195,7 +195,7 @@ export async function routeQueryToPages({
     try {
       sectionVectors = await getOrBuildTocEmbeddings(documentFingerprint, sections)
       if (Object.keys(sectionVectors).length > 0) {
-        queryVector = await fetchGeminiEmbedding(text)
+        queryVector = await getEmbedding(text)
       }
     } catch (error) {
       console.warn("[HybridRouter] Failed to acquire embeddings for routing:", error)
@@ -518,4 +518,220 @@ export function findEnclosingSection(
   const sectionStart = flatItems[bestIdx].pageNumber
   const sectionEnd = findSectionEnd(flatItems, bestIdx, pageCount)
   return { start: sectionStart, end: sectionEnd }
+}
+
+export function chunkText(text: string, maxLength = 1000): string[] {
+  const words = text.split(/\s+/)
+  const chunks: string[] = []
+  let currentChunk: string[] = []
+  let currentLength = 0
+
+  for (const word of words) {
+    if (currentLength + word.length + 1 > maxLength) {
+      chunks.push(currentChunk.join(" "))
+      currentChunk = [word]
+      currentLength = word.length
+    } else {
+      currentChunk.push(word)
+      currentLength += word.length + 1
+    }
+  }
+  if (currentChunk.length > 0) {
+    chunks.push(currentChunk.join(" "))
+  }
+  return chunks
+}
+
+interface BatchIndexingContext {
+  fingerprint: string
+  pageCount: number
+  extractPageText: (page: number) => Promise<string | null>
+  onProgress: (progress: number) => void
+  abortSignal?: AbortSignal
+  uniqueIndexedPages: Set<number>
+  version: number
+  batchSize: number
+}
+
+function collectBatchPages(ctx: BatchIndexingContext, p: number): number[] {
+  const batchPages: number[] = []
+  for (let i = 0; i < ctx.batchSize; i++) {
+    const pageNum = p + i
+    if (pageNum <= ctx.pageCount && !ctx.uniqueIndexedPages.has(pageNum)) {
+      batchPages.push(pageNum)
+    }
+  }
+  return batchPages
+}
+
+function buildChunksFromTexts(
+  pageTexts: { pageNum: number; text: string | null }[]
+): Promise<{ pageNum: number; chunkText: string }[]> {
+  const chunks: { pageNum: number; chunkText: string }[] = []
+  for (const { pageNum, text } of pageTexts) {
+    if (text && text.trim().length > 0) {
+      for (const chunk of chunkText(text)) {
+        chunks.push({ pageNum, chunkText: chunk })
+      }
+    }
+  }
+  return chunks
+}
+
+async function persistChunkEmbeddings(
+  ctx: BatchIndexingContext,
+  allChunksToEmbed: { pageNum: number; chunkText: string }[]
+): Promise<void> {
+  if (allChunksToEmbed.length === 0) return
+  const vectors = await getEmbeddings(allChunksToEmbed.map((item) => item.chunkText))
+  const now = Date.now()
+  const dbEntries = allChunksToEmbed.map((item, idx) => ({
+    fingerprint: ctx.fingerprint,
+    pageNumber: item.pageNum,
+    chunkIndex: idx,
+    text: item.chunkText,
+    vector: vectors[idx],
+    lastUpdated: now,
+    version: ctx.version,
+  }))
+  await db.pageEmbeddings.bulkAdd(dbEntries)
+}
+
+async function processPageBatch(
+  ctx: BatchIndexingContext,
+  p: number,
+): Promise<boolean> {
+  if (ctx.abortSignal?.aborted) {
+    console.debug(`[BackgroundIndexer] Indexing aborted for document: ${ctx.fingerprint}`)
+    return false
+  }
+
+  const batchPages = collectBatchPages(ctx, p)
+  if (batchPages.length === 0) {
+    const lastPageInBatch = Math.min(p + ctx.batchSize - 1, ctx.pageCount)
+    ctx.onProgress(Math.round((lastPageInBatch / ctx.pageCount) * 100))
+    return true
+  }
+
+  const pageTexts = await Promise.all(
+    batchPages.map(async (pageNum) => {
+      const text = await ctx.extractPageText(pageNum)
+      return { pageNum, text }
+    })
+  )
+
+  const allChunksToEmbed = await buildChunksFromTexts(pageTexts)
+  await persistChunkEmbeddings(ctx, allChunksToEmbed)
+
+  for (const { pageNum, text } of pageTexts) {
+    if (!text || text.trim().length === 0) {
+      await db.pageEmbeddings.add({
+        fingerprint: ctx.fingerprint,
+        pageNumber: pageNum,
+        chunkIndex: 0,
+        text: "",
+        vector: [],
+        lastUpdated: Date.now(),
+        version: ctx.version,
+      })
+    }
+    ctx.uniqueIndexedPages.add(pageNum)
+  }
+
+  const lastPageInBatch = Math.min(p + ctx.batchSize - 1, ctx.pageCount)
+  ctx.onProgress(Math.round((lastPageInBatch / ctx.pageCount) * 100))
+  return true
+}
+
+export interface PageEmbeddingParams {
+  fingerprint: string
+  pageCount: number
+  extractPageText: (page: number) => Promise<string | null>
+  onProgress: (progress: number) => void
+  abortSignal?: AbortSignal
+}
+
+export async function getOrBuildPageEmbeddings({
+  fingerprint,
+  pageCount,
+  extractPageText,
+  onProgress,
+  abortSignal,
+}: PageEmbeddingParams): Promise<void> {
+  if (!fingerprint || pageCount === 0) return
+
+  const CURRENT_VERSION = 1
+  try {
+    const allEmbeds = await db.pageEmbeddings
+      .where("fingerprint")
+      .equals(fingerprint)
+      .and((x) => x.version === CURRENT_VERSION)
+      .toArray()
+
+    const uniqueIndexedPages = new Set(allEmbeds.map((item) => item.pageNumber))
+
+    if (uniqueIndexedPages.size === pageCount) {
+      console.debug(`[BackgroundIndexer] Document ${fingerprint} is already fully indexed.`)
+      onProgress(100)
+      return
+    }
+
+    console.debug(`[BackgroundIndexer] Starting background indexing for document: ${fingerprint}. Indexed pages: ${uniqueIndexedPages.size}/${pageCount}`)
+
+    const indexingCtx: BatchIndexingContext = {
+      fingerprint,
+      pageCount,
+      extractPageText,
+      onProgress,
+      abortSignal,
+      uniqueIndexedPages,
+      version: CURRENT_VERSION,
+      batchSize: 10,
+    }
+    for (let p = 1; p <= pageCount; p += indexingCtx.batchSize) {
+      const shouldContinue = await processPageBatch(indexingCtx, p)
+      if (!shouldContinue) return
+    }
+
+    console.debug(`[BackgroundIndexer] Indexing completed for document: ${fingerprint}`)
+  } catch (error) {
+    console.error("[BackgroundIndexer] Failed indexing document:", error)
+  }
+}
+
+export async function semanticSearchPages(
+  query: string,
+  fingerprint: string,
+  limit = 5
+): Promise<{ page: number; score: number }[]> {
+  try {
+    const queryVector = await getEmbedding(query)
+    const allEmbeddings = await db.pageEmbeddings
+      .where("fingerprint")
+      .equals(fingerprint)
+      .and((x) => x.vector && x.vector.length > 0)
+      .toArray()
+
+    if (allEmbeddings.length === 0) return []
+
+    const pageScores: Record<number, number> = {}
+
+    for (const emb of allEmbeddings) {
+      const score = cosineSimilarity(queryVector, emb.vector)
+      if (pageScores[emb.pageNumber] === undefined || score > pageScores[emb.pageNumber]) {
+        pageScores[emb.pageNumber] = score
+      }
+    }
+
+    return Object.entries(pageScores)
+      .map(([pageStr, score]) => ({
+        page: Number.parseInt(pageStr, 10),
+        score,
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+  } catch (error) {
+    console.error("[SemanticSearch] Failed to search page embeddings:", error)
+    return []
+  }
 }

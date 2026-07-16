@@ -6,6 +6,46 @@ import { VitePWA } from "vite-plugin-pwa"
 
 export default defineConfig({
   plugins: [
+    {
+      name: "api-embed-middleware",
+      configureServer(server) {
+        server.middlewares.use(async (req, res, next) => {
+          if (req.url === "/api/embed" && req.method === "POST") {
+            try {
+              let body = ""
+              for await (const chunk of req) {
+                body += chunk
+              }
+              const { chunks } = JSON.parse(body) as { chunks: string[] }
+              if (!chunks || !Array.isArray(chunks)) {
+                res.statusCode = 400
+                res.end(JSON.stringify({ error: "Invalid chunks array" }))
+                return
+              }
+
+              const { pipeline, env } = await import("@huggingface/transformers")
+              env.allowLocalModels = false
+              env.cacheDir = "./.cache/transformers-cache"
+
+              const extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2")
+              const results = []
+              for (const chunk of chunks) {
+                const output = await extractor(chunk, { pooling: "mean", normalize: true })
+                results.push({ chunk, embedding: Array.from(output.data) })
+              }
+              res.setHeader("Content-Type", "application/json")
+              res.end(JSON.stringify({ success: true, data: results }))
+            } catch (error: unknown) {
+              res.statusCode = 500
+              const message = error instanceof Error ? error.message : "Internal server error"
+              res.end(JSON.stringify({ error: message }))
+            }
+          } else {
+            next()
+          }
+        })
+      }
+    },
     tailwindcss(),
     reactRouter(),
     tsconfigPaths(),

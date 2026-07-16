@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from "react"
+import { useRef, useCallback, useEffect, useState } from "react"
 import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
@@ -49,6 +49,8 @@ export function useAiChatState({
     sendMessageRef,
   })
 
+  const [replyLevel, setReplyLevel] = useState<"default" | "high" | "max">("default")
+
   const messages = useAiMessages({
     pdfDocument,
     currentPage,
@@ -61,6 +63,7 @@ export function useAiChatState({
     exitStepper: speech.exitStepper,
     startStepper: speech.startStepper,
     searchDocument,
+    replyLevel,
   })
 
   useEffect(() => {
@@ -143,5 +146,9 @@ export function useAiChatState({
     removeReferencedPage: messages.removeReferencedPage,
     searchPages: messages.searchPages,
     extractPageText: messages.extractPageText,
+    replyLevel,
+    setReplyLevel,
+    indexingProgress: messages.indexingProgress,
+    indexingComplete: messages.indexingComplete,
   }
 }

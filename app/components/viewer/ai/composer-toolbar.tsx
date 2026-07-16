@@ -8,10 +8,13 @@ import {
   SelectValue,
 } from "~/components/ui/select"
 import { GEMINI_MODELS } from "~/lib/ai/gemini-client"
+import type { ReplyLevel } from "~/components/viewer/ai/ai-chat-types"
 
 interface ComposerToolbarProps {
   activeModelName: string
   onModelChange: (model: string) => void
+  replyLevel: ReplyLevel
+  onReplyLevelChange: (level: ReplyLevel) => void
   isVoiceSupported: boolean
   isListening: boolean
   isLoading: boolean
@@ -24,6 +27,8 @@ interface ComposerToolbarProps {
 export function ComposerToolbar({
   activeModelName,
   onModelChange,
+  replyLevel,
+  onReplyLevelChange,
   isVoiceSupported,
   isListening,
   isLoading,
@@ -34,21 +39,34 @@ export function ComposerToolbar({
 }: Readonly<ComposerToolbarProps>) {
   return (
     <div className="flex items-center justify-between gap-1.5 w-full">
-      <Select value={activeModelName} onValueChange={onModelChange}>
-        <SelectTrigger className="h-9 min-w-36 max-w-50 rounded-none border border-input bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground capitalize outline-none transition-colors">
-          <SelectValue placeholder="Select model" />
-        </SelectTrigger>
-        <SelectContent position="popper" align="start">
-          {GEMINI_MODELS.map((m) => {
-            const name = m.replace("models/", "").replace(":generateContent", "")
-            return (
-              <SelectItem key={m} value={name} className="capitalize">
-                {name}
-              </SelectItem>
-            )
-          })}
-        </SelectContent>
-      </Select>
+      <div className="flex items-center gap-1.5 flex-1 min-w-0">
+        <Select value={activeModelName} onValueChange={onModelChange}>
+          <SelectTrigger className="h-9! flex-1 min-w-16 rounded-none border border-input bg-card px-2.5 py-1 font-medium text-muted-foreground capitalize outline-none transition-colors">
+            <SelectValue placeholder="Select model" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            {GEMINI_MODELS.map((m) => {
+              const name = m.replace("models/", "").replace(":generateContent", "")
+              return (
+                <SelectItem key={m} value={name} className="capitalize">
+                  {name}
+                </SelectItem>
+              )
+            })}
+          </SelectContent>
+        </Select>
+
+        <Select value={replyLevel} onValueChange={(val) => onReplyLevelChange(val as "default" | "high" | "max")}>
+          <SelectTrigger className="h-9! flex-1 min-w-16 rounded-none border border-input bg-card px-2.5 py-1 font-medium text-muted-foreground capitalize outline-none transition-colors">
+            <SelectValue placeholder="Level" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="default">Default</SelectItem>
+            <SelectItem value="high">High</SelectItem>
+            <SelectItem value="max">Max</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <div className="flex items-center gap-1.5">
         {isVoiceSupported && (
           <Button

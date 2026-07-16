@@ -19,3 +19,5 @@ export interface AIChatMessage {
 }
 
 export type AIQuickAction = "page" | "outline"
+
+export type ReplyLevel = "default" | "high" | "max"

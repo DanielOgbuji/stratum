@@ -335,4 +335,47 @@ export async function fetchGeminiEmbeddingsBatch(texts: string[]): Promise<numbe
   return results
 }
 
+export async function fetchLocalEmbeddingsBatch(texts: string[]): Promise<number[][]> {
+  const response = await fetch("/api/embed", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ chunks: texts }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Local embedding server returned status ${response.status}`)
+  }
+
+  const result = (await response.json()) as {
+    success: boolean
+    data: { chunk: string; embedding: number[] }[]
+  }
+
+  if (!result.success || !result.data) {
+    throw new Error("Local embedding response was unsuccessful")
+  }
+
+  return result.data.map((item) => item.embedding)
+}
+
+export async function getEmbeddings(texts: string[]): Promise<number[][]> {
+  try {
+    return await fetchLocalEmbeddingsBatch(texts)
+  } catch (error) {
+    console.warn("[EmbeddingClient] Local embedding failed; falling back to Gemini API", error)
+    return fetchGeminiEmbeddingsBatch(texts)
+  }
+}
+
+export async function getEmbedding(text: string): Promise<number[]> {
+  const results = await getEmbeddings([text])
+  if (results.length === 0) {
+    throw new Error("Failed to generate embedding")
+  }
+  return results[0]
+}
+
+
 

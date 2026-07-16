@@ -40,6 +40,7 @@ interface UseGeminiPipelineProps {
   extractPageText: (pageNum: number) => Promise<string | null>
   searchPages: (query: string, signal?: AbortSignal, allowedPages?: number[]) => Promise<{ page: number; score: number }[]>
   abortControllerRef: { current: AbortController | null }
+  replyLevel: "default" | "high" | "max"
 }
 
 export function useGeminiPipeline({
@@ -70,6 +71,7 @@ export function useGeminiPipeline({
   extractPageText,
   searchPages,
   abortControllerRef,
+  replyLevel,
 }: UseGeminiPipelineProps) {
 
   const fetchSearchPagesCb = useCallback(
@@ -83,9 +85,9 @@ export function useGeminiPipeline({
   const executeRetryAttemptCb = useCallback(
     (responseJson: ResponseJson, opts: Parameters<typeof executeRetryAttempt>[1]) =>
       executeRetryAttempt(responseJson, opts, {
-        extractPageText, outline, currentPage, pageCount, pdfDocument, conversationMemory, setReferencedPages, abortControllerRef,
+        extractPageText, outline, currentPage, pageCount, pdfDocument, conversationMemory, setReferencedPages, abortControllerRef, replyLevel,
       }),
-    [extractPageText, outline, currentPage, pageCount, pdfDocument, conversationMemory, setReferencedPages, abortControllerRef]
+    [extractPageText, outline, currentPage, pageCount, pdfDocument, conversationMemory, setReferencedPages, abortControllerRef, replyLevel]
   )
 
   const handleRetryLoopCb = useCallback(
@@ -111,12 +113,12 @@ export function useGeminiPipeline({
         extractPageText, searchPages, pdfDocument, documentFingerprint,
         messages, trimSlidingWindow, compressOldMessages, SLIDING_WINDOW,
         conversationMemory, setReferencedPages, setPinnedPages, setActiveVisualPages,
-        abortControllerRef, handleRetryLoop: handleRetryLoopCb, handleSuccess: handleSuccessCb,
+        abortControllerRef, handleRetryLoop: handleRetryLoopCb, handleSuccess: handleSuccessCb, replyLevel,
       }),
     [currentPage, pageCount, outline, pinnedPages, activeVisualPages, extractPageText,
      searchPages, pdfDocument, documentFingerprint, messages, trimSlidingWindow,
      compressOldMessages, handleRetryLoopCb, handleSuccessCb,
-     SLIDING_WINDOW, conversationMemory, setActiveVisualPages, setPinnedPages, setReferencedPages, abortControllerRef]
+     SLIDING_WINDOW, conversationMemory, setActiveVisualPages, setPinnedPages, setReferencedPages, abortControllerRef, replyLevel]
   )
 
   const sendMessage = useCallback(

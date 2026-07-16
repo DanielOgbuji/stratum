@@ -1,4 +1,4 @@
-﻿import {
+import {
   type ChangeEventHandler,
   type KeyboardEventHandler,
   type SubmitEventHandler,
@@ -40,6 +40,8 @@ interface AIChatComposerProps {
   toggleVisualPage: (pageNum: number) => void
   referencedPages: number[]
   onRemoveReferencedPage: (pageNum: number) => void
+  replyLevel: "default" | "high" | "max"
+  onReplyLevelChange: (level: "default" | "high" | "max") => void
 }
 
 export function AIChatComposer({
@@ -66,6 +68,8 @@ export function AIChatComposer({
   toggleVisualPage,
   referencedPages: _referencedPages,
   onRemoveReferencedPage,
+  replyLevel,
+  onReplyLevelChange,
 }: Readonly<AIChatComposerProps>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [activeModelName, setActiveModelName] = useState(() => getActiveAiInfo().model)
@@ -155,6 +159,8 @@ export function AIChatComposer({
         <ComposerToolbar
           activeModelName={activeModelName}
           onModelChange={handleModelChange}
+          replyLevel={replyLevel}
+          onReplyLevelChange={onReplyLevelChange}
           isVoiceSupported={isVoiceSupported}
           isListening={isListening}
           isLoading={isLoading}

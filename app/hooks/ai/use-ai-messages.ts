@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react"
+import { useState, useCallback, useRef, useEffect } from "react"
 import type {
   PDFDocumentProxy,
   ResolvedOutlineItem,
@@ -42,6 +42,7 @@ interface UseAiMessagesProps {
   exitStepper: () => void
   startStepper: (steps: Step[]) => void
   searchDocument?: (query: string, signal?: AbortSignal) => Promise<{ page: number; hits: number }[]>
+  replyLevel: "default" | "high" | "max"
 }
 
 export function useAiMessages({
@@ -56,40 +57,70 @@ export function useAiMessages({
   exitStepper,
   startStepper,
   searchDocument,
+  replyLevel,
 }: UseAiMessagesProps) {
   const [inputText, setInputText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
-
+  const [indexingProgress, setIndexingProgress] = useState<number>(0)
   const abortControllerRef = useRef<AbortController | null>(null)
-
   const tracking = useAiPageTracking()
   const { extractPageText, searchPages } = usePdfText(pdfDocument, searchDocument)
-
+  const [indexingComplete, setIndexingComplete] = useState(false)
+  const runBackgroundIndexing = useCallback(async (fingerprint: string, doc: PDFDocumentProxy, signal: AbortSignal) => {
+    try {
+      const { getOrBuildPageEmbeddings } = await import("~/lib/ai/chat-context")
+      await getOrBuildPageEmbeddings({
+        fingerprint,
+        pageCount: doc.numPages,
+        extractPageText,
+        onProgress: (progress) => {
+          setIndexingProgress(progress)
+          if (progress >= 100) setIndexingComplete(true)
+        },
+        abortSignal: signal,
+      })
+    } catch (error) {
+      console.error("[useAiMessages] Background indexing error:", error)
+    }
+  }, [extractPageText])
+  useEffect(() => {
+    if (documentFingerprint && pdfDocument) {
+      const controller = new AbortController()
+      void runBackgroundIndexing(documentFingerprint, pdfDocument, controller.signal)
+      return () => {
+        controller.abort()
+      }
+    }
+  }, [documentFingerprint, pdfDocument, runBackgroundIndexing])
+  const semanticSearchPagesWrapper = useCallback(
+    async (query: string, signal?: AbortSignal, allowedPages?: number[]) => {
+      if (documentFingerprint) {
+        const { semanticSearchPages } = await import("~/lib/ai/chat-context")
+        const semanticHits = await semanticSearchPages(query, documentFingerprint)
+        if (semanticHits.length > 0) {
+          return semanticHits
+        }
+      }
+      return searchPages(query, signal, allowedPages)
+    },
+    [documentFingerprint, searchPages]
+  )
   const messagesRef = useRef<Message[]>([])
-
   const sessionsState = useChatSessions({
     documentFingerprint,
     messages: () => messagesRef.current,
     onSessionChange: exitStepper,
   })
-
   const memory = useConversationMemory(sessionsState.currentSessionId)
 
   const history = useAiMessageHistory({
     currentSessionId: sessionsState.currentSessionId,
     resetMemory: memory.resetMemory,
     setInputText,
-    onAbort: () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-        abortControllerRef.current = null
-      }
-    },
+    onAbort: () => abortControllerRef.current?.abort(),
     setIsLoading,
   })
-
   messagesRef.current = history.messages
-
   const pipeline = useGeminiPipeline({
     pdfDocument,
     currentPage,
@@ -116,10 +147,10 @@ export function useAiMessages({
     compressOldMessages: memory.compressOldMessages,
     SLIDING_WINDOW: memory.SLIDING_WINDOW,
     extractPageText,
-    searchPages,
+    searchPages: semanticSearchPagesWrapper,
     abortControllerRef,
+    replyLevel,
   })
-
   const sendMessage = useCallback(
     async (text: string) => {
       await pipeline.sendMessage(text, sessionsState.currentSessionId)
@@ -161,7 +192,9 @@ export function useAiMessages({
     switchSession: sessionsState.switchSession,
     deleteSession: sessionsState.deleteSessionHandler,
     renameSession: sessionsState.renameSessionHandler,
-    searchPages,
+    searchPages: semanticSearchPagesWrapper,
     extractPageText,
+    indexingProgress,
+    indexingComplete: indexingComplete || indexingProgress >= 100,
   }
 }

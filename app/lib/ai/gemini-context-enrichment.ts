@@ -43,6 +43,7 @@ export interface EnrichContextOpts {
   pdfDocument: PDFDocumentProxy | null
   conversationMemory: React.RefObject<string>
   setReferencedPages: (pages: number[]) => void
+  replyLevel?: "default" | "high" | "max"
 }
 
 export interface EnrichContextInputOpts {
@@ -131,7 +132,7 @@ export async function enrichContextFromNewPages(
   deps: EnrichContextOpts
 ): Promise<{ contextText: string; filteredOutline: ReturnType<typeof filterOutlineTree>; systemInstruction: string }> {
   const { uniquePages, currentVisualParts, newImagePages, pagesToCapture, currentFilteredOutline, searchTimedOut } = opts
-  const { extractPageText, outline, currentPage, pageCount, pdfDocument, conversationMemory, setReferencedPages } = deps
+  const { extractPageText, outline, currentPage, pageCount, pdfDocument, conversationMemory, setReferencedPages, replyLevel } = deps
   let contextText = ""
   let filteredOutline = currentFilteredOutline
   let systemInstruction = ""
@@ -159,6 +160,7 @@ export async function enrichContextFromNewPages(
       contextText,
       conversationMemory: conversationMemory.current || undefined,
       searchTimedOut,
+      replyLevel,
     })
   }
 
@@ -183,7 +185,7 @@ export async function executeRetryAttempt(
   const { uniquePages, currentVisualParts, newImagePages, pagesToCapture, currentFilteredOutline, currentSystemInstruction, recentMessages, text, searchTimedOut, allNewPages } = inputOpts
   const enriched = await enrichContextFromNewPages(
     allNewPages, { uniquePages, currentVisualParts, newImagePages, pagesToCapture, currentFilteredOutline, searchTimedOut },
-    { extractPageText: deps.extractPageText, outline: deps.outline, currentPage: deps.currentPage, pageCount: deps.pageCount, pdfDocument: deps.pdfDocument, conversationMemory: deps.conversationMemory, setReferencedPages: deps.setReferencedPages }
+    { extractPageText: deps.extractPageText, outline: deps.outline, currentPage: deps.currentPage, pageCount: deps.pageCount, pdfDocument: deps.pdfDocument, conversationMemory: deps.conversationMemory, setReferencedPages: deps.setReferencedPages, replyLevel: deps.replyLevel }
   )
 
   const retryContents = createGeminiContents(recentMessages, text)
@@ -310,10 +312,22 @@ export async function handleSuccess(
     },
   ])
 
+  console.debug("[QuesterChat] handleSuccess: Received response JSON", {
+    hasText: !!responseJson.text,
+    stepsCount: responseJson.steps?.length ?? 0,
+    speechEnabled,
+  })
+
   if (responseJson.steps && responseJson.steps.length > 0) {
-    if (speechEnabled) onSpeakResponse(responseJson.text, responseJson.steps)
-    else startStepper(responseJson.steps)
+    if (speechEnabled) {
+      console.debug("[QuesterChat] handleSuccess: Speech is enabled. Delegating to speak response before starting stepper.")
+      onSpeakResponse(responseJson.text, responseJson.steps)
+    } else {
+      console.debug("[QuesterChat] handleSuccess: Speech is disabled. Starting stepper immediately.")
+      startStepper(responseJson.steps)
+    }
   } else if (speechEnabled) {
+    console.debug("[QuesterChat] handleSuccess: No steps found. Speaking response text only.")
     onSpeakResponse(responseJson.text)
   }
 }
@@ -337,6 +351,7 @@ export interface ExecuteSingleAttemptOpts {
   setPinnedPages: (pages: number[]) => void
   setActiveVisualPages: (pages: number[]) => void
   abortControllerRef: { current: AbortController | null }
+  replyLevel?: "default" | "high" | "max"
   handleRetryLoop: (
     responseJson: ResponseJson,
     opts: {
@@ -370,7 +385,7 @@ export async function executeSingleAttempt(
     extractPageText, searchPages, pdfDocument, documentFingerprint,
     messages, trimSlidingWindow, compressOldMessages, SLIDING_WINDOW,
     conversationMemory, setReferencedPages, setPinnedPages, setActiveVisualPages,
-    abortControllerRef, handleRetryLoop, handleSuccess,
+    abortControllerRef, handleRetryLoop, handleSuccess, replyLevel,
   } = opts
 
   assertGeminiApiKeys()
@@ -407,6 +422,7 @@ export async function executeSingleAttempt(
     contextText: context.contextText,
     conversationMemory: conversationMemory.current || undefined,
     searchTimedOut: searchTimedOutRef.value,
+    replyLevel,
   })
 
   console.debug(`[QuesterChat] Sending request to Gemini...`, { systemInstruction, contents })

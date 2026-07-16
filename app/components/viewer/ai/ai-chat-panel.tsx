@@ -19,10 +19,12 @@ import { useOnlineStatus } from "~/components/viewer/ai/use-online-status"
 import { useApiCooldownTimer } from "~/components/viewer/ai/use-api-cooldown-timer"
 import { StatusBarBanners } from "~/components/viewer/ai/status-bar-banners"
 import { AIChatInfoPanel } from "~/components/viewer/ai/ai-chat-info-panel"
+import { IndexingProgressBar } from "~/components/viewer/ai/indexing-progress-bar"
 
 import type {
   AIChatMessage,
   AIQuickAction,
+  ReplyLevel,
 } from "~/components/viewer/ai/ai-chat-types"
 
 
@@ -82,6 +84,10 @@ interface AIChatPanelProps {
   onSwitchSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => void
   onRenameSession: (sessionId: string, title: string) => void
+  replyLevel: ReplyLevel
+  onReplyLevelChange: (level: ReplyLevel) => void
+  indexingProgress: number
+  indexingComplete: boolean
 }
 
 interface AIChatFooterContentProps {
@@ -121,6 +127,8 @@ interface AIChatFooterContentProps {
   referencedPages: number[]
   onRemoveReferencedPage: (pageNum: number) => void
   isOpen: boolean
+  replyLevel: ReplyLevel
+  onReplyLevelChange: (level: ReplyLevel) => void
 }
 
 function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
@@ -135,6 +143,7 @@ function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
     onAbort, onToggleListening, onTogglePinPage,
     pdfDocument, activeVisualPages, toggleVisualPage,
     referencedPages, onRemoveReferencedPage, isOpen,
+    replyLevel, onReplyLevelChange,
   } = props
   const trimmedInput = inputText.trim()
   const canSend = Boolean(trimmedInput) && !isLoading && !isListening && isOnline
@@ -218,6 +227,8 @@ function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
       toggleVisualPage={toggleVisualPage}
       referencedPages={referencedPages}
       onRemoveReferencedPage={onRemoveReferencedPage}
+      replyLevel={replyLevel}
+      onReplyLevelChange={onReplyLevelChange}
     />
   )
 }
@@ -245,6 +256,8 @@ interface AIChatTabsContentProps {
   onSwitchSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => void
   onRenameSession: (sessionId: string, title: string) => void
+  indexingProgress: number
+  indexingComplete: boolean
 }
 
 function AIChatTabsContent(props: Readonly<AIChatTabsContentProps>) {
@@ -255,6 +268,7 @@ function AIChatTabsContent(props: Readonly<AIChatTabsContentProps>) {
     onRevertMessage, speechError, isOnline, cooldownSecs,
     footerContent,
     sessions, currentSessionId, onNewSession, onSwitchSession, onDeleteSession, onRenameSession,
+    indexingProgress, indexingComplete,
   } = props
   return (
     <Tabs
@@ -299,6 +313,7 @@ function AIChatTabsContent(props: Readonly<AIChatTabsContentProps>) {
           cooldownSecs={cooldownSecs}
         />
 
+        <IndexingProgressBar progress={indexingProgress} isComplete={indexingComplete} />
         {footerContent}
       </TabsContent>
 
@@ -372,20 +387,21 @@ export function AIChatPanel({
   onSwitchSession,
   onDeleteSession,
   onRenameSession,
+  replyLevel,
+  onReplyLevelChange,
+  indexingProgress,
+  indexingComplete,
 }: Readonly<AIChatPanelProps>) {
   const isActive = isOpen && isListening && !isTranscribing
-
   const { waveContainerRef } = useAudioWaveformAnalyser(isActive)
   const isOnline = useOnlineStatus()
   const cooldownSecs = useApiCooldownTimer(isLoading)
   const [activeTab, setActiveTab] = useState<"chat" | "history">("chat")
   const [showInfo, setShowInfo] = useState(false)
   const isStepping = steps.length > 0
-
   return (
     <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
-      <div className="flex h-full w-full flex-col">
-        <AIChatHeader
+      <AIChatHeader
           isLoading={isLoading}
           isStepping={isStepping}
           onClearChat={onClearChat}
@@ -395,7 +411,6 @@ export function AIChatPanel({
           onTouchStart={onTouchStart}
           onToggleInfo={() => setShowInfo((prev) => !prev)}
         />
-
         <AIChatTabsContent
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -450,6 +465,8 @@ export function AIChatPanel({
               referencedPages={referencedPages}
               onRemoveReferencedPage={onRemoveReferencedPage}
               isOpen={isOpen}
+              replyLevel={replyLevel}
+              onReplyLevelChange={onReplyLevelChange}
             />
           }
           sessions={sessions}
@@ -458,13 +475,10 @@ export function AIChatPanel({
           onSwitchSession={onSwitchSession}
           onDeleteSession={onDeleteSession}
           onRenameSession={onRenameSession}
+          indexingProgress={indexingProgress}
+          indexingComplete={indexingComplete}
         />
-
-        {/* Info Panel Overlay */}
-        {showInfo && (
-          <AIChatInfoPanel onClose={() => setShowInfo(false)} />
-        )}
-      </div>
+        {showInfo && <AIChatInfoPanel onClose={() => setShowInfo(false)} />}
     </div>
   )
 }

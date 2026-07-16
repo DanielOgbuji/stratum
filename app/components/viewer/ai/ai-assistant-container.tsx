@@ -92,6 +92,10 @@ export function AIAssistantContainer({
       onSwitchSession={chat.switchSession}
       onDeleteSession={chat.deleteSession}
       onRenameSession={chat.renameSession}
+      replyLevel={chat.replyLevel}
+      onReplyLevelChange={chat.setReplyLevel}
+      indexingProgress={chat.indexingProgress}
+      indexingComplete={chat.indexingComplete}
     />
   )
 }

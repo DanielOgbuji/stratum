@@ -72,6 +72,17 @@ export interface TocEmbedding {
   version: number
 }
 
+export interface PageEmbedding {
+  id?: number
+  fingerprint: string
+  pageNumber: number
+  chunkIndex: number
+  text: string
+  vector: number[]
+  lastUpdated: number
+  version: number
+}
+
 class StratumDatabase extends Dexie {
   file!: Table<FileHistory>
   config!: Table<AppConfig>
@@ -81,6 +92,7 @@ class StratumDatabase extends Dexie {
   documents!: Table<DocumentMetadata>
   requestLogs!: Table<RequestLog>
   tocEmbeddings!: Table<TocEmbedding>
+  pageEmbeddings!: Table<PageEmbedding>
 
   constructor() {
     super("stratum")
@@ -93,6 +105,9 @@ class StratumDatabase extends Dexie {
       documents: "id, lastOpened",
       requestLogs: "++id, timestamp, keyIndex",
       tocEmbeddings: "++id, fingerprint, sectionIndex, version",
+    })
+    this.version(3).stores({
+      pageEmbeddings: "++id, fingerprint, pageNumber, version",
     })
   }
 }
@@ -158,6 +173,18 @@ async function evictOrphanedTocEmbeddings(): Promise<void> {
   await db.tocEmbeddings.bulkDelete(orphanIds)
 }
 
+async function evictOrphanedPageEmbeddings(): Promise<void> {
+  const validDocIds = (await db.documents.toArray()).map((d) => d.id)
+  if (validDocIds.length === 0) return
+  const orphaned = await db.pageEmbeddings.where("fingerprint").noneOf(validDocIds).toArray()
+  if (orphaned.length === 0) return
+  const orphanIds: number[] = []
+  for (const e of orphaned) {
+    if (e.id !== undefined) orphanIds.push(e.id)
+  }
+  await db.pageEmbeddings.bulkDelete(orphanIds)
+}
+
 export async function evictStaleData(): Promise<void> {
   try {
     await evictOldDocuments()
@@ -165,6 +192,7 @@ export async function evictStaleData(): Promise<void> {
     await evictOldChatMessages()
     await evictOldRequestLogs()
     await evictOrphanedTocEmbeddings()
+    await evictOrphanedPageEmbeddings()
   } catch (error) {
     if (error instanceof DOMException && error.name === "QuotaExceededError") {
       console.warn("IndexedDB quota exceeded; evicting aggressively")

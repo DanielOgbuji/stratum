@@ -81,6 +81,10 @@ const baseProps = {
   onDeleteSession: vi.fn(),
   onRenameSession: vi.fn(),
   onAbort: vi.fn(),
+  replyLevel: "default" as const,
+  onReplyLevelChange: vi.fn(),
+  indexingProgress: 100,
+  indexingComplete: true,
 }
 
 describe("AIChatPanel", () => {

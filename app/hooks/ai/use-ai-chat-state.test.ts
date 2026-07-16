@@ -21,6 +21,8 @@ vi.mock("~/lib/ai/gemini-client", () => ({
 
 vi.mock("~/lib/ai/chat-context", () => ({
   gatherChatContext: vi.fn(),
+  getOrBuildPageEmbeddings: vi.fn(() => Promise.resolve()),
+  semanticSearchPages: vi.fn(() => Promise.resolve([])),
 }))
 
 vi.mock("~/hooks/viewer/use-pdf-text", () => ({
