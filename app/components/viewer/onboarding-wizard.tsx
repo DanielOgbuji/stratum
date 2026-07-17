@@ -93,7 +93,7 @@ export function OnboardingWizard({ onComplete, onNameChange, onStepChange }: Rea
               <Button
                 onClick={handleGetStarted}
                 size="icon"
-                className="size-10 rounded-full"
+                className="size-10 rounded-full hover:scale-110 transition-transform duration-200"
               >
                 <ArrowRightIcon className="size-6" />
               </Button>
