@@ -332,10 +332,25 @@ async function buildPageTexts({
       if (pageChunks.length > 0) {
         try {
           const queryVector = await getEmbedding(query)
-          const chunksWithScores = pageChunks.map((chunk) => ({
-            text: chunk.text,
-            score: chunk.vector && chunk.vector.length > 0 ? cosineSimilarity(queryVector, chunk.vector) : 0,
-          }))
+          // Extract keywords for lexical boost (ignore very short words)
+          const keywords = query.toLowerCase().split(/\s+/).filter((w) => w.length > 2)
+
+          const chunksWithScores = pageChunks.map((chunk) => {
+            const baseScore = chunk.vector && chunk.vector.length > 0 ? cosineSimilarity(queryVector, chunk.vector) : 0
+
+            let boost = 0
+            if (baseScore > 0 && keywords.length > 0) {
+              const chunkLower = chunk.text.toLowerCase()
+              const matchingKws = keywords.filter((kw) => chunkLower.includes(kw)).length
+              boost = (matchingKws / keywords.length) * 0.1 // Max +0.1 boost
+            }
+
+            return {
+              text: chunk.text,
+              chunkIndex: chunk.chunkIndex,
+              score: baseScore + boost,
+            }
+          })
 
           chunksWithScores.sort((a, b) => b.score - a.score)
           const topChunks = chunksWithScores
@@ -343,8 +358,10 @@ async function buildPageTexts({
             .filter((c) => c.text && c.text.trim().length > 0)
 
           if (topChunks.length > 0) {
+            // Sort chronologically by chunkIndex to maintain correct reading order
+            topChunks.sort((a, b) => a.chunkIndex - b.chunkIndex)
             return topChunks
-              .map((c, idx) => `[Page ${pageNum} Match Chunk #${idx + 1} (${outlineTitle})]\n... ${c.text} ...`)
+              .map((c) => `[Page ${pageNum} Match (Chunk #${c.chunkIndex + 1}) (${outlineTitle})]\n... ${c.text} ...`)
               .join("\n")
           }
         } catch (error) {
@@ -356,7 +373,7 @@ async function buildPageTexts({
         const chunksWithKeywordHits = pageChunks.map((chunk) => {
           const chunkLower = chunk.text.toLowerCase()
           const hits = keywords.filter((kw) => chunkLower.includes(kw)).length
-          return { text: chunk.text, hits }
+          return { text: chunk.text, chunkIndex: chunk.chunkIndex, hits }
         })
 
         chunksWithKeywordHits.sort((a, b) => b.hits - a.hits)
@@ -365,8 +382,10 @@ async function buildPageTexts({
           .filter((c) => c.text && c.text.trim().length > 0)
 
         if (topKeywordChunks.length > 0) {
+          // Sort chronologically by chunkIndex to maintain correct reading order
+          topKeywordChunks.sort((a, b) => a.chunkIndex - b.chunkIndex)
           return topKeywordChunks
-            .map((c, idx) => `[Page ${pageNum} Match Chunk #${idx + 1} (${outlineTitle})]\n... ${c.text} ...`)
+            .map((c) => `[Page ${pageNum} Match (Chunk #${c.chunkIndex + 1}) (${outlineTitle})]\n... ${c.text} ...`)
             .join("\n")
         }
       }
