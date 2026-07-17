@@ -372,8 +372,10 @@ export async function getEmbeddings(texts: string[]): Promise<number[][]> {
 export async function getEmbeddingsForBatch(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return []
 
-  // For very small batches, a single request is sufficient
-  if (texts.length <= 2) {
+  // Dynamically split based on batch size: target ~15 chunks per request, up to a max of 4 parallel requests
+  const splits = Math.min(Math.ceil(texts.length / 15), 4)
+
+  if (splits <= 1) {
     try {
       return await fetchLocalEmbeddingsBatch(texts)
     } catch (error) {
@@ -382,14 +384,14 @@ export async function getEmbeddingsForBatch(texts: string[]): Promise<number[][]
     }
   }
 
-  // Split into two halves and fire concurrent requests:
-  // - On Vercel: two separate Lambda instances run in parallel → ~2× throughput
-  // - On localhost: both hit the same Vite middleware (serialised, but correct)
-  const mid = Math.ceil(texts.length / 2)
-  const firstHalf = texts.slice(0, mid)
-  const secondHalf = texts.slice(mid)
+  // Chunk the array as evenly as possible based on target splits
+  const batches: string[][] = []
+  const chunkSize = Math.ceil(texts.length / splits)
+  for (let i = 0; i < texts.length; i += chunkSize) {
+    batches.push(texts.slice(i, i + chunkSize))
+  }
 
-  const fetchHalf = async (batch: string[]): Promise<number[][]> => {
+  const fetchBatch = async (batch: string[]): Promise<number[][]> => {
     try {
       return await fetchLocalEmbeddingsBatch(batch)
     } catch (error) {
@@ -398,12 +400,8 @@ export async function getEmbeddingsForBatch(texts: string[]): Promise<number[][]
     }
   }
 
-  const [firstResults, secondResults] = await Promise.all([
-    fetchHalf(firstHalf),
-    fetchHalf(secondHalf),
-  ])
-
-  return [...firstResults, ...secondResults]
+  const results = await Promise.all(batches.map((batch) => fetchBatch(batch)))
+  return results.flat()
 }
 
 export async function getEmbedding(text: string): Promise<number[]> {
