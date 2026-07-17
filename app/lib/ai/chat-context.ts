@@ -552,18 +552,16 @@ export async function executeSearchRetrieval({
   const sortedPages = Array.from(pagesSet).sort((a, b) => a - b)
   console.debug(`[executeSearchRetrieval] Expanded & chronological pages: [${sortedPages.join(", ")}]`)
 
-  const textBlocks = await Promise.all(
-    sortedPages.map(async (pageNum) => {
-      const pageText = await extractPageText(pageNum)
-      if (pageText) {
-        const outlineTitle = outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
-        return `[Page ${pageNum} (TOC Section: "${outlineTitle}")]\n${pageText}`
-      }
-      return null
-    })
-  ).then((results) => results.filter((res): res is string => res !== null))
+  const fullPagesSet = new Set<number>() // All of these are search hits, none are surrounding visual pages
+  const { contextText } = await buildPageTexts({
+    uniquePages: sortedPages,
+    fullPagesSet,
+    query,
+    fingerprint: documentFingerprint,
+    outline,
+    extractPageText,
+  })
 
-  const contextText = textBlocks.join("\n\n")
   const filteredOutline = filterOutlineTree(outline, sortedPages)
 
   return {
