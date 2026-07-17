@@ -22,6 +22,7 @@ interface AIChatMessagesProps {
   speakingText?: string | null
   speakingCharIndex?: number | null
   onRevertMessage?: (index: number) => void
+  onVisualizationClick?: (id: string) => void
 }
 
 function ChatScrollManager({ messagesCount }: { messagesCount: number }) {
@@ -49,6 +50,7 @@ export function AIChatMessages({
   speakingText = null,
   speakingCharIndex = null,
   onRevertMessage,
+  onVisualizationClick,
 }: Readonly<AIChatMessagesProps>) {
   return (
     <MessageScrollerProvider
@@ -89,6 +91,7 @@ export function AIChatMessages({
                     onRevert={onRevertMessage}
                     onPageSelect={onPageSelect}
                     onStartStepper={onStartStepper}
+                    onVisualizationClick={onVisualizationClick}
                     index={index}
                     speakingState={{
                       speakingText: speakingText ?? null,

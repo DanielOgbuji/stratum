@@ -1,3 +1,4 @@
+/* eslint-disable max-lines-per-function */
 import { useState, useCallback, useRef, useEffect } from "react"
 import type {
   PDFDocumentProxy,
@@ -10,6 +11,7 @@ import { useAiPageTracking } from "~/hooks/ai/use-ai-page-tracking"
 import { useConversationMemory } from "~/hooks/ai/use-conversation-memory"
 import { useAiMessageHistory } from "~/hooks/ai/use-ai-message-history"
 import { useGeminiPipeline } from "~/hooks/ai/use-gemini-pipeline"
+import type { VisualizationItem } from "~/components/viewer/ai/ai-chat-types"
 
 export interface Message {
   id?: number
@@ -20,6 +22,7 @@ export interface Message {
   model?: string
   keyName?: string
   sources?: { page: number; hasImage: boolean }[]
+  visualizations?: VisualizationItem[]
 }
 
 export interface ResponseJson {
@@ -28,6 +31,7 @@ export interface ResponseJson {
   requestImage?: { page: number; reason: string }
   requestPages?: { pages: number[]; reason: string }
   requestSearch?: { query: string }
+  visualizations?: VisualizationItem[]
 }
 
 interface UseAiMessagesProps {

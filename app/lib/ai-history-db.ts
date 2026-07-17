@@ -1,4 +1,5 @@
 import { db, type ChatMessage, type ChatSession, type Step } from "~/lib/db"
+import type { VisualizationItem } from "~/components/viewer/ai/ai-chat-types"
 
 export interface SaveMessageParams {
   documentId: string
@@ -9,6 +10,7 @@ export interface SaveMessageParams {
   keyName?: string
   sources?: { page: number; hasImage: boolean }[]
   steps?: Step[]
+  visualizations?: VisualizationItem[]
 }
 
 export async function loadHistory(sessionId: string): Promise<ChatMessage[]> {
@@ -33,6 +35,7 @@ export async function saveMessage({
   keyName,
   sources,
   steps,
+  visualizations,
 }: SaveMessageParams): Promise<ChatMessage> {
   const message: ChatMessage = {
     documentId,
@@ -44,6 +47,7 @@ export async function saveMessage({
     keyName,
     sources,
     steps,
+    visualizations,
   }
 
   try {

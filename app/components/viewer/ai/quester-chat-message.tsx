@@ -10,6 +10,7 @@ import type { AIChatMessage } from "~/components/viewer/ai/ai-chat-types"
 import type { Step } from "~/hooks/ai/use-ai-chat-state"
 import { FormattedText } from "~/components/ui/formatted-text"
 import { AudioHighlightText } from "~/components/viewer/ai/audio-highlight-text"
+import { VisualizationAttachments } from "~/components/viewer/ai/visualization-attachments"
 
 interface SpeakingState {
   speakingText: string | null
@@ -26,6 +27,7 @@ interface QuesterChatMessageProps {
   onRevert?: (index: number) => void
   onPageSelect?: (page: number) => void
   onStartStepper?: (steps: Step[]) => void
+  onVisualizationClick?: (id: string) => void
   index: number
   speakingState?: SpeakingState
 }
@@ -86,6 +88,7 @@ export function QuesterChatMessage({
   onRevert,
   onPageSelect,
   onStartStepper,
+  onVisualizationClick,
   index,
   speakingState,
 }: Readonly<QuesterChatMessageProps>) {
@@ -154,6 +157,7 @@ export function QuesterChatMessage({
                   content={message.content}
                   speakingText={speakingState?.speakingText ?? null}
                   speakingCharIndex={speakingState?.speakingCharIndex ?? null}
+                  onVisualizationClick={onVisualizationClick}
                 />
                 {(message.model ?? message.keyName) && (
                   <span className="text-[10px] italic text-muted-foreground/60 ml-1">
@@ -162,7 +166,13 @@ export function QuesterChatMessage({
                 )}
               </>
             ) : (
-              <FormattedText content={message.content} />
+              <FormattedText content={message.content} onVisualizationClick={onVisualizationClick} />
+            )}
+            {message.visualizations && message.visualizations.length > 0 && (
+              <VisualizationAttachments
+                visualizations={message.visualizations}
+                onSelect={onVisualizationClick ?? (() => undefined)}
+              />
             )}
           </BubbleContent>
         </Bubble>

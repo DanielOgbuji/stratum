@@ -1,3 +1,4 @@
+/* eslint-disable max-lines-per-function */
 import { useState, useCallback } from "react"
 import { ChatTextIcon, ClockIcon } from "@phosphor-icons/react"
 import { useAiPageSuggestions } from "~/hooks/ai/use-ai-page-suggestions"
@@ -20,11 +21,13 @@ import { useApiCooldownTimer } from "~/components/viewer/ai/use-api-cooldown-tim
 import { StatusBarBanners } from "~/components/viewer/ai/status-bar-banners"
 import { AIChatInfoPanel } from "~/components/viewer/ai/ai-chat-info-panel"
 import { IndexingProgressBar } from "~/components/viewer/ai/indexing-progress-bar"
+import { VisualizationModal } from "~/components/viewer/ai/visualization-modal"
 
 import type {
   AIChatMessage,
   AIQuickAction,
   ReplyLevel,
+  VisualizationItem,
 } from "~/components/viewer/ai/ai-chat-types"
 
 
@@ -246,6 +249,7 @@ interface AIChatTabsContentProps {
   speakingText?: string | null
   speakingCharIndex?: number | null
   onRevertMessage?: (index: number) => void
+  onVisualizationClick?: (id: string) => void
   speechError: string | null
   isOnline: boolean
   cooldownSecs: number | null
@@ -265,7 +269,7 @@ function AIChatTabsContent(props: Readonly<AIChatTabsContentProps>) {
     activeTab, setActiveTab,
     messages, isLoading, onPageSelect, onStartStepper, onSpeak,
     isSpeakingLoading, isSpeaking, speakingText, speakingCharIndex,
-    onRevertMessage, speechError, isOnline, cooldownSecs,
+    onRevertMessage, onVisualizationClick, speechError, isOnline, cooldownSecs,
     footerContent,
     sessions, currentSessionId, onNewSession, onSwitchSession, onDeleteSession, onRenameSession,
     indexingProgress, indexingComplete,
@@ -305,6 +309,7 @@ function AIChatTabsContent(props: Readonly<AIChatTabsContentProps>) {
           speakingText={speakingText}
           speakingCharIndex={speakingCharIndex}
           onRevertMessage={onRevertMessage}
+          onVisualizationClick={onVisualizationClick}
         />
 
         <StatusBarBanners
@@ -398,7 +403,21 @@ export function AIChatPanel({
   const cooldownSecs = useApiCooldownTimer(isLoading)
   const [activeTab, setActiveTab] = useState<"chat" | "history">("chat")
   const [showInfo, setShowInfo] = useState(false)
+  const [activeVisualization, setActiveVisualization] = useState<VisualizationItem | null>(null)
   const isStepping = steps.length > 0
+
+  const handleVisualizationClick = useCallback((id: string) => {
+    for (const msg of messages) {
+      if (msg.visualizations) {
+        const found = msg.visualizations.find((v) => v.id === id)
+        if (found) {
+          setActiveVisualization(found)
+          return
+        }
+      }
+    }
+  }, [messages])
+
   return (
     <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
       <AIChatHeader
@@ -424,6 +443,7 @@ export function AIChatPanel({
           speakingText={speakingText}
           speakingCharIndex={speakingCharIndex}
           onRevertMessage={onRevertMessage}
+          onVisualizationClick={handleVisualizationClick}
           speechError={speechError ?? null}
           isOnline={isOnline}
           cooldownSecs={cooldownSecs}
@@ -479,6 +499,7 @@ export function AIChatPanel({
           indexingComplete={indexingComplete}
         />
         {showInfo && <AIChatInfoPanel onClose={() => setShowInfo(false)} />}
+        <VisualizationModal visualization={activeVisualization} onClose={() => setActiveVisualization(null)} />
     </div>
   )
 }
