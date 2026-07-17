@@ -85,6 +85,8 @@ export function useAiMessages({
   }, [extractPageText])
   useEffect(() => {
     if (documentFingerprint && pdfDocument) {
+      setIndexingProgress(0)
+      setIndexingComplete(false)
       const controller = new AbortController()
       void runBackgroundIndexing(documentFingerprint, pdfDocument, controller.signal)
       return () => {
