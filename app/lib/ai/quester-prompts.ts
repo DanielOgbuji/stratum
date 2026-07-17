@@ -213,10 +213,14 @@ export function buildAnswerSystemInstruction({
   let levelInstruction: string
   if (replyLevel === "high") {
     levelInstruction = "\nADDITIONAL LEVEL INSTRUCTION (HIGH EFFORT):\n" +
-      "You must provide a highly detailed, comprehensive, and exhaustive answer. Citing quotes, formulas, definitions, and specific pages from the document is strictly required. Do not summarize briefly; expand on concepts fully.\n"
+      "You must provide an extremely detailed, technical, and complete explanation. Citing exact verbatims, mathematical formulas, equations, key definitions, and specific page numbers from the reference text is strictly required. Avoid brief summaries; expand on every concept fully, explaining the 'how' and 'why' behind each point in detail.\n"
   } else if (replyLevel === "max") {
     levelInstruction = "\nADDITIONAL LEVEL INSTRUCTION (MAX EFFORT & EXTERNAL KNOWLEDGE):\n" +
-      "You must provide the most comprehensive, detailed, and satisfying answer possible. In addition to analyzing the document context exhaustively, you are PERMITTED and ENCOURAGED to introduce external, relevant facts, explanations, formulas, or details that are not in the book but help the user achieve maximum understanding. When using external knowledge, clearly state: '(External Knowledge Integration: ...)' or indicate that it expands on the document.\n"
+      "You must provide an exceptionally detailed, comprehensive, and exhaustive masterclass-level response. " +
+      "First, analyze the document context to its absolute limit, providing deep explanations of all relevant terms. " +
+      "Second, you are STRONGLY ENCOURAGED to integrate external academic, mathematical, or technical knowledge, explanations, formulas, derivations, and real-world analogies that are not explicitly in the document to give the user the best possible learning experience. " +
+      "Do not summarize or skip steps. Write a long, structured, multi-paragraph response. " +
+      "When using external knowledge, clearly state: '(External Knowledge Integration: ...)' to indicate where you are expanding on the reference text.\n"
   } else {
     levelInstruction = "\nADDITIONAL LEVEL INSTRUCTION (DEFAULT):\n" +
       "Provide a clear, accurate, and direct response based on the provided context. Focus strictly on the information in the book.\n"
