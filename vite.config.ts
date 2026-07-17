@@ -9,6 +9,28 @@ export default defineConfig({
     {
       name: "api-embed-middleware",
       configureServer(server) {
+        // Module-level singleton: model loads once on first request, reused for all subsequent calls
+        interface EmbeddingOutput { data: Float32Array }
+        type EmbeddingExtractor = (
+          text: string,
+          opts?: { pooling: string; normalize: boolean }
+        ) => Promise<EmbeddingOutput>
+
+        let extractorSingleton: Promise<EmbeddingExtractor> | null = null
+
+        function getExtractor(): Promise<EmbeddingExtractor> {
+          extractorSingleton ??= (async () => {
+            const { pipeline, env } = await import("@huggingface/transformers")
+            env.allowLocalModels = false
+            env.cacheDir = "./.cache/transformers-cache"
+            // Use INT8 quantized model (22MB) matching the production Vercel function
+            return pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
+              dtype: "q8",
+            }) as Promise<EmbeddingExtractor>
+          })()
+          return extractorSingleton
+        }
+
         server.middlewares.use(async (req, res, next) => {
           if (req.url === "/api/embed" && req.method === "POST") {
             try {
@@ -23,12 +45,8 @@ export default defineConfig({
                 return
               }
 
-              const { pipeline, env } = await import("@huggingface/transformers")
-              env.allowLocalModels = false
-              env.cacheDir = "./.cache/transformers-cache"
-
-              const extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2")
-              const results = []
+              const extractor = await getExtractor()
+              const results: { chunk: string; embedding: number[] }[] = []
               for (const chunk of chunks) {
                 const output = await extractor(chunk, { pooling: "mean", normalize: true })
                 results.push({ chunk, embedding: Array.from(output.data) })

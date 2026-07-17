@@ -372,12 +372,38 @@ export async function getEmbeddings(texts: string[]): Promise<number[][]> {
 export async function getEmbeddingsForBatch(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return []
 
-  try {
-    return await fetchLocalEmbeddingsBatch(texts)
-  } catch (error) {
-    console.warn("[EmbeddingClient] Serverless endpoint failed. Falling back to Gemini API.", error)
-    return fetchGeminiEmbeddingsBatch(texts)
+  // For very small batches, a single request is sufficient
+  if (texts.length <= 2) {
+    try {
+      return await fetchLocalEmbeddingsBatch(texts)
+    } catch (error) {
+      console.warn("[EmbeddingClient] Serverless endpoint failed. Falling back to Gemini API.", error)
+      return fetchGeminiEmbeddingsBatch(texts)
+    }
   }
+
+  // Split into two halves and fire concurrent requests:
+  // - On Vercel: two separate Lambda instances run in parallel → ~2× throughput
+  // - On localhost: both hit the same Vite middleware (serialised, but correct)
+  const mid = Math.ceil(texts.length / 2)
+  const firstHalf = texts.slice(0, mid)
+  const secondHalf = texts.slice(mid)
+
+  const fetchHalf = async (batch: string[]): Promise<number[][]> => {
+    try {
+      return await fetchLocalEmbeddingsBatch(batch)
+    } catch (error) {
+      console.warn("[EmbeddingClient] Batch request failed. Falling back to Gemini API.", error)
+      return fetchGeminiEmbeddingsBatch(batch)
+    }
+  }
+
+  const [firstResults, secondResults] = await Promise.all([
+    fetchHalf(firstHalf),
+    fetchHalf(secondHalf),
+  ])
+
+  return [...firstResults, ...secondResults]
 }
 
 export async function getEmbedding(text: string): Promise<number[]> {
