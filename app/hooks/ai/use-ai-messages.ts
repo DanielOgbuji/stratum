@@ -96,14 +96,43 @@ export function useAiMessages({
   }, [documentFingerprint, pdfDocument, runBackgroundIndexing])
   const semanticSearchPagesWrapper = useCallback(
     async (query: string, signal?: AbortSignal, allowedPages?: number[]) => {
-      if (documentFingerprint) {
-        const { semanticSearchPages } = await import("~/lib/ai/chat-context")
-        const semanticHits = await semanticSearchPages(query, documentFingerprint)
-        if (semanticHits.length > 0) {
-          return semanticHits
-        }
+      const semanticPromise = documentFingerprint
+        ? import("~/lib/ai/chat-context").then(({ semanticSearchPages }) =>
+            semanticSearchPages(query, documentFingerprint).catch((error) => {
+              console.error("[EmbeddingClient] Semantic search failed:", error)
+              return []
+            })
+          )
+        : Promise.resolve([])
+
+      const keywordPromise = searchPages(query, signal, allowedPages).catch((error) => {
+        console.error("[usePdfText] Keyword search failed:", error)
+        return []
+      })
+
+      const [semanticHits, keywordHits] = await Promise.all([semanticPromise, keywordPromise])
+
+      const rrfScores: Record<number, number> = {}
+
+      for (const [idx, hit] of semanticHits.entries()) {
+        const page = hit.page
+        rrfScores[page] = (rrfScores[page] || 0) + 1 / (60 + idx)
       }
-      return searchPages(query, signal, allowedPages)
+
+      for (const [idx, hit] of keywordHits.entries()) {
+        const page = hit.page
+        rrfScores[page] = (rrfScores[page] || 0) + 1 / (60 + idx)
+      }
+
+      const combined = Object.entries(rrfScores)
+        .map(([pageStr, score]) => ({
+          page: Number.parseInt(pageStr, 10),
+          score,
+        }))
+        .sort((a, b) => b.score - a.score)
+
+      console.debug(`[HybridSearch] Combined ${semanticHits.length} semantic and ${keywordHits.length} keyword hits into ${combined.length} unified hits:`, combined.slice(0, 10))
+      return combined
     },
     [documentFingerprint, searchPages]
   )

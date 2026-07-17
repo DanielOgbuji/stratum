@@ -5,7 +5,7 @@ import {
 } from "./quester-prompts"
 import { renderPageToPng } from "~/lib/pdf-render"
 import type { PDFDocumentProxy, ResolvedOutlineItem } from "~/types/engine"
-import { db } from "~/lib/db"
+import { db, type PageEmbedding } from "~/lib/db"
 import { cosineSimilarity } from "~/lib/math"
 import { getEmbedding, getEmbeddings, getEmbeddingsForBatch } from "./gemini-client"
 
@@ -279,15 +279,99 @@ function collectPagesToFetch({ currentPage, pageCount, contextRange, mergedPinne
   return pagesToFetch
 }
 
-async function buildPageTexts(
-  uniquePages: number[],
-  outline: ResolvedOutlineItem[] | null,
+interface BuildPageTextsParams {
+  uniquePages: number[]
+  fullPagesSet: Set<number>
+  query: string
+  fingerprint: string | null | undefined
+  outline: ResolvedOutlineItem[] | null
   extractPageText: GatherContextParams["extractPageText"]
-): Promise<{ contextText: string; imageOnlyPages: number[] }> {
+}
+
+async function buildPageTexts({
+  uniquePages,
+  fullPagesSet,
+  query,
+  fingerprint,
+  outline,
+  extractPageText,
+}: BuildPageTextsParams): Promise<{ contextText: string; imageOnlyPages: number[] }> {
   const imageOnlyPages: number[] = []
+
+  // 1. Fetch all page embeddings (chunks) for search pages in one go to avoid N+1 queries
+  const searchPageNumbers = uniquePages.filter((p) => !fullPagesSet.has(p))
+  let searchEmbeds: PageEmbedding[] = []
+  if (searchPageNumbers.length > 0 && fingerprint) {
+    try {
+      searchEmbeds = await db.pageEmbeddings
+        .where("fingerprint")
+        .equals(fingerprint)
+        .and((x) => searchPageNumbers.includes(x.pageNumber))
+        .toArray()
+    } catch (error) {
+      console.warn("[buildPageTexts] Failed to load search page embeddings:", error)
+    }
+  }
+
   const extraContexts = await Promise.all(
     uniquePages.map(async (pageNum) => {
       const outlineTitle = outline?.find((o) => o.pageNumber === pageNum)?.title ?? `Page ${pageNum}`
+
+      // If this is a full context page, fetch its complete text
+      if (fullPagesSet.has(pageNum)) {
+        const pageText = await extractPageText(pageNum)
+        if (pageText && pageText.trim().length > 0) {
+          return `[Page ${pageNum} (${outlineTitle})]\n${pageText}`
+        }
+        imageOnlyPages.push(pageNum)
+        return `[Page ${pageNum} (${outlineTitle})]\n[No extractable text - page image rendered for visual inspection]`
+      }
+
+      // If it is a search hit page, find the most relevant chunks instead of full text
+      const pageChunks = searchEmbeds.filter((emb) => emb.pageNumber === pageNum)
+      if (pageChunks.length > 0) {
+        try {
+          const queryVector = await getEmbedding(query)
+          const chunksWithScores = pageChunks.map((chunk) => ({
+            text: chunk.text,
+            score: chunk.vector && chunk.vector.length > 0 ? cosineSimilarity(queryVector, chunk.vector) : 0,
+          }))
+
+          chunksWithScores.sort((a, b) => b.score - a.score)
+          const topChunks = chunksWithScores
+            .slice(0, 2)
+            .filter((c) => c.text && c.text.trim().length > 0)
+
+          if (topChunks.length > 0) {
+            return topChunks
+              .map((c, idx) => `[Page ${pageNum} Match Chunk #${idx + 1} (${outlineTitle})]\n... ${c.text} ...`)
+              .join("\n")
+          }
+        } catch (error) {
+          console.warn("[buildPageTexts] Failed to score chunks with embedding, falling back to substring check", error)
+        }
+
+        // Fallback: simple case-insensitive keyword search check
+        const keywords = query.toLowerCase().split(/\s+/)
+        const chunksWithKeywordHits = pageChunks.map((chunk) => {
+          const chunkLower = chunk.text.toLowerCase()
+          const hits = keywords.filter((kw) => chunkLower.includes(kw)).length
+          return { text: chunk.text, hits }
+        })
+
+        chunksWithKeywordHits.sort((a, b) => b.hits - a.hits)
+        const topKeywordChunks = chunksWithKeywordHits
+          .slice(0, 2)
+          .filter((c) => c.text && c.text.trim().length > 0)
+
+        if (topKeywordChunks.length > 0) {
+          return topKeywordChunks
+            .map((c, idx) => `[Page ${pageNum} Match Chunk #${idx + 1} (${outlineTitle})]\n... ${c.text} ...`)
+            .join("\n")
+        }
+      }
+
+      // Fallback: extract full page text if no chunks are stored
       const pageText = await extractPageText(pageNum)
       if (pageText && pageText.trim().length > 0) {
         return `[Page ${pageNum} (${outlineTitle})]\n${pageText}`
@@ -296,6 +380,7 @@ async function buildPageTexts(
       return `[Page ${pageNum} (${outlineTitle})]\n[No extractable text - page image rendered for visual inspection]`
     })
   )
+
   return { contextText: extraContexts.filter(Boolean).join("\n\n"), imageOnlyPages }
 }
 
@@ -333,7 +418,7 @@ export async function gatherChatContext({
   documentFingerprint,
 }: GatherContextParams) {
   console.debug(`[gatherChatContext] Entering baseline context gathering for query: "${text}" | currentPage: ${currentPage} | pinnedPages: [${pinnedPages.join(", ")}] | activeVisualPages: [${activeVisualPages.join(", ")}] | contextRange: ${contextRange}`)
-  
+
   const typedPinnedPages = parsePinnedPageMentions(text, pageCount)
   const mergedPinnedPages = Array.from(new Set([...pinnedPages, ...typedPinnedPages]))
   if (typedPinnedPages.length > 0) {
@@ -357,8 +442,27 @@ export async function gatherChatContext({
   const pagesToFetch = collectPagesToFetch({ currentPage, pageCount, contextRange, mergedPinnedPages, searchHits, outline })
   console.debug(`[gatherChatContext] Baseline pages selected for retrieval: [${pagesToFetch.join(", ")}]`)
 
+  // Define fullPagesSet: pages that represent visual/pinned/surrounding context to load in full
+  const fullPagesSet = new Set<number>()
+  const section = outline ? findEnclosingSection(outline, currentPage, pageCount) : null
+  const rangeStart = section ? section.start : Math.max(1, currentPage - contextRange)
+  const rangeEnd = section ? section.end : Math.min(pageCount, currentPage + contextRange)
+  for (let p = rangeStart; p <= rangeEnd; p++) {
+    fullPagesSet.add(p)
+  }
+  for (const page of mergedPinnedPages) {
+    fullPagesSet.add(page)
+  }
+
   const uniquePages = normalizePagesToFetch(pagesToFetch, pageCount)
-  const { contextText, imageOnlyPages } = await buildPageTexts(uniquePages, outline, extractPageText)
+  const { contextText, imageOnlyPages } = await buildPageTexts({
+    uniquePages,
+    fullPagesSet,
+    query: text,
+    fingerprint: documentFingerprint,
+    outline,
+    extractPageText,
+  })
   const filteredOutline = filterOutlineTree(outline, uniquePages)
   console.debug(`[gatherChatContext] Completed baseline context build | total text context length: ${contextText.length} chars`)
 
