@@ -17,9 +17,11 @@ type GeminiRequestOptions = Omit<RequestInit, "headers" | "body"> & {
 }
 
 export const GEMINI_MODELS = [
-  "models/gemini-1.5-flash:generateContent",
+  "models/gemini-3.5-flash:generateContent",
+  "models/gemini-3.1-flash-lite:generateContent",
+  "models/gemini-2.5-flash:generateContent",
+  "models/gemini-2.5-flash-lite:generateContent",
   "models/gemini-2.0-flash:generateContent",
-  "models/gemini-1.5-pro:generateContent",
 ]
 
 export { getGeminiApiKeys, assertGeminiApiKeys }
