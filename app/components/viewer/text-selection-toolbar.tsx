@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react"
 import { CopySimpleIcon, ChatCircleTextIcon, XIcon, CheckIcon } from "@phosphor-icons/react"
 import { Button } from "~/components/ui/button"
+import { Separator } from "~/components/ui/separator"
 import {
   Tooltip,
   TooltipContent,
@@ -153,7 +154,7 @@ export function TextSelectionToolbar({
     clearSelection()
   }, [clearSelection])
 
-  const className = `absolute left-1/2 z-20 flex h-9 max-w-[95%] -translate-x-1/2 items-center gap-0.5 overflow-x-auto bg-popover/80 px-1 whitespace-nowrap text-popover-foreground ring-1 ring-foreground/10 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 ${(!visible || controlsPosition === "hidden") ? "hidden!" : ""}`
+  const className = `absolute left-1/2 z-20 flex h-9 max-w-[95%] -translate-x-1/2 items-center gap-0.5 overflow-x-auto bg-popover/80 px-1 whitespace-nowrap text-popover-foreground ring-1 ring-foreground/10 select-none [&_[data-slot=separator]]:bg-foreground/8 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 ${(!visible || controlsPosition === "hidden") ? "hidden!" : ""}`
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -169,10 +170,12 @@ export function TextSelectionToolbar({
           {copied ? <CheckIcon className="text-sidebar-primary" /> : <CopySimpleIcon />}
           {copied ? "Copied" : "Copy"}
         </SelectionButton>
+        <Separator orientation="vertical" />
         <SelectionButton tooltip="Add text to chat" onClick={handleAddToChat}>
           <ChatCircleTextIcon />
           Chat
         </SelectionButton>
+        <Separator orientation="vertical" />
         <SelectionButton tooltip="Clear selection" onClick={handleCancel}>
           <XIcon />
         </SelectionButton>
