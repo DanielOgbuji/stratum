@@ -425,11 +425,12 @@
   -ms-user-select: text !important;
   user-select: text !important;
   cursor: text !important;
-  color: transparent !important;
 }
-.stratum-select-mode .df-text-content *::selection {
-  color: highlighttext !important;
-  background: highlight !important;
+.df-text-content::selection,
+.df-text-content *::selection {
+  color: transparent !important;
+  text-shadow: none !important;
+  background: Highlight !important;
 }
 
 /* ── Shimmer text (e.g. "Thinking...") ── */
