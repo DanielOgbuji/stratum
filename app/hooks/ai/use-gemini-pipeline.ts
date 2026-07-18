@@ -122,7 +122,7 @@ export function useGeminiPipeline({
   )
 
   const sendMessage = useCallback(
-    async (text: string, currentSessionId: string | null) => {
+    async (text: string, currentSessionId: string | null, rawInputText?: string, contextSnippets?: { page: number; text: string }[]) => {
       if (!text.trim() || isLoading) return
       if (!documentFingerprint) return
 
@@ -136,6 +136,7 @@ export function useGeminiPipeline({
       }
       setMessages((prev) => [...prev, {
         id: userDbMsg?.id, role: "user", content: text, timestamp: new Date(),
+        rawInputText, contextSnippets,
       }])
       setInputText("")
       setIsLoading(true)
@@ -170,7 +171,6 @@ export function useGeminiPipeline({
   const abortGeneration = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort()
-      abortControllerRef.current = null
     }
     setIsLoading(false)
   }, [setIsLoading, abortControllerRef])

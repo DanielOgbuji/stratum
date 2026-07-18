@@ -90,8 +90,9 @@ export function useHomeViewer() {
       return
     }
 
-    // Just exited select mode → restore if viewer is still slider
+    // Just exited select mode → clear selection, restore if viewer is still slider
     if (!isSelectMode && wasSelectMode) {
+      document.getSelection()?.removeAllRanges()
       if (session.options.viewerType === "slider") {
         updateOptions({ viewerType: viewerTypeRef.current })
       }

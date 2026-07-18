@@ -16,6 +16,8 @@ export interface AIChatMessage {
   model?: string
   keyName?: string
   sources?: { page: number; hasImage: boolean }[]
+  rawInputText?: string
+  contextSnippets?: { page: number; text: string }[]
 }
 
 export type AIQuickAction = "page" | "outline"

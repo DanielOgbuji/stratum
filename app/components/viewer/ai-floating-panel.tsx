@@ -18,6 +18,9 @@ interface AiFloatingPanelProps {
   closeAi: UseHomeViewerReturn["closeAi"]
   chat: UseHomeViewerReturn["chat"]
   aiLayout: UseDraggableResizableReturn
+  contextSnippets: { page: number; text: string }[]
+  onRemoveContextSnippet: (index: number) => void
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 export function AiFloatingPanel({
@@ -31,6 +34,9 @@ export function AiFloatingPanel({
   closeAi,
   chat,
   aiLayout,
+  contextSnippets,
+  onRemoveContextSnippet,
+  onRestoreContextSnippets,
 }: Readonly<AiFloatingPanelProps>) {
   if (!pdfDocument || !isAiOpen || !aiLayout.initialized || chat.steps.length > 0) {
     return null
@@ -83,6 +89,9 @@ export function AiFloatingPanel({
         onClose={closeAi}
         onDragStart={aiLayout.handleDragStart}
         onTouchStart={aiLayout.handleDragStart}
+        contextSnippets={contextSnippets}
+        onRemoveContextSnippet={onRemoveContextSnippet}
+        onRestoreContextSnippets={onRestoreContextSnippets}
       />
     </div>
   )

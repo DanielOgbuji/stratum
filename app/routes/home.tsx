@@ -7,6 +7,7 @@ import { LargeFileModal } from "~/components/viewer/large-file-modal"
 import { FullScreenDropOverlay } from "~/components/viewer/fullscreen-drop-overlay"
 import { DocumentNavigationSheet } from "~/components/viewer/document-navigation-sheet"
 import { PdfSearchDialog } from "~/components/viewer/pdf-search-dialog"
+import { TextSelectionToolbar } from "~/components/viewer/text-selection-toolbar"
 import { LandingPages } from "~/components/viewer/landing-pages"
 import { FloatingStepper } from "~/components/viewer/ai/floating-stepper"
 import { PageTurnControls } from "~/components/viewer/page-turn-controls"
@@ -161,6 +162,7 @@ interface PdfViewerContentProps {
   searchDocument: (query: string) => void
   clearSearch: () => void
   navigateSearch: (direction: "next" | "prev") => void
+  onAddToChat: (text: string, page: number) => void
 }
 
 function PdfViewerContent({
@@ -202,10 +204,24 @@ function PdfViewerContent({
   searchDocument,
   clearSearch,
   navigateSearch,
+  onAddToChat,
 }: Readonly<PdfViewerContentProps>) {
+  React.useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const handler = (e: MouseEvent) => e.preventDefault()
+    el.addEventListener("contextmenu", handler)
+    return () => el.removeEventListener("contextmenu", handler)
+  }, [containerRef])
   return (
     <>
       <div ref={containerRef} className="h-full w-full" />
+       <TextSelectionToolbar
+        containerRef={containerRef}
+        controlsPosition={options.controlsPosition as "top" | "bottom" | "hidden"}
+        currentPage={currentPage}
+        onAddToChat={onAddToChat}
+      />
       <DocumentNavigationSheet
         isReady={isReady}
         pageCount={pageCount}
@@ -294,6 +310,9 @@ function AiOverlay({
   gotoPage,
   setHighlight,
   closeAi,
+  contextSnippets,
+  onRemoveContextSnippet,
+  onRestoreContextSnippets,
 }: {
   pdfDocument: PDFDocumentProxy | null
   isAiOpen: boolean
@@ -305,6 +324,9 @@ function AiOverlay({
   gotoPage: (page: number) => void
   setHighlight: React.Dispatch<React.SetStateAction<HighlightRequest>>
   closeAi: () => void
+  contextSnippets: { page: number; text: string }[]
+  onRemoveContextSnippet: (index: number) => void
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }) {
   return (
     <AiFloatingPanel
@@ -318,6 +340,9 @@ function AiOverlay({
       closeAi={closeAi}
       chat={chat}
       aiLayout={aiLayout}
+      contextSnippets={contextSnippets}
+      onRemoveContextSnippet={onRemoveContextSnippet}
+      onRestoreContextSnippets={onRestoreContextSnippets}
     />
   )
 }
@@ -326,27 +351,16 @@ function AiOverlay({
 
 export default function Home() {
   const aiLayout = useDraggableResizable()
-  const [largeFileDoc, setLargeFileDoc] = React.useState<{
-    id: string
-    name: string
-    size: number
-  } | null>(null)
+  const [largeFileDoc, setLargeFileDoc] = React.useState<{ id: string; name: string; size: number } | null>(null)
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const [usageRefreshKey, setUsageRefreshKey] = React.useState(0)
   const [showOnboarding, setShowOnboarding] = React.useState(false)
   const [onboardingStep, setOnboardingStep] = React.useState(0)
+  const [contextSnippets, setContextSnippets] = React.useState<{ page: number; text: string }[]>([])
   const { theme, setTheme } = useTheme()
 
-  const themeMounted = React.useSyncExternalStore(
-    subscribeNoop,
-    getSnapshotTrue,
-    getServerSnapshotFalse,
-  )
-
-  const toggleTheme = React.useCallback(() => {
-    setTheme(theme === "dark" ? "light" : "dark")
-  }, [theme, setTheme])
-
+  const themeMounted = React.useSyncExternalStore(subscribeNoop, getSnapshotTrue, getServerSnapshotFalse)
+  const toggleTheme = React.useCallback(() => setTheme(theme === "dark" ? "light" : "dark"), [theme, setTheme])
   const {
     isLoaded, pdfSource, isRestoring, options, isSettingsOpen, updateOptions, toggleSettings,
     openDocument, closeDocument, closeSettings, containerRef, isAiOpen, toggleAi,
@@ -373,9 +387,7 @@ export default function Home() {
 
   if (!isLoaded) return <AppLoadingScreen />
 
-  const showAiPanel = Boolean(
-    pdfDocument && isAiOpen && aiLayout.initialized && chat.steps.length === 0,
-  )
+  const showAiPanel = Boolean(pdfDocument && isAiOpen && aiLayout.initialized && chat.steps.length === 0)
   return (
     <TooltipProvider delayDuration={300}>
       <div className={cn("relative flex h-screen w-screen overflow-hidden bg-background font-sans text-foreground antialiased", isSelectMode && "stratum-select-mode")}>
@@ -428,6 +440,10 @@ export default function Home() {
               navigateSearch={navigateSearch} isSearching={isSearching}
               searchResultsCount={searchResultsCount}
               searchResults={searchResults}
+                onAddToChat={(text, page) => {
+                   setContextSnippets((prev) => [...prev, { page, text }])
+                   chat.setInputText((prev) => prev + "\uFFFC ")
+                 }}
             />
           )}
           {pdfSource == null && !isRestoring && (
@@ -447,6 +463,17 @@ export default function Home() {
             chat={chat} currentPage={currentPage} pageCount={pageCount}
             outline={outline} gotoPage={gotoPage} setHighlight={setHighlight}
             closeAi={closeAi}
+            contextSnippets={contextSnippets}
+            onRemoveContextSnippet={(index) => {
+              setContextSnippets((prev) => prev.filter((_, i) => i !== index))
+              chat.setInputText((prev) => {
+                const parts = prev.split('\uFFFC')
+                parts[index] += parts[index + 1] ?? ''
+                parts.splice(index + 1, 1)
+                return parts.join('\uFFFC')
+              })
+            }}
+            onRestoreContextSnippets={(snippets) => setContextSnippets(snippets)}
           />
         )}
         {pdfSource && chat.steps.length > 0 && (
@@ -457,10 +484,7 @@ export default function Home() {
             onToggleAutoplay={chat.toggleAutoplay} onExitStepper={chat.exitStepper}
             isSpeakingLoading={chat.isSpeakingLoading} speakingText={chat.speakingText}
             speakingCharIndex={chat.speakingCharIndex} coords={chat.highlightCoords}
-            onNavigateToStep={() => {
-              const page = chat.steps[chat.currentStepIndex]?.page
-              if (page != null) gotoPage(page)
-            }}
+            onNavigateToStep={() => { const p = chat.steps[chat.currentStepIndex]?.page; if (p != null) gotoPage(p) }}
           />
         )}
         <FullScreenDropOverlay onFileSelect={openDocument} />

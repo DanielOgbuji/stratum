@@ -174,9 +174,9 @@ export function ViewerToolbar({
         <ToolbarButton
           tooltip={isSelectMode ? "Exit text selection mode" : "Select text"}
           onClick={onToggleSelectMode}
-          variant={isSelectMode ? "secondary" : "ghost"}
+          variant={isSelectMode ? "outline" : "ghost"}
         >
-          <CursorTextIcon />
+          <CursorTextIcon className={isSelectMode ? "text-sidebar-primary" : ""} />
         </ToolbarButton>
 
         <Separator orientation="vertical" />
@@ -201,7 +201,7 @@ export function ViewerToolbar({
         <ToolbarButton
           tooltip="AI Assistant"
           onClick={onToggleAi}
-          variant={isAiOpen ? "secondary" : "ghost"}
+          variant={isAiOpen ? "outline" : "ghost"}
           disabled={!isReady}
         >
           <SparkleIcon />

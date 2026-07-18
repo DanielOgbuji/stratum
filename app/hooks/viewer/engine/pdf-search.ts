@@ -261,9 +261,9 @@ export function patchEngineInstanceForSearch(
     }
 
     provider.renderSearchHits = function (searchItems: any, textData: any, element: any, viewport: any) {
-      if (!(searchItems?.length && textData?.items?.length)) return
+      if (!textData?.items?.length) return
       const activePdfjsLib = pdfjsLib ?? (window as any).pdfjsLib
-      textData.items = searchItems
+      const allItems = textData.items
       const result = createTextLayerTask(activePdfjsLib, textData, viewport, element)
       if (!result) return
 
@@ -271,7 +271,17 @@ export function patchEngineInstanceForSearch(
         let _task_textDivs
         const divs = (_task_textDivs = result.task.textDivs) !== null && _task_textDivs !== void 0 ? _task_textDivs : result.task._textDivs
         if (divs && searchItems?.length) {
+          const mergedItems = [...allItems]
+          let searchIdx = 0
+          for (let i = 0; i < mergedItems.length && searchIdx < searchItems.length; i++) {
+            if (mergedItems[i].str === searchItems[searchIdx].str) {
+              mergedItems[i] = searchItems[searchIdx]
+              searchIdx++
+            }
+          }
+          textData.items = mergedItems
           highlightSearchHitsInDivs(divs, textData)
+          textData.items = allItems
         }
       }).catch(function () {}) // eslint-disable-line @typescript-eslint/no-empty-function -- ignore errors
     }

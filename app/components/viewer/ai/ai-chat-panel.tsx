@@ -44,7 +44,7 @@ interface AIChatPanelProps {
   onToggleListening: () => void
   onCancelListening: () => void
   onStopListening: () => void
-  onSendMessage: (text: string) => void
+  onSendMessage: (text: string, rawInputText?: string, rawContextSnippets?: { page: number; text: string }[]) => void
   onAbort: () => void
   onSpeak?: (text: string, steps?: Step[]) => void
   isSpeakingLoading?: boolean
@@ -88,6 +88,9 @@ interface AIChatPanelProps {
   onReplyLevelChange: (level: ReplyLevel) => void
   indexingProgress: number
   indexingComplete: boolean
+  contextSnippets: { page: number; text: string }[]
+  onRemoveContextSnippet: (index: number) => void
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 interface AIChatFooterContentProps {
@@ -108,7 +111,7 @@ interface AIChatFooterContentProps {
   waveContainerRef: React.RefObject<HTMLDivElement | null>
   onCancelListening: () => void
   onStopListening: () => void
-  onSendMessage: (text: string) => void
+  onSendMessage: (text: string, rawInputText?: string, rawContextSnippets?: { page: number; text: string }[]) => void
   inputText: string
   setInputText: (text: string) => void
   isLoading: boolean
@@ -129,6 +132,8 @@ interface AIChatFooterContentProps {
   isOpen: boolean
   replyLevel: ReplyLevel
   onReplyLevelChange: (level: ReplyLevel) => void
+  contextSnippets: { page: number; text: string }[]
+  onRemoveContextSnippet: (index: number) => void
 }
 
 function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
@@ -144,16 +149,25 @@ function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
     pdfDocument, activeVisualPages, toggleVisualPage,
     referencedPages, onRemoveReferencedPage, isOpen,
     replyLevel, onReplyLevelChange,
+    contextSnippets, onRemoveContextSnippet,
   } = props
   const trimmedInput = inputText.trim()
-  const canSend = Boolean(trimmedInput) && !isLoading && !isListening && isOnline
+  const canSend = Boolean(trimmedInput || contextSnippets.length > 0) && !isLoading && !isListening && isOnline
 
   const handleSubmit = useCallback(
     (event: React.SubmitEvent<HTMLFormElement>) => {
       event.preventDefault()
-      if (trimmedInput) onSendMessage(inputText)
+      const snippets = contextSnippets
+      let text = inputText
+      if (snippets.length > 0) {
+        const blocks = snippets.map((s) => `> ${s.text.replace(/\n/g, "\n> ")}`)
+        text = blocks.join("\n\n") + "\n\n" + text
+      }
+      text = text.replace(/\uFFFC/g, "")
+      if (text.trim()) onSendMessage(text, inputText, snippets.length > 0 ? snippets : undefined)
+      for (let i = snippets.length; i > 0; i--) onRemoveContextSnippet(0)
     },
-    [inputText, onSendMessage, trimmedInput]
+    [inputText, onSendMessage, contextSnippets, onRemoveContextSnippet]
   )
 
   const {
@@ -229,7 +243,9 @@ function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
       onRemoveReferencedPage={onRemoveReferencedPage}
       replyLevel={replyLevel}
       onReplyLevelChange={onReplyLevelChange}
-    />
+              contextSnippets={contextSnippets}
+              onRemoveContextSnippet={onRemoveContextSnippet}
+            />
   )
 }
 
@@ -332,6 +348,15 @@ function AIChatTabsContent(props: Readonly<AIChatTabsContentProps>) {
   )
 }
 
+function usePanelLocalState(isOpen: boolean, isListening: boolean, isTranscribing: boolean, isLoading: boolean) {
+  const { waveContainerRef } = useAudioWaveformAnalyser(isOpen && isListening && !isTranscribing)
+  const isOnline = useOnlineStatus()
+  const cooldownSecs = useApiCooldownTimer(isLoading)
+  const [activeTab, setActiveTab] = useState<"chat" | "history">("chat")
+  const [showInfo, setShowInfo] = useState(false)
+  return { waveContainerRef, isOnline, cooldownSecs, activeTab, setActiveTab, showInfo, setShowInfo }
+}
+
 export function AIChatPanel({
   isOpen,
   onClose,
@@ -391,19 +416,17 @@ export function AIChatPanel({
   onReplyLevelChange,
   indexingProgress,
   indexingComplete,
+  contextSnippets,
+  onRemoveContextSnippet,
+  onRestoreContextSnippets,
 }: Readonly<AIChatPanelProps>) {
-  const isActive = isOpen && isListening && !isTranscribing
-  const { waveContainerRef } = useAudioWaveformAnalyser(isActive)
-  const isOnline = useOnlineStatus()
-  const cooldownSecs = useApiCooldownTimer(isLoading)
-  const [activeTab, setActiveTab] = useState<"chat" | "history">("chat")
-  const [showInfo, setShowInfo] = useState(false)
-  const isStepping = steps.length > 0
+  const { waveContainerRef, isOnline, cooldownSecs, activeTab, setActiveTab, showInfo, setShowInfo } = usePanelLocalState(isOpen, isListening, isTranscribing, isLoading)
+  const handleRevert = (idx: number) => { const m = messages[idx]; if (m?.contextSnippets?.length) { onRestoreContextSnippets?.(m.contextSnippets) } onRevertMessage?.(idx) }
   return (
     <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
       <AIChatHeader
           isLoading={isLoading}
-          isStepping={isStepping}
+          isStepping={steps.length > 0}
           onClearChat={onClearChat}
           onClose={onClose}
           onNewSession={onNewSession}
@@ -423,13 +446,13 @@ export function AIChatPanel({
           isSpeaking={isSpeaking}
           speakingText={speakingText}
           speakingCharIndex={speakingCharIndex}
-          onRevertMessage={onRevertMessage}
+          onRevertMessage={handleRevert}
           speechError={speechError ?? null}
           isOnline={isOnline}
           cooldownSecs={cooldownSecs}
           footerContent={
             <AIChatFooterContent
-              isStepping={isStepping}
+              isStepping={steps.length > 0}
               steps={steps}
               currentStepIndex={currentStepIndex}
               isAutoplayActive={isAutoplayActive}
@@ -467,6 +490,8 @@ export function AIChatPanel({
               isOpen={isOpen}
               replyLevel={replyLevel}
               onReplyLevelChange={onReplyLevelChange}
+              contextSnippets={contextSnippets}
+              onRemoveContextSnippet={onRemoveContextSnippet}
             />
           }
           sessions={sessions}

@@ -85,7 +85,7 @@ export function useAiSpeechBridge({
     nextStep,
     prevStep,
     exitStepper,
-    startStepper,
+    startStepper: rawStartStepper,
   } = useAiStepper({
     pageCount,
     currentPage,
@@ -96,6 +96,11 @@ export function useAiSpeechBridge({
     isSpeakingLoading,
     speechEnabled,
   })
+
+  const startStepper = useCallback((messageSteps: Step[]) => {
+    pendingStepsRef.current = null
+    rawStartStepper(messageSteps)
+  }, [rawStartStepper])
 
   const toggleListening = useCallback(() => {
     if (isListening) stopListening()

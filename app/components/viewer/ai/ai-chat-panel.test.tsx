@@ -85,6 +85,8 @@ const baseProps = {
   onReplyLevelChange: vi.fn(),
   indexingProgress: 100,
   indexingComplete: true,
+  contextSnippets: [],
+  onRemoveContextSnippet: vi.fn(),
 }
 
 describe("AIChatPanel", () => {
@@ -164,13 +166,14 @@ describe("AIChatPanel", () => {
         onSendMessage={onSendMessage}
       />
     )
-    const input = screen.getByPlaceholderText("Ask AI or type @ to pin...")
-    expect(input).toBeInTheDocument()
-    const form = input.closest("form")
+    const editor = screen.getByRole("textbox")
+    expect(editor).toBeInTheDocument()
+    expect(editor).toHaveAttribute("aria-placeholder", "Ask AI or type @ to pin...")
+    const form = editor.closest("form")
     expect(form).not.toBeNull()
     if (!form) return
     fireEvent.submit(form)
-    expect(onSendMessage).toHaveBeenCalledWith("test query")
+    expect(onSendMessage).toHaveBeenCalledWith("test query", "test query", undefined)
   })
 
   it("renders user messages in the message list", () => {

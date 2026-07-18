@@ -29,6 +29,7 @@ interface UseAiChatStateProps {
   onPageSelect: (page: number) => void
   documentFingerprint: string | null
   searchDocument?: (query: string) => Promise<{ page: number; hits: number }[]>
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 export function useAiChatState({
@@ -39,6 +40,7 @@ export function useAiChatState({
   onPageSelect,
   documentFingerprint,
   searchDocument,
+  onRestoreContextSnippets,
 }: UseAiChatStateProps) {
   const sendMessageRef = useRef<((text: string) => Promise<void>) | undefined>(undefined)
 
@@ -64,6 +66,7 @@ export function useAiChatState({
     startStepper: speech.startStepper,
     searchDocument,
     replyLevel,
+    onRestoreContextSnippets,
   })
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { useCallback, useRef, useEffect } from "react"
 import {
   preloadQueue,
   preload,
@@ -17,79 +17,85 @@ export type { UseSpeechEngineOptions as UseTextToSpeechOptions }
 export function useTextToSpeech(options?: UseSpeechEngineOptions) {
   const engine = useSpeechEngine(options)
 
+  const onSpeakEndRef = useRef(options?.onSpeakEnd)
+  useEffect(() => { onSpeakEndRef.current = options?.onSpeakEnd })
+
+  const engineRef = useRef(engine)
+  engineRef.current = engine
+
   const speak = useCallback(
     async (text: string) => {
-      if (engine.speakingTextRef.current === text) {
-        engine.stopSpeaking()
+      const e = engineRef.current
+      if (e.speakingTextRef.current === text) {
+        e.stopSpeaking()
         return
       }
 
-      engine.stopSpeaking()
+      e.stopSpeaking()
 
       const cleanText = cleanSpeechText(text)
       if (!cleanText) return
 
-      engine.setIsSpeakingLoading(true)
-      engine.setSpeakingText(text)
+      e.setIsSpeakingLoading(true)
+      e.setSpeakingText(text)
 
       const queueIdx = preloadQueue.indexOf(cleanText)
       if (queueIdx !== -1) {
         preloadQueue.splice(queueIdx, 1)
       }
 
-      // eslint-disable-next-line react-compiler/react-compiler -- mutating a ref is the standard React pattern
-      const currentRequestId = ++engine.speakRequestRef.current
-      engine.speakRequestRef.current = currentRequestId
+      const currentRequestId = ++e.speakRequestRef.current
+      e.speakRequestRef.current = currentRequestId
 
       const clearStates = () => {
-        if (currentRequestId === engine.speakRequestRef.current) {
-          engine.stopSpeaking()
+        if (currentRequestId === e.speakRequestRef.current) {
+          e.stopSpeaking()
         }
       }
 
       const setupGeminiAudio = (audio: HTMLAudioElement) => {
-        engine.audioRef.current = audio
+        e.audioRef.current = audio
         setupAudioProgress({
           audio,
           textLength: cleanText.length,
           requestId: currentRequestId,
-          getRequestId: () => engine.speakRequestRef.current,
-          timerRef: engine.progressTimerRef,
-          onProgress: (index) => engine.setSpeakingCharIndex(index),
+          getRequestId: () => e.speakRequestRef.current,
+          timerRef: e.progressTimerRef,
+          onProgress: (index) => e.setSpeakingCharIndex(index),
         })
       }
 
       const cached = await resolveCachedAudio(cleanText)
-      if (cached && currentRequestId === engine.speakRequestRef.current) {
+      if (cached && currentRequestId === e.speakRequestRef.current) {
         const audio = new Audio(cached.url)
         setupGeminiAudio(audio)
 
         const ok = await new Promise<boolean>((resolve) => {
           audio.onplay = () => {
-            engine.setIsSpeakingLoading(false)
-            engine.setIsSpeaking(true)
+            e.setIsSpeakingLoading(false)
+            e.setIsSpeaking(true)
           }
           audio.onended = () => {
-            if (engine.progressTimerRef.current !== null) {
-              clearInterval(engine.progressTimerRef.current)
-              engine.progressTimerRef.current = null
+            if (e.progressTimerRef.current !== null) {
+              clearInterval(e.progressTimerRef.current)
+              e.progressTimerRef.current = null
             }
-            engine.audioRef.current = null
-            engine.setIsSpeaking(false)
+            e.audioRef.current = null
+            e.setIsSpeaking(false)
             clearStates()
-            if (options?.onSpeakEnd) options.onSpeakEnd()
+            if (onSpeakEndRef.current) onSpeakEndRef.current()
             resolve(true)
           }
           audio.onerror = () => {
-            engine.setIsSpeakingLoading(false)
-            engine.setIsSpeaking(false)
+            e.setIsSpeakingLoading(false)
+            e.setIsSpeaking(false)
             clearStates()
             resolve(false)
           }
           audio.play().catch((error: unknown) => {
             if (error instanceof Error && error.name !== "AbortError") {
-              engine.setIsSpeakingLoading(false)
-              engine.setIsSpeaking(false)
+              e.setIsSpeakingLoading(false)
+              e.setIsSpeaking(false)
               clearStates()
             }
             resolve(false)
@@ -103,7 +109,7 @@ export function useTextToSpeech(options?: UseSpeechEngineOptions) {
 
       try {
         const base64Audio = await synthesizeSpeechWithGemini(cleanText)
-        if (currentRequestId !== engine.speakRequestRef.current) return
+        if (currentRequestId !== e.speakRequestRef.current) return
 
         const wavBytes = addWavHeaderHelper(base64Audio)
         const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" })
@@ -113,43 +119,43 @@ export function useTextToSpeech(options?: UseSpeechEngineOptions) {
         setupGeminiAudio(audio)
 
         audio.onplay = () => {
-          engine.setIsSpeakingLoading(false)
-          engine.setIsSpeaking(true)
+          e.setIsSpeakingLoading(false)
+          e.setIsSpeaking(true)
         }
 
         audio.onended = () => {
-          if (engine.progressTimerRef.current !== null) {
-            clearInterval(engine.progressTimerRef.current)
-            engine.progressTimerRef.current = null
+          if (e.progressTimerRef.current !== null) {
+            clearInterval(e.progressTimerRef.current)
+            e.progressTimerRef.current = null
           }
-          engine.audioRef.current = null
-          engine.setIsSpeaking(false)
+          e.audioRef.current = null
+          e.setIsSpeaking(false)
           clearStates()
-          if (options?.onSpeakEnd) options.onSpeakEnd()
+          if (onSpeakEndRef.current) onSpeakEndRef.current()
         }
 
         audio.onerror = () => {
           console.warn("Gemini audio playback error, falling back to local speech synthesis")
-          engine.setIsSpeakingLoading(false)
-          engine.setIsSpeaking(false)
+          e.setIsSpeakingLoading(false)
+          e.setIsSpeaking(false)
           clearStates()
-          engine.speakLocal(cleanText, currentRequestId)
+          e.speakLocal(cleanText, currentRequestId)
         }
 
         await audio.play()
-        engine.setIsSpeakingLoading(false)
-        engine.setIsSpeaking(true)
+        e.setIsSpeakingLoading(false)
+        e.setIsSpeaking(true)
       } catch (error) {
-        if (currentRequestId !== engine.speakRequestRef.current) return
+        if (currentRequestId !== e.speakRequestRef.current) return
         if (error instanceof DOMException && error.name === "AbortError") return
         console.warn("Gemini speech synthesis failed, falling back to local speech synthesis:", error)
-        engine.setIsSpeakingLoading(false)
-        engine.setIsSpeaking(false)
+        e.setIsSpeakingLoading(false)
+        e.setIsSpeaking(false)
         clearStates()
-        engine.speakLocal(cleanText, currentRequestId)
+        e.speakLocal(cleanText, currentRequestId)
       }
     },
-    [engine, options]
+    []
   )
 
   return {

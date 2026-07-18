@@ -33,7 +33,7 @@ export const FormattedText = React.memo(function FormattedText({
         components={{
           p: ({ children }) => <p className="mb-2 last:mb-0 leading-normal">{children}</p>,
           blockquote: ({ children }) => (
-            <blockquote className="my-2 border-l-2 border-primary/60 bg-muted/20 pl-3 py-1 italic text-muted-foreground">
+            <blockquote className="my-2 border-l-2 border-primary/60 bg-muted/20 pl-3 py-1 italic text-pretty line-clamp-3">
               {children}
             </blockquote>
           ),

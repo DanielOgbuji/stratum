@@ -20,6 +20,8 @@ export interface Message {
   model?: string
   keyName?: string
   sources?: { page: number; hasImage: boolean }[]
+  rawInputText?: string
+  contextSnippets?: { page: number; text: string }[]
 }
 
 export interface ResponseJson {
@@ -28,6 +30,53 @@ export interface ResponseJson {
   requestImage?: { page: number; reason: string }
   requestPages?: { pages: number[]; reason: string }
   requestSearch?: { query: string }
+}
+
+type SearchFn = (query: string, signal?: AbortSignal, allowedPages?: number[]) => Promise<{ page: number; score: number }[]>
+
+async function runHybridSearch(
+  query: string,
+  documentFingerprint: string | null,
+  searchPages: SearchFn,
+  opts?: { signal?: AbortSignal; allowedPages?: number[] },
+): Promise<{ page: number; score: number }[]> {
+  const semanticPromise = documentFingerprint
+    ? import("~/lib/ai/chat-context").then(({ semanticSearchPages }) =>
+        semanticSearchPages(query, documentFingerprint).catch((error) => {
+          console.error("[EmbeddingClient] Semantic search failed:", error)
+          return []
+        })
+      )
+    : Promise.resolve([])
+
+  const keywordPromise = searchPages(query, opts?.signal, opts?.allowedPages).catch((error) => {
+    console.error("[usePdfText] Keyword search failed:", error)
+    return []
+  })
+
+  const [semanticHits, keywordHits] = await Promise.all([semanticPromise, keywordPromise])
+
+  const rrfScores: Record<number, number> = {}
+
+  for (const [idx, hit] of semanticHits.entries()) {
+    const page = hit.page
+    rrfScores[page] = (rrfScores[page] || 0) + 1 / (60 + idx)
+  }
+
+  for (const [idx, hit] of keywordHits.entries()) {
+    const page = hit.page
+    rrfScores[page] = (rrfScores[page] || 0) + 1 / (60 + idx)
+  }
+
+  const combined = Object.entries(rrfScores)
+    .map(([pageStr, score]) => ({
+      page: Number.parseInt(pageStr, 10),
+      score,
+    }))
+    .sort((a, b) => b.score - a.score)
+
+  console.debug(`[HybridSearch] Combined ${semanticHits.length} semantic and ${keywordHits.length} keyword hits into ${combined.length} unified hits:`, combined.slice(0, 10))
+  return combined
 }
 
 interface UseAiMessagesProps {
@@ -43,6 +92,7 @@ interface UseAiMessagesProps {
   startStepper: (steps: Step[]) => void
   searchDocument?: (query: string, signal?: AbortSignal) => Promise<{ page: number; hits: number }[]>
   replyLevel: "default" | "high" | "max"
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 export function useAiMessages({
@@ -58,6 +108,7 @@ export function useAiMessages({
   startStepper,
   searchDocument,
   replyLevel,
+  onRestoreContextSnippets,
 }: UseAiMessagesProps) {
   const [inputText, setInputText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -89,51 +140,12 @@ export function useAiMessages({
       setIndexingComplete(false)
       const controller = new AbortController()
       void runBackgroundIndexing(documentFingerprint, pdfDocument, controller.signal)
-      return () => {
-        controller.abort()
-      }
+      return () => { controller.abort() }
     }
   }, [documentFingerprint, pdfDocument, runBackgroundIndexing])
   const semanticSearchPagesWrapper = useCallback(
-    async (query: string, signal?: AbortSignal, allowedPages?: number[]) => {
-      const semanticPromise = documentFingerprint
-        ? import("~/lib/ai/chat-context").then(({ semanticSearchPages }) =>
-            semanticSearchPages(query, documentFingerprint).catch((error) => {
-              console.error("[EmbeddingClient] Semantic search failed:", error)
-              return []
-            })
-          )
-        : Promise.resolve([])
-
-      const keywordPromise = searchPages(query, signal, allowedPages).catch((error) => {
-        console.error("[usePdfText] Keyword search failed:", error)
-        return []
-      })
-
-      const [semanticHits, keywordHits] = await Promise.all([semanticPromise, keywordPromise])
-
-      const rrfScores: Record<number, number> = {}
-
-      for (const [idx, hit] of semanticHits.entries()) {
-        const page = hit.page
-        rrfScores[page] = (rrfScores[page] || 0) + 1 / (60 + idx)
-      }
-
-      for (const [idx, hit] of keywordHits.entries()) {
-        const page = hit.page
-        rrfScores[page] = (rrfScores[page] || 0) + 1 / (60 + idx)
-      }
-
-      const combined = Object.entries(rrfScores)
-        .map(([pageStr, score]) => ({
-          page: Number.parseInt(pageStr, 10),
-          score,
-        }))
-        .sort((a, b) => b.score - a.score)
-
-      console.debug(`[HybridSearch] Combined ${semanticHits.length} semantic and ${keywordHits.length} keyword hits into ${combined.length} unified hits:`, combined.slice(0, 10))
-      return combined
-    },
+    (query: string, signal?: AbortSignal, allowedPages?: number[]) =>
+      runHybridSearch(query, documentFingerprint, searchPages, { signal, allowedPages }),
     [documentFingerprint, searchPages]
   )
   const messagesRef = useRef<Message[]>([])
@@ -150,6 +162,7 @@ export function useAiMessages({
     setInputText,
     onAbort: () => abortControllerRef.current?.abort(),
     setIsLoading,
+    onRestoreContextSnippets,
   })
   messagesRef.current = history.messages
   const pipeline = useGeminiPipeline({
@@ -183,8 +196,8 @@ export function useAiMessages({
     replyLevel,
   })
   const sendMessage = useCallback(
-    async (text: string) => {
-      await pipeline.sendMessage(text, sessionsState.currentSessionId)
+    async (text: string, rawInputText?: string, rawContextSnippets?: { page: number; text: string }[]) => {
+      await pipeline.sendMessage(text, sessionsState.currentSessionId, rawInputText, rawContextSnippets)
     },
     [pipeline, sessionsState.currentSessionId]
   )

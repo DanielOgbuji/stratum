@@ -17,6 +17,9 @@ interface AIAssistantContainerProps {
   onClose: () => void
   onDragStart?: (e: React.MouseEvent | React.TouchEvent) => void
   onTouchStart?: (e: React.TouchEvent) => void
+  contextSnippets: { page: number; text: string }[]
+  onRemoveContextSnippet: (index: number) => void
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 export function AIAssistantContainer({
@@ -31,6 +34,9 @@ export function AIAssistantContainer({
   onClose,
   onDragStart,
   onTouchStart,
+  contextSnippets,
+  onRemoveContextSnippet,
+  onRestoreContextSnippets,
 }: Readonly<AIAssistantContainerProps>) {
 
   if (!pdfDocument) return null
@@ -96,6 +102,9 @@ export function AIAssistantContainer({
       onReplyLevelChange={chat.setReplyLevel}
       indexingProgress={chat.indexingProgress}
       indexingComplete={chat.indexingComplete}
+      contextSnippets={contextSnippets}
+      onRemoveContextSnippet={onRemoveContextSnippet}
+      onRestoreContextSnippets={onRestoreContextSnippets}
     />
   )
 }

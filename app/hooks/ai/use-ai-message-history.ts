@@ -12,6 +12,7 @@ interface UseAiMessageHistoryProps {
   setInputText: (text: string) => void
   onAbort?: () => void
   setIsLoading: (loading: boolean) => void
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 export function useAiMessageHistory({
@@ -20,6 +21,7 @@ export function useAiMessageHistory({
   setInputText,
   onAbort,
   setIsLoading,
+  onRestoreContextSnippets,
 }: UseAiMessageHistoryProps) {
   const [messages, setMessages] = useState<Message[]>([])
 
@@ -74,7 +76,10 @@ export function useAiMessageHistory({
       onAbort?.()
 
       const remainingMessages = messages.slice(0, index)
-      setInputText(targetMessage.content)
+      setInputText(targetMessage.rawInputText ?? targetMessage.content)
+      if (targetMessage.contextSnippets?.length) {
+        onRestoreContextSnippets?.(targetMessage.contextSnippets)
+      }
 
       if (remainingMessages.length > 0) {
         setMessages(remainingMessages)
@@ -95,7 +100,7 @@ export function useAiMessageHistory({
         await deleteRevertedMessagesFromDb(currentSessionId, targetMessage)
       }
     },
-    [messages, currentSessionId, setInputText, onAbort, setIsLoading]
+    [messages, currentSessionId, setInputText, onAbort, setIsLoading, onRestoreContextSnippets]
   )
 
   return {

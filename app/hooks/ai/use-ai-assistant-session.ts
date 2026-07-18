@@ -15,6 +15,9 @@ interface UseAiAssistantSessionParams {
   isOpen: boolean
   onHighlightChange?: (highlight: HighlightRequest) => void
   searchDocument?: (query: string) => Promise<{ page: number; hits: number }[]>
+  replyLevel?: "default" | "high" | "max"
+  onReplyLevelChange?: (level: "default" | "high" | "max") => void
+  onRestoreContextSnippets?: (snippets: { page: number; text: string }[]) => void
 }
 
 interface DocumentWithFingerprint {
@@ -31,6 +34,9 @@ export function useAiAssistantSession({
   isOpen,
   onHighlightChange,
   searchDocument,
+  replyLevel: _replyLevel,
+  onReplyLevelChange: _onReplyLevelChange,
+  onRestoreContextSnippets,
 }: UseAiAssistantSessionParams) {
   const documentFingerprint = React.useMemo(
     () => getDocumentFingerprint(pdfDocument),
@@ -45,6 +51,7 @@ export function useAiAssistantSession({
     onPageSelect,
     documentFingerprint,
     searchDocument,
+    onRestoreContextSnippets,
   })
 
   const lastHighlightRef = React.useRef<HighlightRequest>(null)
