@@ -296,7 +296,6 @@ export async function handleSuccess(
       keyName: activeAiInfo.keyName,
       sources,
       steps: responseJson.steps,
-      visualizations: responseJson.visualizations,
     })
   }
 
@@ -310,7 +309,6 @@ export async function handleSuccess(
       model: activeAiInfo.model,
       keyName: activeAiInfo.keyName,
       sources,
-      visualizations: responseJson.visualizations,
     },
   ])
 

@@ -37,7 +37,6 @@ export function useAiMessageHistory({
             keyName: h.keyName,
             sources: h.sources,
             steps: h.steps,
-            visualizations: h.visualizations,
           }))
         )
       } else {

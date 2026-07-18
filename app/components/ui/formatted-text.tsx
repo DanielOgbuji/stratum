@@ -7,7 +7,6 @@ import "katex/dist/katex.min.css"
 interface FormattedTextProps {
   content: string
   className?: string
-  onVisualizationClick?: (id: string) => void
 }
 
 function preprocessLaTeX(content: string): string {
@@ -23,7 +22,6 @@ function preprocessLaTeX(content: string): string {
 export const FormattedText = React.memo(function FormattedText({
   content,
   className = "",
-  onVisualizationClick,
 }: Readonly<FormattedTextProps>) {
   const normalizedContent = preprocessLaTeX(content)
 
@@ -60,30 +58,16 @@ export const FormattedText = React.memo(function FormattedText({
           h1: ({ children }) => <h1 className="text-sm font-bold mt-2 mb-1">{children}</h1>,
           h2: ({ children }) => <h2 className="text-xs font-bold mt-2 mb-1">{children}</h2>,
           h3: ({ children }) => <h3 className="text-xs font-semibold mt-1.5 mb-1">{children}</h3>,
-          a: ({ href, children }) => {
-            if (href?.startsWith("viz:")) {
-              const vizId = href.slice(4)
-              return (
-                <button
-                  type="button"
-                  onClick={() => onVisualizationClick?.(vizId)}
-                  className="text-primary underline hover:text-primary/80 transition-colors font-semibold align-baseline p-0 bg-transparent border-none cursor-pointer hover:no-underline inline-block rounded-none focus:outline-none"
-                >
-                  {children}
-                </button>
-              )
-            }
-            return (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline hover:text-primary/80 transition-colors font-semibold"
-              >
-                {children}
-              </a>
-            )
-          },
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline hover:text-primary/80 transition-colors font-semibold"
+            >
+              {children}
+            </a>
+          ),
           table: ({ children }) => (
             <div className="my-2 w-full overflow-x-auto">
               <table className="w-full border-collapse border border-border text-[10.5px]">

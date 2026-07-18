@@ -6,7 +6,6 @@ interface AudioHighlightTextProps {
   speakingText: string | null
   speakingCharIndex: number | null
   className?: string
-  onVisualizationClick?: (id: string) => void
 }
 
 // Math-safe sentence splitter. Does not split inside $...$ or $$...$$ formulas.
@@ -124,7 +123,6 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
   speakingText,
   speakingCharIndex,
   className = "",
-  onVisualizationClick,
 }: Readonly<AudioHighlightTextProps>) {
   const isCurrentSpeech = speakingText === content && speakingCharIndex !== null
 
@@ -163,7 +161,7 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
   }, [isCurrentSpeech, speakingCharIndex, cleanSentences])
 
   if (!isCurrentSpeech || richSentences.length === 0) {
-    return <FormattedText content={content} className={className} onVisualizationClick={onVisualizationClick} />
+    return <FormattedText content={content} className={className} />
   }
 
   const renderedSentences = richSentences.map((sentence, idx) => {
@@ -180,7 +178,7 @@ export const AudioHighlightText = React.memo(function AudioHighlightText({
     return (
       <React.Fragment key={sentence.trim().slice(0, 50)}>
         <span className={colorClass}>
-          <FormattedText content={sentence.trim()} className="inline [&_p]:inline [&_div]:inline" onVisualizationClick={onVisualizationClick} />
+          <FormattedText content={sentence.trim()} className="inline [&_p]:inline [&_div]:inline" />
         </span>
         {idx < richSentences.length - 1 && " "}
       </React.Fragment>

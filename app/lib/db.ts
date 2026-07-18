@@ -1,5 +1,4 @@
 import Dexie, { type Table } from "dexie"
-import type { VisualizationItem } from "~/components/viewer/ai/ai-chat-types"
 
 export interface FileHistory {
   id: string // PDF Fingerprint
@@ -39,7 +38,6 @@ export interface ChatMessage {
   keyName?: string
   sources?: { page: number; hasImage: boolean }[]
   steps?: Step[]
-  visualizations?: VisualizationItem[]
 }
 
 export interface ChatSession {
