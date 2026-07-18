@@ -129,6 +129,7 @@ function syncCoverColor(
 ) {
   if (
     options.color3DCover &&
+    /^#[0-9a-fA-F]{3,8}$/.test(options.color3DCover) &&
     typeof appInstance.viewer.setcolor3DCover === "function"
   ) {
     appInstance.viewer.setcolor3DCover(options.color3DCover)
@@ -139,7 +140,7 @@ function syncSheetsColor(
   appInstance: StratumAppInstance,
   options: ViewerOptions
 ) {
-  if (!options.color3DSheets || !THREE) {
+  if (!options.color3DSheets || !/^#[0-9a-fA-F]{3,8}$/.test(options.color3DSheets) || !THREE) {
     return
   }
 
@@ -157,7 +158,7 @@ function syncSpiralColor(
   appInstance: StratumAppInstance,
   options: ViewerOptions
 ) {
-  if (!options.spiralColor || !THREE) {
+  if (!options.spiralColor || !/^#[0-9a-fA-F]{3,8}$/.test(options.spiralColor) || !THREE) {
     return
   }
 
