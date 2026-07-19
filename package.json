@@ -6,7 +6,7 @@
     "prebuild": "node scripts/prune-onnx.js",
     "build": "react-router build",
     "dev": "react-router dev",
-    "start": "npx serve -s build/client",
+    "start": "node server.js",
     "test": "cross-env NODE_OPTIONS=--max-old-space-size=8192 vitest run",
     "test:watch": "cross-env NODE_OPTIONS=--max-old-space-size=8192 vitest",
     "typecheck": "react-router typegen && tsc",
