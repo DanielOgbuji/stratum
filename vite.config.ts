@@ -120,6 +120,15 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
+        chunkFileNames: "assets/[name]-[hash].js",
+        entryFileNames: "assets/[name]-[hash].js",
+        assetFileNames: (assetInfo) => {
+          const name = assetInfo.names?.[0] || assetInfo.originalFileNames?.[0] || ""
+          if (name.endsWith(".mjs")) {
+            return "assets/[name]-[hash].js"
+          }
+          return "assets/[name]-[hash][extname]"
+        },
         manualChunks(id) {
           if (id.includes("node_modules")) {
             if (id.includes("three")) {
