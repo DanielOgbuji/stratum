@@ -108,13 +108,13 @@ function trySplitAtPunctuation(
 
 function cleanSentenceText(text: string): string {
   return text
-    .replace(/\$/g, "")
-    .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
-    .replace(/\\[a-zA-Z]+/g, " ")
-    .replace(/[{}]/g, "")
-    .replace(/_/g, " ")
-    .replace(/[*#`[\]]/g, "")
-    .replace(/\s+/g, " ")
+    .replaceAll('$', "")
+    .replaceAll(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+    .replaceAll(/\\[a-zA-Z]+/g, " ")
+    .replaceAll(/[{}]/g, "")
+    .replaceAll('_', " ")
+    .replaceAll(/[*#`[\]]/g, "")
+    .replaceAll(/\s+/g, " ")
     .trim()
 }
 

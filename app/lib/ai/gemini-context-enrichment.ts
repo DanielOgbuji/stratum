@@ -20,13 +20,13 @@ export function correctStepPages(steps: Step[] | undefined, contextText: string)
 
   for (const step of steps) {
     if (!step.highlight) continue
-    const normalizedHighlight = step.highlight.replace(/\s+/g, " ").trim()
+    const normalizedHighlight = step.highlight.replaceAll(/\s+/g, " ").trim()
 
     for (const section of pageSections) {
       const headerExec = /\[Page (\d+)/.exec(section)
       if (!headerExec) continue
       const pageNum = Number.parseInt(headerExec[1], 10)
-      const normalizedSection = section.replace(/\s+/g, " ").trim()
+      const normalizedSection = section.replaceAll(/\s+/g, " ").trim()
       if (normalizedSection.includes(normalizedHighlight)) {
         step.page = pageNum
         break

@@ -55,12 +55,12 @@ export function useAiStepper({
   const toggleAutoplay = useCallback(() => {
     setIsAutoplayActive((prev) => {
       const next = !prev
-      if (!next) {
-        stopSpeaking()
-      } else {
+      if (next) {
         if (steps[currentStepIndex]) {
           speak(steps[currentStepIndex].explanation)
         }
+      } else {
+        stopSpeaking()
       }
       return next
     })
@@ -126,7 +126,10 @@ export function useAiStepper({
     if (lastNavigatedStepIndexRef.current !== currentStepIndex) {
       lastNavigatedStepIndexRef.current = currentStepIndex
       if (step.page >= 1 && step.page <= pageCount) {
-        if (currentPage !== step.page) {
+        if (currentPage === step.page) {
+          isPageTurningRef.current = false
+          setIsPageTurning(false)
+        } else {
           isPageTurningRef.current = true
           setIsPageTurning(true)
           clearTimeoutRef(pageTurnTimeoutRef)
@@ -136,9 +139,6 @@ export function useAiStepper({
             pageTurnTimeoutRef.current = null
           }, 2000)
           onPageSelect(step.page)
-        } else {
-          isPageTurningRef.current = false
-          setIsPageTurning(false)
         }
       }
     }

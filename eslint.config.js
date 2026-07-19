@@ -1,4 +1,5 @@
 import js from "@eslint/js"
+import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 import eslintReact from "@eslint-react/eslint-plugin"
 import reactCompiler from "eslint-plugin-react-compiler"
@@ -11,7 +12,7 @@ import unicorn from "eslint-plugin-unicorn"
 import globals from "globals"
 import localRules from "./eslint-local-rules.js"
 
-const config = tseslint.config(
+const config = defineConfig([
   { ignores: [".agents/**", "build/**", "node_modules/**", ".react-router/**", "public/**", "app/lib/stratum-engine-legacy.js", "app/lib/stratum-engine-legacy.css", "scripts/generate-pwa-icons.mjs"] },
 
   js.configs.recommended,
@@ -73,6 +74,8 @@ const config = tseslint.config(
       "local-rules/no-restricted-disable": "error",
       "no-restricted-syntax": ["error",
         { message: "Avoid useImperativeHandle. Use props + callbacks instead.", selector: "CallExpression[callee.name='useImperativeHandle']" },
+        { message: "Use node.dataset instead of hasAttribute('data-...')", selector: "CallExpression[callee.property.name='hasAttribute'][arguments.0.value=/^data-/]" },
+        { message: "Use node.dataset instead of getAttribute('data-...')", selector: "CallExpression[callee.property.name='getAttribute'][arguments.0.value=/^data-/]" },
       ],
 
       "local-rules/no-derived-state-in-effect": "error",
@@ -130,6 +133,15 @@ const config = tseslint.config(
       // Console hygiene — warn for stray log/info, allow intentional diagnostics
       "no-console": ["warn", { allow: ["warn", "error", "debug"] }],
 
+      "no-negated-condition": "error",
+      "no-restricted-globals": [
+        "error",
+        { "name": "parseInt", "message": "Use Number.parseInt instead." },
+        { "name": "parseFloat", "message": "Use Number.parseFloat instead." },
+        { "name": "isNaN", "message": "Use Number.isNaN instead." },
+        { "name": "isFinite", "message": "Use Number.isFinite instead." }
+      ],
+
       // Unicorn — AI-friendly best-practice rules
       "unicorn/better-regex": "error",
       "unicorn/catch-error-name": "error",
@@ -141,7 +153,9 @@ const config = tseslint.config(
       "unicorn/prefer-includes": "error",
       "unicorn/prefer-number-properties": "error",
       "unicorn/prefer-optional-catch-binding": "error",
+      "unicorn/prefer-string-replace-all": "error",
       "unicorn/prefer-string-slice": "error",
+      "unicorn/prefer-dom-node-dataset": "error",
       "unicorn/throw-new-error": "error",
 
       // Unicorn — warnings (useful patterns, too many violations to error)
@@ -151,8 +165,21 @@ const config = tseslint.config(
       "unicorn/no-for-loop": "warn",
       "unicorn/no-object-as-default-parameter": "warn",
       "unicorn/prefer-dom-node-append": "warn",
-      "unicorn/prefer-dom-node-dataset": "warn",
       "unicorn/prefer-dom-node-remove": "warn",
+    },
+  },
+
+  {
+    files: ["app/components/viewer/ai/**/*.{ts,tsx}", "app/hooks/ai/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { "name": "window", "message": "Use globalThis instead." },
+        { "name": "parseInt", "message": "Use Number.parseInt instead." },
+        { "name": "parseFloat", "message": "Use Number.parseFloat instead." },
+        { "name": "isNaN", "message": "Use Number.isNaN instead." },
+        { "name": "isFinite", "message": "Use Number.isFinite instead." }
+      ],
     },
   },
 
@@ -168,6 +195,13 @@ const config = tseslint.config(
       "max-lines-per-function": "off",
       "max-params": "off",
       "@eslint-react/exhaustive-deps": "off",
+      "no-restricted-globals": [
+        "error",
+        { "name": "parseInt", "message": "Use Number.parseInt instead." },
+        { "name": "parseFloat", "message": "Use Number.parseFloat instead." },
+        { "name": "isNaN", "message": "Use Number.isNaN instead." },
+        { "name": "isFinite", "message": "Use Number.isFinite instead." }
+      ],
     },
   },
 
@@ -177,6 +211,7 @@ const config = tseslint.config(
       "local-rules/no-invisible-state": "off",
     },
   },
+
 
   {
     files: ["app/components/viewer/**/*.{ts,tsx}", "app/hooks/viewer/**/*.{ts,tsx}"],
@@ -219,7 +254,7 @@ const config = tseslint.config(
       "sonarjs/no-dead-store": "off",
     },
   },
-)
+])
 
 config.push({
   files: ["**/*.js", "**/*.mjs", "**/*.cjs"],

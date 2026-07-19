@@ -11,14 +11,14 @@ function PageAttachment({
   onRemove,
   onToggleImage,
   disabled = false,
-}: {
+}: Readonly<{
   pageNumber: number
   isAutoSent: boolean
   hasImage: boolean
   onRemove: () => void
   onToggleImage: () => void
   disabled?: boolean
-}) {
+}>) {
   return (
     <Attachment size="xs" className="min-w-28 max-w-36 shrink-0 has-data-[slot=attachment-media]:p-0">
       <AttachmentMedia variant={hasImage ? "image" : "icon"}>

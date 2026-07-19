@@ -39,11 +39,11 @@ export function useDraggable() {
       setDragOffset({ x: 0, y: 0 })
     }
 
-    window.addEventListener("mousemove", handleMouseMove)
-    window.addEventListener("mouseup", handleMouseUp)
+    globalThis.addEventListener("mousemove", handleMouseMove)
+    globalThis.addEventListener("mouseup", handleMouseUp)
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove)
-      window.removeEventListener("mouseup", handleMouseUp)
+      globalThis.removeEventListener("mousemove", handleMouseMove)
+      globalThis.removeEventListener("mouseup", handleMouseUp)
     }
   }, [isDragging])
 
@@ -64,11 +64,11 @@ export function useDraggable() {
       setDragOffset({ x: 0, y: 0 })
     }
 
-    window.addEventListener("touchmove", handleTouchMove, { passive: true })
-    window.addEventListener("touchend", handleTouchEnd)
+    globalThis.addEventListener("touchmove", handleTouchMove, { passive: true })
+    globalThis.addEventListener("touchend", handleTouchEnd)
     return () => {
-      window.removeEventListener("touchmove", handleTouchMove)
-      window.removeEventListener("touchend", handleTouchEnd)
+      globalThis.removeEventListener("touchmove", handleTouchMove)
+      globalThis.removeEventListener("touchend", handleTouchEnd)
     }
   }, [isDragging])
 

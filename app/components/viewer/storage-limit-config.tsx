@@ -61,14 +61,14 @@ export function StorageLimitConfig({ valueMb, onChange, showHint, className }: R
     onChange(gbToMb(v))
   }, [onChange])
 
-  const inputError = effectiveInputRaw !== "" && parseInt(effectiveInputRaw, 10) > MAX_GB
+  const inputError = effectiveInputRaw !== "" && Number.parseInt(effectiveInputRaw, 10) > MAX_GB
 
   const handleInputChange = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value
     setIsTyping(true)
     setInputRaw(raw)
     if (raw === "") return
-    const val = parseInt(raw, 10)
+    const val = Number.parseInt(raw, 10)
     if (!Number.isNaN(val) && val >= 1 && val <= MAX_GB) {
       internalChangeRef.current = true
       onChange(gbToMb(val))
@@ -99,7 +99,7 @@ export function StorageLimitConfig({ valueMb, onChange, showHint, className }: R
             onValueChange={(val) => {
               if (!val) return
               internalChangeRef.current = true
-              const gb = parseInt(val, 10)
+              const gb = Number.parseInt(val, 10)
               setMode("preset")
               setIsTyping(false)
               setInputRaw("")

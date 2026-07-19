@@ -30,7 +30,7 @@ interface QuesterChatMessageProps {
   speakingState?: SpeakingState
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text }: Readonly<{ text: string }>) {
   const [copied, setCopied] = useState(false)
   const handleCopy = async () => {
     try {
@@ -51,12 +51,12 @@ function SpeakButton({
   onSpeak,
   isLoading,
   isSpeaking,
-}: {
+}: Readonly<{
   text: string
   onSpeak?: (text: string) => void
   isLoading: boolean
   isSpeaking: boolean
-}) {
+}>) {
   if (!onSpeak) return null
 
   let icon = <SpeakerHighIcon />

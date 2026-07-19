@@ -13,10 +13,10 @@ function preprocessLaTeX(content: string): string {
   if (!content) return ""
   // Normalize both escaped brackets \\[ \\] \\( \\) and normal escaped brackets \[ \] \( \)
   return content
-    .replace(/\\\[/g, "$$")
-    .replace(/\\\]/g, "$$")
-    .replace(/\\\(/g, "$")
-    .replace(/\\\)/g, "$")
+    .replaceAll('\\[', "$$")
+    .replaceAll('\\]', "$$")
+    .replaceAll('\\(', "$")
+    .replaceAll('\\)', "$")
 }
 
 export const FormattedText = React.memo(function FormattedText({

@@ -135,7 +135,7 @@ export function buildNormalizedText(text: string) {
 
     if (special) {
       const origIndex = i
-      const cleanRepl = special.replacement.toLowerCase().replace(/[^a-z0-9]/g, "")
+      const cleanRepl = special.replacement.toLowerCase().replaceAll(/[^a-z0-9]/g, "")
       for (const char of cleanRepl) {
         normalized += char
         indexMap.push(origIndex)
@@ -333,9 +333,9 @@ export function findMatchingTextSubItem(items: PdfTextItem[], query: string): Pd
 
   if (matches.length === 0) {
     const allWords = cleanQuery
-      .replace(/[${}_^\\#`[\]]/g, " ")
+      .replaceAll(/[${}_^\\#`[\]]/g, " ")
       .split(/\s+/)
-      .map(w => w.replace(/[^a-z0-9]/gi, "").toLowerCase())
+      .map(w => w.replaceAll(/[^a-z0-9]/gi, "").toLowerCase())
       .filter(Boolean)
 
     if (allWords.length >= 2) {

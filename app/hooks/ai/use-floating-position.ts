@@ -27,8 +27,8 @@ export function useFloatingPosition({ coords, elementHeight, elementWidth }: Use
     const stepperHeight = elementHeight
     const stepperWidth = elementWidth
     const spacing = 14
-    const screenHeight = window.innerHeight
-    const screenWidth = window.innerWidth
+    const screenHeight = globalThis.innerHeight
+    const screenWidth = globalThis.innerWidth
 
     let targetTop = coords.top + coords.height + spacing
     let placement: Placement = "bottom"

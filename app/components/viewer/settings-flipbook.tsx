@@ -23,13 +23,9 @@ export function SettingsFlipbook({ options, onChange }: Readonly<SettingsTabProp
   return (
     <div className="flex flex-col gap-6">
       <Physics3DSection options={options} onChange={onChange} />
-
       <Separator />
-
       <AnatomySpineSection options={options} onChange={onChange} />
-
       <Separator />
-
       <LayoutDurationSection options={options} onChange={onChange} />
     </div>
   )

@@ -1,7 +1,7 @@
 import { removeStopwords } from "stopword"
 
 export function extractSearchKeywords(cleanQuery: string): string[] {
-  const rawWords = cleanQuery.toLowerCase().replace(/[?,.:;!]/g, "").split(/\s+/).filter(Boolean)
+  const rawWords = cleanQuery.toLowerCase().replaceAll(/[?,.:;!]/g, "").split(/\s+/).filter(Boolean)
   return removeStopwords(rawWords).filter((w) => w.length >= 3)
 }
 

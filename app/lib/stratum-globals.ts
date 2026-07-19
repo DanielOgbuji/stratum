@@ -17,7 +17,7 @@ if (typeof window !== "undefined") {
   const AmbientLightProxy = new Proxy(THREE.AmbientLight, {
     construct(target, args) {
       const color = args[0]
-      const intensity = args[1] !== undefined ? args[1] * Math.PI : Math.PI
+      const intensity = args[1] === undefined ? Math.PI : args[1] * Math.PI
       const instance = new target(color, intensity)
       return createLightProxy(instance)
     },
@@ -26,7 +26,7 @@ if (typeof window !== "undefined") {
   const DirectionalLightProxy = new Proxy(THREE.DirectionalLight, {
     construct(target, args) {
       const color = args[0]
-      const intensity = args[1] !== undefined ? args[1] * Math.PI : Math.PI
+      const intensity = args[1] === undefined ? Math.PI : args[1] * Math.PI
       const instance = new target(color, intensity)
       return createLightProxy(instance)
     },

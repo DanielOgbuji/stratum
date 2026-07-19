@@ -403,6 +403,6 @@ export function sanitizeJsonString(jsonString: string): string {
   if (!bounds) return jsonString
   const cleanStr = jsonString.slice(bounds.start, bounds.end + 1)
   return cleanStr
-    .replace(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1: string) => escapeLatexCommand(match, p1))
-    .replace(/(?<!\\)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, "\\\\")
+    .replaceAll(/(?<!\\)\\([a-zA-Z]+)/g, (match, p1: string) => escapeLatexCommand(match, p1))
+    .replaceAll(/(?<!\\)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, "\\\\")
 }

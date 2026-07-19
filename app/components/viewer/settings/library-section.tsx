@@ -48,7 +48,7 @@ export function LibrarySection({ userName, onUserNameChange, onStorageSaved }: R
             <Badge variant="outline" className="ml-auto p-0 border-none">
               <span className="text-[10px] font-mono text-muted-foreground shrink-0">
                 <span className="text-sidebar-primary">{userName.length}</span>
-                /15
+                <span>/15</span>
               </span>
             </Badge>
           </FieldLabel>

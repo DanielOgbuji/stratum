@@ -40,7 +40,7 @@ function SelectionButton({
 function readPageAttr(el: Element): number | null {
   for (const attr of ["pagenumber", "number", "data-page"]) {
     const v = el.getAttribute(attr)
-    if (v) { const n = parseInt(v, 10); if (!Number.isNaN(n)) return n }
+    if (v) { const n = Number.parseInt(v, 10); if (!Number.isNaN(n)) return n }
   }
   return null
 }

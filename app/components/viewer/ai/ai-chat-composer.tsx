@@ -50,7 +50,7 @@ const PILL_CLASS =
   "inline-flex items-center gap-0.5 rounded-sm bg-sidebar-primary/15 px-1 py-0 text-xs leading-relaxed font-medium text-sidebar-primary select-none whitespace-nowrap"
 
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+  return s.replaceAll('&', "&amp;").replaceAll('<', "&lt;").replaceAll('>', "&gt;").replaceAll('"', "&quot;")
 }
 
 function pillHtml(snippet: { page: number; text: string }, index: number): string {
@@ -69,7 +69,7 @@ function buildFullHtml(snippets: { page: number; text: string }[], encodedText: 
 }
 
 function saveCursor(editor: HTMLDivElement): number | null {
-  const sel = window.getSelection()
+  const sel = globalThis.getSelection()
   if (!sel?.rangeCount) return null
   const range = sel.getRangeAt(0)
   if (!editor.contains(range.commonAncestorContainer)) return null
@@ -83,7 +83,7 @@ function attachHandlers(editor: HTMLDivElement, removeRef: { current: (index: nu
     btn.addEventListener("mousedown", (e) => {
       e.preventDefault()
       e.stopPropagation()
-      const i = parseInt(pill.getAttribute("data-index") ?? "", 10)
+      const i = Number.parseInt((pill as HTMLElement).dataset.index ?? "", 10)
       if (!Number.isNaN(i)) removeRef.current(i)
     })
   })
@@ -264,7 +264,7 @@ function setCursorAtTextOffset(editor: HTMLDivElement, target: number) {
   while ((node = walker.nextNode() as Text | null)) {
     const len = node.textContent?.length ?? 0
     if (target <= offset + len) {
-      const sel = window.getSelection()
+      const sel = globalThis.getSelection()
       if (sel) {
         const range = document.createRange()
         range.setStart(node, target - offset)
@@ -284,7 +284,7 @@ function textFromDom(editor: HTMLDivElement): string {
   for (const node of editor.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
       acc += node.textContent ?? ""
-    } else if (node instanceof HTMLElement && node.hasAttribute("data-index")) {
+    } else if (node instanceof HTMLElement && "index" in node.dataset) {
       parts.push(acc)
       acc = ""
     }

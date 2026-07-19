@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type RefObject } from "react"
 import type { Step } from "~/lib/db"
 
-const cleanText = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "")
+const cleanText = (t: string) => t.toLowerCase().replaceAll(/[^a-z0-9]/g, "")
 
 interface HighlightRect {
   left: number
@@ -117,7 +117,7 @@ function findTextSpanMatch(
   const words = targetText
     .toLowerCase()
     .split(/\s+/)
-    .map((w) => w.replace(/[^a-z0-9]/g, ""))
+    .map((w) => w.replaceAll(/[^a-z0-9]/g, ""))
     .filter((w) => w.length > 2)
   for (const span of spans) {
     const htmlSpan = span as HTMLElement
@@ -143,17 +143,17 @@ function trySetCoords(coords: HighlightRect | null, setHighlightCoords: (c: High
   if (isCoordsNulled) {
     const backOnScreen =
       coords.top + coords.height > OFFSCREEN_SHOW &&
-      coords.top < window.innerHeight - OFFSCREEN_SHOW &&
+      coords.top < globalThis.innerHeight - OFFSCREEN_SHOW &&
       coords.left + coords.width > OFFSCREEN_SHOW &&
-      coords.left < window.innerWidth - OFFSCREEN_SHOW
+      coords.left < globalThis.innerWidth - OFFSCREEN_SHOW
     if (!backOnScreen) return false
     isCoordsNulled = false
   } else {
     const goneOffScreen =
       coords.top + coords.height < -OFFSCREEN_HIDE ||
-      coords.top > window.innerHeight + OFFSCREEN_HIDE ||
+      coords.top > globalThis.innerHeight + OFFSCREEN_HIDE ||
       coords.left + coords.width < -OFFSCREEN_HIDE ||
-      coords.left > window.innerWidth + OFFSCREEN_HIDE
+      coords.left > globalThis.innerWidth + OFFSCREEN_HIDE
     if (goneOffScreen) {
       isCoordsNulled = true
       lastSetCoords = null
@@ -291,7 +291,7 @@ export function useAiHighlightResolver({
   useEffect(() => {
     if (steps.length === 0) return
     const handler = () => { updateHighlightCoords() }
-    window.addEventListener("resize", handler, { passive: true })
+    globalThis.addEventListener("resize", handler, { passive: true })
     let rafId: number
     const loop = () => {
       updateHighlightCoords()
@@ -299,7 +299,7 @@ export function useAiHighlightResolver({
     }
     rafId = requestAnimationFrame(loop)
     return () => {
-      window.removeEventListener("resize", handler)
+      globalThis.removeEventListener("resize", handler)
       cancelAnimationFrame(rafId)
     }
   }, [steps, currentStepIndex, updateHighlightCoords])

@@ -62,9 +62,9 @@ function isPdfOutlineDestination(dest: unknown) {
 export function sanitizeTitle(title: string | undefined | null): string {
   if (!title) return "Untitled"
   const sanitized = title
-    .replace(/[\r\n\t]+/g, " ")
+    .replaceAll(/[\r\n\t]+/g, " ")
     // eslint-disable-next-line no-control-regex -- intentional: strip control chars from PDF outline titles
-    .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+    .replaceAll(/[\u0000-\u001F\u007F-\u009F]/g, "")
     .trim()
   return sanitized || "Untitled"
 }

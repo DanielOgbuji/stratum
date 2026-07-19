@@ -157,13 +157,13 @@ export async function synthesizeSpeechWithGemini(text: string): Promise<string> 
 
 export function cleanSpeechText(text: string | undefined): string {
   return (text ?? "")
-    .replace(/\$/g, "")
-    .replace(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
-    .replace(/\\[a-zA-Z]+/g, " ")
-    .replace(/[{}]/g, "")
-    .replace(/_/g, " ")
-    .replace(/[*#`[\]]/g, "")
-    .replace(/\s+/g, " ")
+    .replaceAll('$', "")
+    .replaceAll(/\\[a-zA-Z]+\{(.*?)\}/g, "$1")
+    .replaceAll(/\\[a-zA-Z]+/g, " ")
+    .replaceAll(/[{}]/g, "")
+    .replaceAll('_', " ")
+    .replaceAll(/[*#`[\]]/g, "")
+    .replaceAll(/\s+/g, " ")
     .trim()
 }
 
@@ -222,9 +222,9 @@ export async function storeCachedAudio(cleanText: string, blob: Blob): Promise<s
 
 export function addWavHeaderHelper(pcmBase64: string, sampleRate = 24000): Uint8Array {
   const binaryString =
-    typeof window !== "undefined"
-      ? window.atob(pcmBase64)
-      : Buffer.from(pcmBase64, "base64").toString("binary")
+    typeof window === "undefined"
+      ? Buffer.from(pcmBase64, "base64").toString("binary")
+      : window.atob(pcmBase64)
   const len = binaryString.length
   const bytes = new Uint8Array(len)
   for (let i = 0; i < len; i++) {

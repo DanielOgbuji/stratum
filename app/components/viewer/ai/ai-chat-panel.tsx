@@ -160,10 +160,10 @@ function AIChatFooterContent(props: Readonly<AIChatFooterContentProps>) {
       const snippets = contextSnippets
       let text = inputText
       if (snippets.length > 0) {
-        const blocks = snippets.map((s) => `> ${s.text.replace(/\n/g, "\n> ")}`)
+        const blocks = snippets.map((s) => `> ${s.text.replaceAll('\n', "\n> ")}`)
         text = blocks.join("\n\n") + "\n\n" + text
       }
-      text = text.replace(/\uFFFC/g, "")
+      text = text.replaceAll('\uFFFC', "")
       if (text.trim()) onSendMessage(text, inputText, snippets.length > 0 ? snippets : undefined)
       for (let i = snippets.length; i > 0; i--) onRemoveContextSnippet(0)
     },

@@ -83,7 +83,7 @@ function buildLayers(wrap: HTMLElement, text: string): string {
   const ctx = getCtx()
 
   // Light = black radials (multiply blend), dark = white radials (screen blend).
-  const isDark = document.documentElement.getAttribute("data-theme") === "dark"
+  const isDark = document.documentElement.dataset.theme === "dark"
     || document.documentElement.classList.contains("dark")
   const rgb = isDark ? "255,255,255" : "0,0,0"
 
@@ -155,7 +155,7 @@ export function useClearAnimation({
 
       // Populate mirror with NBSP-normalised text (gallery: .replace(/ /g, "\u00a0"))
       // eslint-disable-next-line react-compiler/react-compiler -- intentional imperative DOM mutation for animation
-      mirror.textContent = query.replace(/ /g, "\u00a0")
+      mirror.textContent = query.replaceAll(' ', "\u00a0")
 
       // Build gradient stack (must happen before we read wrap width from layout)
       const bg = buildLayers(wrap, mirror.textContent)

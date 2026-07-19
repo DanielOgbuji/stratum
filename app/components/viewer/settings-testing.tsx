@@ -23,7 +23,7 @@ export function SettingsTesting({
           <FieldLabel htmlFor="maxTextureSize">Max texture limit</FieldLabel>
           <Select
             value={options.maxTextureSize.toString()}
-            onValueChange={(val) => onChange({ maxTextureSize: parseInt(val) })}
+            onValueChange={(val) => onChange({ maxTextureSize: Number.parseInt(val) })}
           >
             <SelectTrigger id="maxTextureSize">
               <SelectValue />
@@ -44,7 +44,7 @@ export function SettingsTesting({
           <FieldLabel htmlFor="maxDPI">Max canvas DPI</FieldLabel>
           <Select
             value={options.maxDPI.toString()}
-            onValueChange={(val) => onChange({ maxDPI: parseInt(val) })}
+            onValueChange={(val) => onChange({ maxDPI: Number.parseInt(val) })}
           >
             <SelectTrigger id="maxDPI">
               <SelectValue />
@@ -63,7 +63,7 @@ export function SettingsTesting({
           <FieldLabel htmlFor="pageRotation">Page rotation</FieldLabel>
           <Select
             value={options.pageRotation.toString()}
-            onValueChange={(val) => onChange({ pageRotation: parseInt(val) })}
+            onValueChange={(val) => onChange({ pageRotation: Number.parseInt(val) })}
           >
             <SelectTrigger id="pageRotation">
               <SelectValue />

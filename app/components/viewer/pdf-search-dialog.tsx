@@ -54,7 +54,7 @@ function SearchResultList({
               </div>
             )}
             <div className="text-[11px] leading-tight text-muted-foreground">
-              {result.hitCount} hit{result.hitCount !== 1 ? "s" : ""}
+              {result.hitCount} hit{result.hitCount === 1 ? "" : "s"}
             </div>
           </div>
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-foreground">
@@ -104,8 +104,8 @@ export function PdfSearchDialog({
   useEffect(() => {
     if (!open) return
     const handleKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    globalThis.addEventListener("keydown", handleKeyDown)
+    return () => globalThis.removeEventListener("keydown", handleKeyDown)
   }, [open, onClose])
 
   const handleInputChange = useCallback(
@@ -114,7 +114,7 @@ export function PdfSearchDialog({
       const value = e.target.value
       setQuery(value)
       wrapperRef.current?.classList.toggle("has-value", value.length > 0)
-      if (mirrorRef.current) mirrorRef.current.textContent = value.replace(/ /g, "\u00a0")
+      if (mirrorRef.current) mirrorRef.current.textContent = value.replaceAll(' ', "\u00a0")
       if (debounceRef.current) clearTimeout(debounceRef.current)
       if (value.trim()) {
         debounceRef.current = setTimeout(() => onSearch(value.trim()), 300)
@@ -199,7 +199,7 @@ export function PdfSearchDialog({
               className="flex items-center gap-1.5 border-t border-border px-3 py-1 text-[11px] text-muted-foreground hover:bg-accent transition-colors"
               onClick={() => setIsListExpanded((v) => !v)}>
               <span className="flex-1 text-left">
-                {searchResults.length} page{searchResults.length !== 1 ? "s" : ""}
+                {searchResults.length} page{searchResults.length === 1 ? "" : "s"}
               </span>
               {isListExpanded ? <CaretUpIcon className="size-3 shrink-0" /> : <CaretDownIcon className="size-3 shrink-0" />}
             </button>

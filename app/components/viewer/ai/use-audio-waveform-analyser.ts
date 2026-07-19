@@ -38,7 +38,7 @@ export function useAudioWaveformAnalyser(isActive: boolean) {
           return
         }
         streamRef.current = stream
-        const w = window as unknown as Record<string, unknown>
+        const w = globalThis as unknown as Record<string, unknown>
         const AudioContextClass = (w.AudioContext ?? w.webkitAudioContext) as typeof AudioContext
         const audioContext = new AudioContextClass()
         audioContextRef.current = audioContext

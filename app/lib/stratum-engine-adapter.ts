@@ -29,9 +29,9 @@ export function getActiveStratumEngine() {
 
 export function getStratumJQuery(engine: StratumEngine | undefined) {
   return (engine?.jQuery ??
-    (typeof window !== "undefined"
-      ? window.jQuery
-      : null)) as JQueryFactory | null
+    (typeof window === "undefined"
+      ? null
+      : window.jQuery)) as JQueryFactory | null
 }
 
 export function configureStratumDefaults(
