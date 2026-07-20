@@ -1,5 +1,5 @@
 import { pipeline, env } from "@huggingface/transformers"
-import type { IncomingMessage, ServerResponse } from "http"
+import type { IncomingMessage, ServerResponse } from "node:http"
 
 // Vercel read-only filesystem except /tmp
 env.allowLocalModels = false
@@ -57,13 +57,20 @@ export default async function handler(
     const extractor = await getExtractor()
     const results: { chunk: string; embedding: number[] }[] = []
 
-    for (const chunk of chunks) {
-      const output = await extractor(chunk, {
-        pooling: "mean",
-        normalize: true,
-      })
-      const embedding = Array.from(output.data)
-      results.push({ chunk, embedding })
+    // Process chunks in parallel groups of 5 to balance performance, memory usage, and timeout limits
+    const batchSize = 5
+    for (let i = 0; i < chunks.length; i += batchSize) {
+      const group = chunks.slice(i, i + batchSize)
+      const groupResults = await Promise.all(
+        group.map(async (chunk) => {
+          const output = await extractor(chunk, {
+            pooling: "mean",
+            normalize: true,
+          })
+          return { chunk, embedding: Array.from(output.data) }
+        })
+      )
+      results.push(...groupResults)
     }
 
     return res.status(200).json({ success: true, data: results })

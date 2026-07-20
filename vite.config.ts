@@ -47,9 +47,16 @@ export default defineConfig({
 
               const extractor = await getExtractor()
               const results: { chunk: string; embedding: number[] }[] = []
-              for (const chunk of chunks) {
-                const output = await extractor(chunk, { pooling: "mean", normalize: true })
-                results.push({ chunk, embedding: Array.from(output.data) })
+              const batchSize = 5
+              for (let i = 0; i < chunks.length; i += batchSize) {
+                const group = chunks.slice(i, i + batchSize)
+                const groupResults = await Promise.all(
+                  group.map(async (chunk) => {
+                    const output = await extractor(chunk, { pooling: "mean", normalize: true })
+                    return { chunk, embedding: Array.from(output.data) }
+                  })
+                )
+                results.push(...groupResults)
               }
               res.setHeader("Content-Type", "application/json")
               res.end(JSON.stringify({ success: true, data: results }))
