@@ -201,5 +201,16 @@ export async function evictStaleData(): Promise<void> {
   }
 }
 
+export async function deleteDocumentData(id: string): Promise<void> {
+  await db.transaction("rw", [db.documents, db.file, db.tocEmbeddings, db.pageEmbeddings, db.chatHistory, db.chatSessions], async () => {
+    await db.documents.delete(id)
+    await db.file.delete(id)
+    await db.tocEmbeddings.where("fingerprint").equals(id).delete()
+    await db.pageEmbeddings.where("fingerprint").equals(id).delete()
+    await db.chatHistory.where("documentId").equals(id).delete()
+    await db.chatSessions.where("documentId").equals(id).delete()
+  })
+}
+
 export const db = new StratumDatabase()
 

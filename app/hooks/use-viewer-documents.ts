@@ -1,5 +1,5 @@
 import * as React from "react"
-import { db, type DocumentMetadata } from "~/lib/db"
+import { db, deleteDocumentData, type DocumentMetadata } from "~/lib/db"
 import { readFromOpfs, deleteFromOpfs } from "~/lib/opfs"
 export type ViewerSource = File | string | null
 
@@ -91,7 +91,7 @@ export function useViewerDocuments() {
   const deleteRecentDocument = React.useCallback(async (id: string) => {
     try {
       await deleteFromOpfs(id)
-      await db.documents.delete(id)
+      await deleteDocumentData(id)
       loadRecentFiles()
     } catch (error) {
       console.error("Failed to delete recent document", error)
