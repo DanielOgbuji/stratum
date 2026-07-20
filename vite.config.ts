@@ -24,7 +24,7 @@ export default defineConfig({
             env.allowLocalModels = false
             env.cacheDir = "./.cache/transformers-cache"
             // Use INT8 quantized model matching the production Vercel function
-            return pipeline("feature-extraction", "Xenova/nomic-embed-text-v1.5", {
+            return pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", {
               dtype: "q8",
             }) as Promise<EmbeddingExtractor>
           })()

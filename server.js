@@ -12,7 +12,7 @@ env.cacheDir = "/tmp/transformers-cache"
 
 let extractorPromise = null
 function getExtractor() {
-  extractorPromise ??= pipeline("feature-extraction", "Xenova/nomic-embed-text-v1.5", {
+  extractorPromise ??= pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", {
     dtype: "q8",
   })
   return extractorPromise
