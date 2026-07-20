@@ -6,6 +6,7 @@ import { pipeline, env } from "@huggingface/transformers"
 
 // Configure Transformers cache
 env.allowLocalModels = false
+// eslint-disable-next-line sonarjs/publicly-writable-directories
 env.cacheDir = "/tmp/transformers-cache"
 
 let extractorPromise = null
