@@ -66,15 +66,12 @@ export function buildTocSections(
 }
 
 export function compileSectionText(sec: TocSection): string {
-  const parts: string[] = []
-  if (sec.parentTitle) {
-    parts.push(`Parent Topic: ${sec.parentTitle}`)
-  }
-  parts.push(`Topic: ${sec.title}`)
-  parts.push(`Pages: ${sec.startPage}-${sec.endPage}`)
-  if (sec.subtopics.length > 0) {
-    parts.push(`Subtopics: ${sec.subtopics.join(", ")}`)
-  }
+  const parts = [
+    sec.parentTitle ? `Parent Topic: ${sec.parentTitle}` : "",
+    `Topic: ${sec.title}`,
+    `Pages: ${sec.startPage}-${sec.endPage}`,
+    sec.subtopics.length > 0 ? `Subtopics: ${sec.subtopics.join(", ")}` : "",
+  ].filter(Boolean)
   return parts.join("\n")
 }
 
