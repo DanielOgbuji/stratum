@@ -9,7 +9,6 @@ function showUpdateToast(sw: ServiceWorker) {
         label: "Reload",
         onClick: () => {
           sw.postMessage({ type: "SKIP_WAITING" })
-          window.location.reload()
         },
       },
       duration: Infinity,
@@ -23,6 +22,13 @@ export function usePwaUpdate() {
 
     let activeWorker: ServiceWorker | null = null
     let swReg: ServiceWorkerRegistration | null = null
+    let refreshing = false
+
+    const handleControllerChange = () => {
+      if (refreshing) return
+      refreshing = true
+      window.location.reload()
+    }
 
     const handleStateChange = () => {
       if (activeWorker) {
@@ -44,6 +50,9 @@ export function usePwaUpdate() {
       newWorker.addEventListener("statechange", handleStateChange)
     }
 
+     
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange)
+
     navigator.serviceWorker.getRegistration()
       .then((reg) => {
         if (!reg) return
@@ -60,6 +69,7 @@ export function usePwaUpdate() {
       })
 
     return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange)
       if (swReg) {
         swReg.removeEventListener("updatefound", handleUpdateFound)
       }
