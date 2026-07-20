@@ -6,7 +6,7 @@ import { pipeline, env } from "@huggingface/transformers"
 
 // Configure Transformers cache
 env.allowLocalModels = false
-env.cacheDir = "./.cache/transformers-cache"
+env.cacheDir = "/tmp/transformers-cache"
 
 let extractorPromise = null
 function getExtractor() {
