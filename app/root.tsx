@@ -151,8 +151,11 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
 
 import { ThemeProvider } from "next-themes"
 import { Toaster } from "~/components/ui/sonner"
+import { usePwaUpdate } from "~/hooks/use-pwa-update"
 
 export default function App() {
+  usePwaUpdate()
+
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <Outlet />

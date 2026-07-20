@@ -91,7 +91,7 @@ export async function getOrBuildTocEmbeddings(
       .equals(fingerprint)
       .toArray()
 
-    const CURRENT_VERSION = 1
+    const CURRENT_VERSION = 2
     const validCached = cached.filter((c) => c.version === CURRENT_VERSION)
 
     if (validCached.length === sections.length) {
@@ -198,25 +198,35 @@ export function findEnclosingSection(
   return { start: sectionStart, end: sectionEnd }
 }
 
-export function chunkText(text: string, maxLength = 1000): string[] {
-  const words = text.split(/\s+/)
-  const chunks: string[] = []
-  let currentChunk: string[] = []
-  let currentLength = 0
+export function chunkText(text: string, maxLength = 1000, overlap = 200): string[] {
+  if (text.length <= maxLength) return [text.trim()]
 
-  for (const word of words) {
-    if (currentLength + word.length + 1 > maxLength) {
-      chunks.push(currentChunk.join(" "))
-      currentChunk = [word]
-      currentLength = word.length
-    } else {
-      currentChunk.push(word)
-      currentLength += word.length + 1
+  const chunks: string[] = []
+  let start = 0
+
+  while (start < text.length) {
+    let end = start + maxLength
+
+    if (end < text.length) {
+      // Look back for a word boundary (space) to avoid cutting words
+      const searchLimit = Math.max(start, end - 100)
+      const lastSpace = text.lastIndexOf(" ", end)
+      if (lastSpace > searchLimit) {
+        end = lastSpace
+      }
     }
+
+    const chunk = text.slice(start, end).trim()
+    if (chunk.length > 0) {
+      chunks.push(chunk)
+    }
+
+    // Move start back by the overlap size to maintain context
+    const nextStart = end - overlap
+    // Ensure we always make progress to prevent infinite loops
+    start = nextStart > start ? nextStart : end
   }
-  if (currentChunk.length > 0) {
-    chunks.push(currentChunk.join(" "))
-  }
+
   return chunks
 }
 
@@ -249,7 +259,8 @@ function buildChunksFromTexts(
   for (const { pageNum, text } of pageTexts) {
     if (text && text.trim().length > 0) {
       for (const chunk of chunkText(text)) {
-        chunks.push({ pageNum, chunkText: chunk })
+        const enriched = `[Page ${pageNum}] ${chunk}`
+        chunks.push({ pageNum, chunkText: enriched })
       }
     }
   }
@@ -338,7 +349,7 @@ export async function getOrBuildPageEmbeddings({
 }: PageEmbeddingParams): Promise<void> {
   if (!fingerprint || pageCount === 0) return
 
-  const CURRENT_VERSION = 1
+  const CURRENT_VERSION = 2
   try {
     const allEmbeds = await db.pageEmbeddings
       .where("fingerprint")
