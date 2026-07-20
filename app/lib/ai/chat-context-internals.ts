@@ -88,7 +88,7 @@ export async function getOrBuildTocEmbeddings(
       .equals(fingerprint)
       .toArray()
 
-    const CURRENT_VERSION = 2
+    const CURRENT_VERSION = 3
     const validCached = cached.filter((c) => c.version === CURRENT_VERSION)
 
     if (validCached.length === sections.length) {
@@ -346,7 +346,7 @@ export async function getOrBuildPageEmbeddings({
 }: PageEmbeddingParams): Promise<void> {
   if (!fingerprint || pageCount === 0) return
 
-  const CURRENT_VERSION = 2
+  const CURRENT_VERSION = 3
   try {
     const allEmbeds = await db.pageEmbeddings
       .where("fingerprint")

@@ -23,8 +23,8 @@ export default defineConfig({
             const { pipeline, env } = await import("@huggingface/transformers")
             env.allowLocalModels = false
             env.cacheDir = "./.cache/transformers-cache"
-            // Use INT8 quantized model matching the production Vercel function
-            return pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", {
+            // Use INT8 quantized model (22MB) matching the production Vercel function
+            return pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
               dtype: "q8",
             }) as Promise<EmbeddingExtractor>
           })()

@@ -19,7 +19,7 @@ type Extractor = (
 let extractorPromise: Promise<Extractor> | null = null
 
 function getExtractor(): Promise<Extractor> {
-  extractorPromise ??= pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", { dtype: "q8" }) as Promise<Extractor>
+  extractorPromise ??= pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "q8" }) as Promise<Extractor>
   return extractorPromise
 }
 
