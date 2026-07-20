@@ -8,7 +8,7 @@ FROM node:20-alpine AS production-dependencies-env
 RUN apk add --no-cache libc6-compat python3 make g++
 COPY ./package.json package-lock.json /app/
 WORKDIR /app
-RUN npm ci --omit=dev --legacy-peer-deps
+RUN npm pkg delete scripts.prepare && npm ci --omit=dev --legacy-peer-deps
 
 FROM node:20-alpine AS build-env
 RUN apk add --no-cache libc6-compat
